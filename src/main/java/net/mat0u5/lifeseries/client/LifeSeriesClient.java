@@ -116,6 +116,12 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     }
 
     @Override
+    public boolean isDungeonPhasing(net.minecraft.world.entity.player.Player player) {
+        return dungeonPhase && player == net.minecraft.client.Minecraft.getInstance().player
+                && clientCurrentSeason == Seasons.WILD_LIFE && !modDisabledServerSide && player.isAlive();
+    }
+
+    @Override
     public boolean isReplay() {
         return isReplay;
     }

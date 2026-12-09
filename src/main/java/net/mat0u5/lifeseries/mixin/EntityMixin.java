@@ -13,6 +13,10 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.illager.Evoker;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.level.ServerPlayer;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.spongepowered.asm.mixin.Mixin;
@@ -44,6 +48,20 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(value = Entity.class, priority = 1)
 @MixinEnvironment(type = MixinEnvironment.Env.MAIN)
 public abstract class EntityMixin implements IMorph, IEntity {
+    // Player.tick resets noPhysics from spectator state. Set it at the
+    // movement boundary, after that reset and before collision resolution.
+    @Inject(method = "move", at = @At("HEAD"))
+    private void gardenPhaseMove(MoverType type, Vec3 movement, CallbackInfo ci) {
+        if (LifeSeries.modFullyDisabled()) return;
+        Entity entity = (Entity)(Object)this;
+        if (entity instanceof ServerPlayer player) {
+            if (DungeonMaster.phasing(player)) player.noPhysics = true;
+        } else if (entity instanceof Player player && LifeSeries.getClientAccessor() != null
+                && LifeSeries.getClientAccessor().isDungeonPhasing(player)) {
+            player.noPhysics = true;
+        }
+    }
+
     //? if >= 26.1 {
     @Accessor("fluidInteraction")
     abstract EntityFluidInteraction ls$entityFluidInteraction();
