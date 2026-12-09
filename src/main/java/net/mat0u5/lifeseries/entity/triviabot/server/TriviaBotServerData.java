@@ -35,7 +35,9 @@ public class TriviaBotServerData implements PlayerBoundEntity {
     private UUID _boundPlayerUUID;
 
     @Override
-    public void onSetPlayer(ServerPlayer player) {}
+    public void onSetPlayer(ServerPlayer player) {
+        updateSkin(player);
+    }
 
     @Override
     public UUID getBoundPlayerUUID() {
