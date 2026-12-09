@@ -423,7 +423,7 @@ public class DungeonMaster extends Superpower {
                 level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 1.0f);
                 level.sendParticles(ParticleTypes.EXPLOSION, companion.getX(), companion.getY()+0.5, companion.getZ(), 12, 0.8, 0.5, 0.8, 0.1);
                 for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, companion.getBoundingBox().inflate(4), this::validTarget)) {
-                    hit(level, victim, 8);
+                    hit(level, victim, 20);
                 }
                 deactivate(); return;
             }
