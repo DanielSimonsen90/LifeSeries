@@ -38,6 +38,7 @@ public enum Superpowers {
 
     @Nullable
     public Superpower getInstance(ServerPlayer player) {
+        if (this == CHECKPOINT) return new Checkpoint(player);
         if (this == ASTRAL_PROJECTION) return new AstralProjection(player);
         if (this == PLAYER_DISGUISE) return new PlayerDisguise(player);
         if (this == ANIMAL_DISGUISE) return new AnimalDisguise(player);
@@ -74,7 +75,7 @@ public enum Superpowers {
 
     // Enable each entry only in the same change that adds its factory.
     public boolean isGardenImplemented() {
-        return false;
+        return this == CHECKPOINT;
     }
 
     public String getString() {
