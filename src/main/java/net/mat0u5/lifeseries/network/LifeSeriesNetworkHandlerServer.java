@@ -170,6 +170,13 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
                 SizeShifting.onHoldingJump(player);
             }
         });
+        SimplePackets.DUNGEON_SELECT.setServerReceive((player, payload) -> {
+            if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) return;
+            if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master) master.summon(payload.value());
+        });
+        SimplePackets.DUNGEON_DISMISS.setServerReceive((player, payload) -> {
+            if (LifeSeries.isSeason(Seasons.WILD_LIFE) && SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master) master.dismiss();
+        });
         SimplePackets.SUPERPOWER_KEY.setServerReceive((player, payload) -> {
             if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
                 SuperpowersWildcard.pressedSuperpowerKey(player);
