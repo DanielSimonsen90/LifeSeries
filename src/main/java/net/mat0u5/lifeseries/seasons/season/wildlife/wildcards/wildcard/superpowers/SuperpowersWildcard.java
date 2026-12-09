@@ -118,6 +118,9 @@ public class SuperpowersWildcard extends Wildcard {
 
         List<Superpowers> implemented = new ArrayList<>(Superpowers.getImplemented());
         blacklistedPowers.forEach(implemented::remove);
+        if (!WildLifeConfig.get().WILDCARD_SUPERPOWERS_GARDEN_RANDOM.get()) {
+            implemented.removeIf(Superpowers::isGardenPower);
+        }
         if (CompatibilityManager.voicechatLoaded() && !VoicechatMain.isConnectedToSVC(player.getUUID())) {
             implemented.remove(Superpowers.LISTENING);
         }
@@ -156,7 +159,7 @@ public class SuperpowersWildcard extends Wildcard {
             queue.add(power);
         }
 
-        return queue.get(0);
+        return queue.isEmpty() ? Superpowers.NULL : queue.get(0);
     }
 
     public static void setSuperpower(ServerPlayer player, Superpowers superpower) {
