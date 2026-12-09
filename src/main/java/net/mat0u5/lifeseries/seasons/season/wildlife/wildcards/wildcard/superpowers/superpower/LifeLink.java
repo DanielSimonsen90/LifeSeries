@@ -26,6 +26,8 @@ public class LifeLink extends Superpower {
     private long dashUntil;
     private boolean wasConnected;
     private boolean wasHugging;
+    private boolean wasBedCrouching;
+    private long lastBedPress, nextBedBoost;
     private ServerPlayer dashPlayer;
 
     public LifeLink(ServerPlayer player) { super(player); }
@@ -66,7 +68,7 @@ public class LifeLink extends Superpower {
         partnerId=other.getUUID(); partnerName=other.getScoreboardName();
         LINKS.put(owner.getUUID(),this);
         nextChange=now+millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get());
-        nextHeal=now+1000; nextHud=0; wasHugging=false;
+        nextHeal=now+1000; nextHud=0; wasHugging=false; wasBedCrouching=false; lastBedPress=0;
         active=true; triggerActivated();
         message(owner,"Life Link formed with "+partnerName+"!");
         message(other,owner.getScoreboardName()+" formed a Life Link with you!");
@@ -114,7 +116,7 @@ public class LifeLink extends Superpower {
         long now=System.currentTimeMillis();
         if(partnerId==null) return;
         if(!usable(owner)) {
-            wasConnected=false; wasHugging=false; dashUntil=0; dashPlayer=null;
+            wasConnected=false; wasHugging=false; wasBedCrouching=false; lastBedPress=0; dashUntil=0; dashPlayer=null;
             if(owner==null || !eligible(owner)) deactivate();
             return;
         }
@@ -135,15 +137,29 @@ public class LifeLink extends Superpower {
         }
         // A mutual crouch hug activates healing. Small tolerance accounts for
         // vanilla entity pushing, which can separate touching hitboxes each tick.
-        boolean hugging=connected && owner.isShiftKeyDown() && other.isShiftKeyDown()
-                && owner.getBoundingBox().inflate(0.12,0,0.12).intersects(other.getBoundingBox());
+        boolean bedside=connected && onPartnersBed(owner,other);
+        boolean bedCrouching=bedside && owner.isShiftKeyDown();
+        if(bedCrouching && !wasBedCrouching) {
+            lastBedPress=now;
+            if(now>=nextBedBoost) {
+                nextBedBoost=now+250;
+                net.mat0u5.matlib.MatLib.server.getCommands().performPrefixedCommand(
+                    net.mat0u5.matlib.MatLib.server.createCommandSourceStack().withSuppressedOutput(),"time add 100");
+            }
+        }
+        if(!bedside) lastBedPress=0;
+        wasBedCrouching=bedCrouching;
+        boolean bedtimeHealing=bedside && lastBedPress>0 && now-lastBedPress<=1250
+                && owner.getHealth()<owner.getMaxHealth();
+        boolean hugging=bedtimeHealing || (connected && owner.isShiftKeyDown() && other.isShiftKeyDown()
+                && owner.getBoundingBox().inflate(0.12,0,0.12).intersects(other.getBoundingBox()));
         if(hugging && !wasHugging) nextHeal=now+1000;
         wasHugging=hugging;
         if(hugging) {
             if(now>=nextHeal) {
                 nextHeal=now+1000;
                 owner.heal(1);
-                other.heal(1);
+                if(!bedtimeHealing) other.heal(1);
                 ServerLevel level=((IPlayer)owner).ls$getServerLevel();
                 Vec3 middle=owner.position().lerp(other.position(),0.5).add(0,1.3,0);
                 level.sendParticles(ParticleTypes.HEART,middle.x,middle.y,middle.z,3,0.25,0.2,0.25,0);
@@ -167,7 +183,7 @@ public class LifeLink extends Superpower {
         if(connected) equalizeIfCritical(owner,other,now);
         if(now>=nextHud) {
             nextHud=now+500;
-            String status=hugging?"Healing hug":watching?"Protecting":connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
+            String status=bedtimeHealing?"Bedtime healing":bedside?"Bedtime":hugging?"Healing hug":watching?"Protecting":connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
             PlayerUtils.displayMessageToPlayer(owner,Component.literal("Life Link: "+partnerName+" | "+status+" | "
                     +(now<cooldown?"Dash "+seconds(cooldown,now)+"s":"Dash ready")+" | "
                     +(now<nextEmergency?"Guard "+seconds(nextEmergency,now)+"s":"Guard ready")),15);
@@ -181,6 +197,19 @@ public class LifeLink extends Superpower {
                 }
             }
         }
+    }
+    private static boolean onPartnersBed(ServerPlayer owner,ServerPlayer other) {
+        if(!other.isSleeping() || !owner.onGround()) return false;
+        var sleepingPos=other.getSleepingPos();
+        if(sleepingPos.isEmpty()) return false;
+        var bed=sleepingPos.get();
+        var level=((IPlayer)owner).ls$getServerLevel();
+        var state=level.getBlockState(bed);
+        if(!(state.getBlock() instanceof net.minecraft.world.level.block.BedBlock)) return false;
+        var facing=state.getValue(net.minecraft.world.level.block.BedBlock.FACING);
+        var second=bed.relative(state.getValue(net.minecraft.world.level.block.BedBlock.PART)==net.minecraft.world.level.block.state.properties.BedPart.HEAD?facing.getOpposite():facing);
+        var feet=owner.blockPosition();
+        return feet.equals(bed)||feet.equals(bed.above())||feet.equals(second)||feet.equals(second.above());
     }
     private static boolean watching(ServerPlayer owner,ServerPlayer other) {
         Vec3 eye=owner.getEyePosition();
@@ -217,7 +246,7 @@ public class LifeLink extends Superpower {
         if(owner!=null) LINKS.remove(owner.getUUID(),this);
         else LINKS.values().removeIf(link->link==this);
         if(partnerId!=null && other!=null) message(other,"Your Life Link has ended.");
-        partnerId=null; partnerName=null; dashUntil=0; dashPlayer=null; wasConnected=false; wasHugging=false;
+        partnerId=null; partnerName=null; dashUntil=0; dashPlayer=null; wasConnected=false; wasHugging=false; wasBedCrouching=false; lastBedPress=0;
         super.deactivate();
     }
     private static long seconds(long end,long now) { return Math.max(0,(end-now+999)/1000); }
