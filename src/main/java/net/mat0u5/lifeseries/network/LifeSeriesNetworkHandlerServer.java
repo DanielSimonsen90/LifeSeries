@@ -105,6 +105,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
         PAYLOADS.put(PlayerDisguisePayload.ID, PlayerDisguisePayload::read);
         PAYLOADS.put(SidetitlePacket.ID, SidetitlePacket::read);
         PAYLOADS.put(VoteScreenPayload.ID, VoteScreenPayload::read);
+        PAYLOADS.put(DungeonMenuPayload.ID, DungeonMenuPayload::read);
         PAYLOADS.put(LifeSkinsTexturePayload.ID, LifeSkinsTexturePayload::read);
     }
     *///?} else {
@@ -114,6 +115,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             , new CustomPacketPayload.TypeAndCodec<>(PlayerDisguisePayload.ID, PlayerDisguisePayload.CODEC)
             , new CustomPacketPayload.TypeAndCodec<>(SidetitlePacket.ID, SidetitlePacket.CODEC)
             , new CustomPacketPayload.TypeAndCodec<>(VoteScreenPayload.ID, VoteScreenPayload.CODEC)
+            , new CustomPacketPayload.TypeAndCodec<>(DungeonMenuPayload.ID, DungeonMenuPayload.CODEC)
             , new CustomPacketPayload.TypeAndCodec<>(LifeSkinsTexturePayload.ID, LifeSkinsTexturePayload.CODEC)
     );
     //?}

@@ -181,7 +181,8 @@ public class DungeonMaster extends Superpower {
             rows.add(summon.name()+"|"+summon.label+"|"+summon.description+"|"+(unlocked.contains(summon)?seconds:-1));
         }
         net.mat0u5.lifeseries.LifeSeries.LOGGER.info("[Dungeon Master] Sending menu with {} rows to {}", rows.size(), player.getScoreboardName());
-        SimplePackets.DUNGEON_MENU.sendToClient(rows, player);
+        net.mat0u5.matlib.network.NetworkHandlerServer.sendPacket(player,
+                new net.mat0u5.lifeseries.network.packets.DungeonMenuPayload(List.copyOf(rows)));
     }
 
     public void summon(String id) {
