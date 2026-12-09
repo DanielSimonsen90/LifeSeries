@@ -308,6 +308,7 @@ public class WildLifeTriviaCommand extends CustomCommand {
     }
 
     public List<TriviaQuestion> getTriviaQuestions(String questionType) {
+        TriviaWildcard.refreshQuestionPack();
         List<TriviaQuestion> result = new ArrayList<>();
         TriviaQuestionManager manager = null;
         if (questionType.equalsIgnoreCase("easy")) {
