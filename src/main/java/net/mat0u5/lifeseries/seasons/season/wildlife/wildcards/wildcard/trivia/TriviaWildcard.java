@@ -29,6 +29,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.*;
 
 import static net.mat0u5.lifeseries.LifeSeries.currentSession;
@@ -45,6 +46,7 @@ public class TriviaWildcard extends Wildcard {
     public static Time activatedAt = Time.nullTime();
     public static final ConfigRef<Integer> TRIVIA_BOTS_PER_PLAYER = ConfigRef.of(() -> WildLifeConfig.get().WILDCARD_TRIVIA_BOTS_PER_PLAYER);
     public static int MIN_BOT_DELAY = 8400;
+    private static String loadedQuestionPack;
     public static TriviaQuestionManager easyTrivia;
     public static TriviaQuestionManager normalTrivia;
     public static TriviaQuestionManager hardTrivia;
@@ -200,11 +202,38 @@ public class TriviaWildcard extends Wildcard {
     }
 
     public static void resetQueue() {
-        easyTrivia = new TriviaQuestionManager("./config/lifeseries/wildlife","easy-trivia.json");
-        normalTrivia = new TriviaQuestionManager("./config/lifeseries/wildlife","normal-trivia.json");
-        hardTrivia = new TriviaQuestionManager("./config/lifeseries/wildlife","hard-trivia.json");
+        loadQuestionPack(true);
         globalScheduleInitialized = false;
         playerSpawnQueue.clear();
+    }
+
+    public static String refreshQuestionPack() {
+        return loadQuestionPack(false);
+    }
+
+    private static String loadQuestionPack(boolean forceReload) {
+        String pack = WildLifeConfig.get().WILDCARD_TRIVIA_QUESTION_PACK.get();
+        Path folder = TriviaQuestionPacks.getFolder(pack);
+        if (folder == null) {
+            pack = TriviaQuestionPacks.DEFAULT;
+            folder = TriviaQuestionPacks.WILDLIFE_FOLDER;
+        }
+
+        boolean changed = !Objects.equals(loadedQuestionPack, pack);
+        if (forceReload || changed || easyTrivia == null || normalTrivia == null || hardTrivia == null) {
+            boolean createDefaults = TriviaQuestionPacks.DEFAULT.equals(pack);
+            easyTrivia = new TriviaQuestionManager(folder.toString(), "easy-trivia.json", createDefaults);
+            normalTrivia = new TriviaQuestionManager(folder.toString(), "normal-trivia.json", createDefaults);
+            hardTrivia = new TriviaQuestionManager(folder.toString(), "hard-trivia.json", createDefaults);
+            if (changed) {
+                usedEasyQuestions.clear();
+                usedNormalQuestions.clear();
+                usedHardQuestions.clear();
+                preAssignedTrivia.clear();
+            }
+            loadedQuestionPack = pack;
+        }
+        return loadedQuestionPack;
     }
 
     public static void handleAnswer(ServerPlayer player, int answer) {
@@ -336,6 +365,7 @@ public class TriviaWildcard extends Wildcard {
     }
 
     public static Tuple<Integer, TriviaQuestion> getTriviaQuestion(ServerPlayer player) {
+        refreshQuestionPack();
         if (preAssignedTrivia.containsKey(player.getUUID())) {
             var assigned = preAssignedTrivia.get(player.getUUID());
             preAssignedTrivia.remove(player.getUUID());
@@ -359,9 +389,7 @@ public class TriviaWildcard extends Wildcard {
 
     private static List<String> usedEasyQuestions = new ArrayList<>();
     public static TriviaQuestion getEasyQuestion() throws IOException {
-        if (easyTrivia == null) {
-            easyTrivia = new TriviaQuestionManager("./config/lifeseries/wildlife","easy-trivia.json");
-        }
+        refreshQuestionPack();
         List<TriviaQuestion> unusedQuestions = new ArrayList<>();
         for (TriviaQuestion trivia : easyTrivia.getTriviaQuestions()) {
             if (usedEasyQuestions.contains(trivia.getQuestion())) continue;
@@ -379,9 +407,7 @@ public class TriviaWildcard extends Wildcard {
 
     private static List<String> usedNormalQuestions = new ArrayList<>();
     public static TriviaQuestion getNormalQuestion() throws IOException {
-        if (normalTrivia == null) {
-            normalTrivia = new TriviaQuestionManager("./config/lifeseries/wildlife","normal-trivia.json");
-        }
+        refreshQuestionPack();
         List<TriviaQuestion> unusedQuestions = new ArrayList<>();
         for (TriviaQuestion trivia : normalTrivia.getTriviaQuestions()) {
             if (usedNormalQuestions.contains(trivia.getQuestion())) continue;
@@ -399,9 +425,7 @@ public class TriviaWildcard extends Wildcard {
 
     private static List<String> usedHardQuestions = new ArrayList<>();
     public static TriviaQuestion getHardQuestion() throws IOException {
-        if (hardTrivia == null) {
-            hardTrivia = new TriviaQuestionManager("./config/lifeseries/wildlife","hard-trivia.json");
-        }
+        refreshQuestionPack();
         List<TriviaQuestion> unusedQuestions = new ArrayList<>();
         for (TriviaQuestion trivia : hardTrivia.getTriviaQuestions()) {
             if (usedHardQuestions.contains(trivia.getQuestion())) continue;
