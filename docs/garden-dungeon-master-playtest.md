@@ -1,0 +1,21 @@
+# Dungeon Master playtest
+
+Assign /superpower set <player> dungeon_master. Personally kill a supported mob in Wild Life while assigned the power to unlock it. Unlocks save per world and player UUID; they survive death, reassignment, and restart. Bosses and Garden summons do not unlock. Open the selection screen with the power key. Locked entries cannot be selected. Summon one companion at a time for 30 seconds; each has a 60-second cooldown after dismissal/expiry. Configurable duration/cooldown; cooldowns are in memory for the current assignment.
+
+The companions are actual vanilla mob entities with vanilla hostile AI disabled and a shared scripted controller. They follow their owner, target supported hostile mobs the owner attacks or is attacked by, and have owner friendly-fire protection. Companion attacks do not target players. No equipment changes. Summon death drops are denied; verify XP separately. No automatic unlocks from companion kills. Companion dies, expires, owner dies/disconnects, changes dimension, loses power, or moves more than 24 blocks away: dismiss. Stale tagged entities discard on load/tick.
+
+| Mob | Ability |
+|---|---|
+| Blaze | Ranged scripted damage and ignite |
+| Creeper | After next attack on owner, 30-tick fuse then hostile mob area damage and explosion particles, no block damage |
+| Enderman | Press power again to teleport owner to safe aimed ground within 16 blocks |
+| Shulker | Ranged levitation attack; press key for 5s Resistance I |
+| Skeleton | Ranged scripted damage |
+| Slime | Press key to launch upward |
+| Spider | Press key nearby to mount/dismount; moves in look direction and climbs against walls |
+| Vex | Close combat; press key for Night Vision |
+| Witch | Ranged slowness; press key for 2-heart heal |
+| Zombie | Melee bodyguard |
+
+Active special abilities have 10s cooldown. For simple attack companions the second key dismisses them. First iteration ranged attacks are simulated damage, not real projectiles; Creeper blast is PvE-only, not a vanilla explosion; Vex scouting does not pass through walls. Multiplayer retaliation and native AI/projectiles need design and testing before expanding. 
+Test unlock persistence and locked packet rejection, all summons, cooldown independence, friendly fire, no drops/XP, owner damage and attack targeting, expiry, death/disconnect, reset, dimensions, server restart, spider movement, teleport collisions, and ordinary mobs unaffected. Build and runtime verification pending.
