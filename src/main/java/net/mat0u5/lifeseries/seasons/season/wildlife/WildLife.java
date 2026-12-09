@@ -139,6 +139,8 @@ public class WildLife extends Season {
     @Override
     public void onMobDeath(LivingEntity entity, DamageSource source) {
         super.onMobDeath(entity, source);
+        if (source.getEntity() instanceof ServerPlayer killer
+                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof DungeonMaster master) master.onKill(entity);
         if (entity instanceof Snail || entity instanceof net.mat0u5.lifeseries.entity.triviabot.TriviaBot) return;
         if (source.getEntity() instanceof ServerPlayer killer
                 && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof Bloodlust bloodlust) {
@@ -260,6 +262,7 @@ public class WildLife extends Season {
 
     @Override
     public EventResult modifyEntityDrops(LivingEntity entity, DamageSource damageSource) {
+        if (DungeonMaster.isSummon(entity)) return EventResult.DENY;
         EventResult original = super.modifyEntityDrops(entity, damageSource);
         if (damageSource.getDirectEntity() instanceof Player) {
             if (entity instanceof Warden || entity instanceof WitherBoss || entity instanceof EnderDragon) {
@@ -334,6 +337,7 @@ public class WildLife extends Season {
     public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
         if (LifeSeries.isClientOrDisabled()) return;
+        if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerDamaged(source);
         if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof SpiritBlossom blossom) {
             blossom.onDamage();
         }
@@ -402,6 +406,7 @@ public class WildLife extends Season {
 
     @Override
     public void onAttackEntity(ServerPlayer player, Level level, Entity entity) {
+        if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerAttack(entity);
         if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.INVISIBILITY)) {
             if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Invisibility power) {
                 power.onAttack();
