@@ -178,9 +178,9 @@ public class Egguh extends Superpower {
         // Generate a solid voxel volume, then keep cells with an exposed face.
         Map<BlockPos,Integer> plan = new LinkedHashMap<>();
         Set<BlockPos> volume = new HashSet<>();
-        for(int y=0;y<14;y++) for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) {
-            double t=(y-4.8)/8.2;
-            double radius=5.25*(1-0.18*t);
+        for(int y=0;y<12;y++) for(int x=-4;x<=4;x++) for(int z=-4;z<=4;z++) {
+            double t=(y-4.1)/6.9;
+            double radius=4.35*(1-0.18*t);
             if((x*x+z*z)/(radius*radius)+t*t<=1) volume.add(origin.offset(x,y,z));
         }
         for(BlockPos pos:volume) {
@@ -201,24 +201,18 @@ public class Egguh extends Superpower {
         plan.put(prize,CHEST);
         plan.put(origin.relative(lateral,2),LIGHT);
         plan.put(origin.relative(lateral.getOpposite(),2),LIGHT);
-        // Keep all occupied and interior volume clear. Require solid support only
-        // below the base, rather than a full rectangular clearing.
-        for(BlockPos pos:volume) {
-            if(!l.hasChunkAt(pos) || !l.getWorldBorder().isWithinBounds(pos) || !l.getBlockState(pos).isAir()) {
-                message(p,"Egguh needs clear space."); return false;
-            }
-            if(pos.getY()==origin.getY()) {
-                BlockPos floor=pos.below();
-                if(!l.getBlockState(floor).isFaceSturdy(l,floor,Direction.UP) || !l.getFluidState(floor).isEmpty()) {
-                    message(p,"Egguh needs a flat clearing."); return false;
-                }
-            }
+        // Only generated blocks need empty space. Interior terrain and entities
+        // do not prevent activation; never replace an existing solid block.
+        // The caster must still be standing on solid ground.
+        BlockPos support=origin.below();
+        if(!l.hasChunkAt(support) || !l.getBlockState(support).isFaceSturdy(l,support,Direction.UP)
+                || !l.getFluidState(support).isEmpty()) {
+            message(p,"Egguh needs solid ground beneath you."); return false;
         }
         List<Cell> proposed=new ArrayList<>();
         for(var e:plan.entrySet()) {
             BlockPos pos=e.getKey();
             if(!l.hasChunkAt(pos) || !l.getWorldBorder().isWithinBounds(pos) || !l.getBlockState(pos).isAir()
-                || !l.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,new AABB(pos), entity -> entity.isAlive()).isEmpty()
                 || JOURNAL.stream().anyMatch(c -> c.dimension().equals(dim(l)) && c.pos().equals(pos))) {
                 message(p,"Egguh placement obstructed."); return false;
             }
@@ -271,7 +265,7 @@ public class Egguh extends Superpower {
         if(center==null || e.level()!=level) return false;
         double x=e.getX()-(center.getX()+0.5),z=e.getZ()-(center.getZ()+0.5);
         double y=e.getY()-center.getY();
-        return x*x+z*z<=12.25 && y>=0 && y<5;
+        return x*x+z*z<=7.84 && y>=0 && y<5;
     }
     public static boolean sanctuaryDamage(LivingEntity victim, DamageSource source) {
         // Only combat damage is denied across the sanctuary boundary.
