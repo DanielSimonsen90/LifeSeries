@@ -102,7 +102,19 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
                 }
             }
         });
-        SimplePackets.DUNGEON_MENU.setClientReceive(payload -> RenderUtils.setScreen(new net.mat0u5.lifeseries.client.gui.other.DungeonMasterScreen(payload.value())));
+        SimplePackets.DUNGEON_MENU.setClientReceive(payload -> {
+            LifeSeries.LOGGER.info("[Dungeon Master] Received menu with {} rows", payload.value().size());
+            Minecraft minecraft = Minecraft.getInstance();
+            var rows = List.copyOf(payload.value());
+            minecraft.execute(() -> {
+                try {
+                    minecraft.setScreen(new net.mat0u5.lifeseries.client.gui.other.DungeonMasterScreen(rows));
+                    LifeSeries.LOGGER.info("[Dungeon Master] Menu opened");
+                } catch (RuntimeException e) {
+                    LifeSeries.LOGGER.error("[Dungeon Master] Failed to open menu", e);
+                }
+            });
+        });
         //String list payload
         SimplePackets.NICELIFE_LIVE_VOTING.setClientReceive(payload -> {
             LifeSeriesClient.liveVoting.clear();

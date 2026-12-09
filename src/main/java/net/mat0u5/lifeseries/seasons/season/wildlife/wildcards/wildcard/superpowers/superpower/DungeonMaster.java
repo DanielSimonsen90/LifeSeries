@@ -180,6 +180,7 @@ public class DungeonMaster extends Superpower {
             long seconds = Math.max(0, (readyAt.getOrDefault(summon, 0L) - now + 999)/1000);
             rows.add(summon.name()+"|"+summon.label+"|"+summon.description+"|"+(unlocked.contains(summon)?seconds:-1));
         }
+        net.mat0u5.lifeseries.LifeSeries.LOGGER.info("[Dungeon Master] Sending menu with {} rows to {}", rows.size(), player.getScoreboardName());
         SimplePackets.DUNGEON_MENU.sendToClient(rows, player);
     }
 
