@@ -334,12 +334,6 @@ public class WildLife extends Season {
     }
 
     @Override
-    public void onPlayerHeal(ServerPlayer player, float amount) {
-        super.onPlayerHeal(player, amount);
-        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.shareHealing(player, amount);
-    }
-
-    @Override
     public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
         if (LifeSeries.isClientOrDisabled()) return;

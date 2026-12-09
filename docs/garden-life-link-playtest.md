@@ -1,10 +1,10 @@
-# Life Link first playtest
-Assign to a real player with /superpower set mizbattt life_link. Needs at least two real players; fake players excluded.
-- Aim at a player within 16 blocks and press power key to form link. Sneak+key while aiming at a different player switches after 30 seconds. No consent prompt in this first version. One link per participant.
-- Link remains selected during separation, and is dormant across dimensions/out of 16-block range. Owner death/disconnect/reassignment clears it; partner death/disconnect suspends it until eligible again.
-- Both receive 1 HP every 4 seconds and 10% damage reduction when connected. 25% of actual healing is shared, without recursive sharing or passive-heal multiplication. Healing event timing needs validation.
-- Power key dashes toward linked player if in line of sight. 15-second primary cooldown, normal completion sound. Collision-aware vanilla movement; no teleport.
-- Shared emergency guard: at <=3 hearts, incoming hit >=2 HP after reduction consumes charge, absorbs up to 4 HP of that hit and gives both Absorption I for 5 seconds. Slows hostile/nonplayer attackers for 2 seconds. 60-second cooldown; no guaranteed death prevention.
-- Green particle tether and owner actionbar showing partner, distance, dash and guard timers.
-- Test range/dimension/disconnect/death, nonstacking, heal recursion, armor/damage interactions, dash collision and fall damage, cooldowns, mimicry and reassignment.
-- No compile or runtime verification yet. Guard currently has no separate completion sound; no literal root immobilization, no disk persistence, no partner consent UI.
+# Life Link playtest
+Assign with /superpower set mizbattt life_link; needs two real players.
+- Aim at a player within 16 blocks and press power key to form a link. Sneak+key changes partner after 300 seconds (5 minutes). One link per participant. No consent prompt.
+- Dormant beyond configured range or in another dimension. Owner death/disconnect/reassignment clears selection; partner death/disconnect suspends it.
+- Healing hug: both crouch and touch (0.12-block horizontal collision tolerance); after one second and every second thereafter both heal 1 HP and heart particles appear. No passive or mirrored healing.
+- Watchful protection: owner must aim directly at partner's hitbox within link range with unobstructed block line of sight. Partner alone receives vanilla Resistance I, refreshed for 15 ticks; expires within 0.75 seconds of looking away. No unconditional damage reduction.
+- Dash toward partner with power key, LOS required, 15-second primary cooldown.
+- Emergency guard: while connected, if either alive player has <=3 hearts, pool and redistribute their current health equally, bounded by each maximum. No health creation, absorption, or attacker slow. Does not trigger if equal or no useful redistribution. 60-second shared cooldown; cannot rescue a player killed outright. Guard and partner change cooldowns use secondary sound.
+- Green tether and owner actionbar: distance / Healing hug / Protecting / Dormant, dash and guard timers.
+- Test health conservation, unequal max health, cooldown, lethal hits, direct aim and obstacles, hug interruption, dash and bond lifecycle. No compile/runtime verification yet.

@@ -9,10 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.phys.Vec3;
@@ -21,9 +18,8 @@ import net.minecraft.world.phys.HitResult;
 import java.util.*;
 
 public class LifeLink extends Superpower {
-    // All state is scoped to the current assignment; never transfer damage.
+    // All state is scoped to the current assignment; only guard redistributes health.
     private static final Map<UUID, LifeLink> LINKS = new HashMap<>();
-    private static final Set<UUID> SHARING = new HashSet<>();
     private UUID partnerId;
     private String partnerName;
     private long nextChange, nextHeal, nextHud, nextEmergency;
@@ -70,7 +66,7 @@ public class LifeLink extends Superpower {
         partnerId=other.getUUID(); partnerName=other.getScoreboardName();
         LINKS.put(owner.getUUID(),this);
         nextChange=now+millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get());
-        nextHeal=now+4000; nextHud=0;
+        nextHeal=now+1000; nextHud=0; wasHugging=false;
         active=true; triggerActivated();
         message(owner,"Life Link formed with "+partnerName+"!");
         message(other,owner.getScoreboardName()+" formed a Life Link with you!");
@@ -141,25 +137,37 @@ public class LifeLink extends Superpower {
         // vanilla entity pushing, which can separate touching hitboxes each tick.
         boolean hugging=connected && owner.isShiftKeyDown() && other.isShiftKeyDown()
                 && owner.getBoundingBox().inflate(0.12,0,0.12).intersects(other.getBoundingBox());
-        if(hugging && !wasHugging) nextHeal=Math.min(nextHeal,now+1000);
+        if(hugging && !wasHugging) nextHeal=now+1000;
         wasHugging=hugging;
         if(hugging) {
             if(now>=nextHeal) {
                 nextHeal=now+1000;
-                healWithoutShare(owner,1);
-                healWithoutShare(other,1);
+                owner.heal(1);
+                other.heal(1);
                 ServerLevel level=((IPlayer)owner).ls$getServerLevel();
                 Vec3 middle=owner.position().lerp(other.position(),0.5).add(0,1.3,0);
                 level.sendParticles(ParticleTypes.HEART,middle.x,middle.y,middle.z,3,0.25,0.2,0.25,0);
             }
-        } else if(connected && now>=nextHeal) {
-            nextHeal=now+4000;
-            healWithoutShare(owner,1);
-            healWithoutShare(other,1);
         }
+        boolean watching=connected && watching(owner,other);
+        if(watching) {
+            // Short vanilla effect refresh; never remove another source's effect.
+            MobEffectInstance current=other.getEffect(MobEffects.RESISTANCE);
+            if(current==null || (current.getAmplifier()==0 && current.getDuration()<=10))
+                other.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,15,0,false,false,true));
+        }
+        if(nextEmergency>0 && now>=nextEmergency) {
+            nextEmergency=0;
+            playReadySound(true);
+        }
+        if(nextChange>0 && now>=nextChange) {
+            nextChange=0;
+            playReadySound(true);
+        }
+        if(connected) equalizeIfCritical(owner,other,now);
         if(now>=nextHud) {
             nextHud=now+500;
-            String status=hugging?"Healing hug":connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
+            String status=hugging?"Healing hug":watching?"Protecting":connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
             PlayerUtils.displayMessageToPlayer(owner,Component.literal("Life Link: "+partnerName+" | "+status+" | "
                     +(now<cooldown?"Dash "+seconds(cooldown,now)+"s":"Dash ready")+" | "
                     +(now<nextEmergency?"Guard "+seconds(nextEmergency,now)+"s":"Guard ready")),15);
@@ -174,51 +182,35 @@ public class LifeLink extends Superpower {
             }
         }
     }
-    private static LifeLink activeLink(ServerPlayer p) {
-        for(LifeLink link:LINKS.values()) {
-            ServerPlayer owner=link.getPlayer(),other=link.partner();
-            if(link.connected(owner,other) && (p==owner || p==other)) return link;
-        }
-        return null;
+    private static boolean watching(ServerPlayer owner,ServerPlayer other) {
+        Vec3 eye=owner.getEyePosition();
+        Vec3 end=eye.add(owner.getLookAngle().scale(range()+1));
+        var hit=other.getBoundingBox().inflate(0.1).clip(eye,end);
+        if(hit.isEmpty()) return false;
+        ServerLevel level=((IPlayer)owner).ls$getServerLevel();
+        return level.clip(new ClipContext(eye,hit.get(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,owner)).getType()==HitResult.Type.MISS;
     }
-    private static void healWithoutShare(ServerPlayer p,float amount) {
-        if(!SHARING.add(p.getUUID())) return;
-        try { p.heal(amount); } finally { SHARING.remove(p.getUUID()); }
-    }
-    public static void shareHealing(ServerPlayer p,float amount) {
-        if(amount<=0 || SHARING.contains(p.getUUID())) return;
-        LifeLink link=activeLink(p);
-        if(link==null) return;
-        ServerPlayer owner=link.getPlayer(),other=link.partner();
-        ServerPlayer target=p==owner?other:owner;
-        // Share only effective healing, never generate a recursive heal loop.
-        float effective=Math.min(amount,Math.max(0,p.getMaxHealth()-p.getHealth()));
-        if(effective>0) healWithoutShare(target,effective*0.25f);
-    }
-    public static float modifyDamage(LivingEntity victim,DamageSource source,float amount) {
-        if(!(victim instanceof ServerPlayer p) || amount<=0 || source.is(DamageTypes.FELL_OUT_OF_WORLD)
-                || source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.OUTSIDE_BORDER)) return amount;
-        LifeLink link=activeLink(p);
-        if(link==null) return amount;
-        // 10% incoming reduction, applied once even if another power is also present.
-        float reduced=amount*0.9f;
-        long now=System.currentTimeMillis();
-        // One shared guard charge. Never promise death prevention against arbitrary damage.
-        if(now>=link.nextEmergency && p.getHealth()<=6 && reduced>=2) {
-            link.nextEmergency=now+millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_GUARD_COOLDOWN.get());
-            reduced=Math.max(0,reduced-4);
-            p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,100,0));
-            ServerPlayer owner=link.getPlayer(),other=link.partner();
-            ServerPlayer ally=p==owner?other:owner;
-            ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,100,0));
-            message(p,"Life Link guard activated!");
-            message(ally,"Life Link guard protected your partner!");
-            if(source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof ServerPlayer)
-                    && attacker!=owner && attacker!=other) {
-                attacker.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,40,2));
-            }
-        }
-        return reduced;
+    private void equalizeIfCritical(ServerPlayer owner,ServerPlayer other,long now) {
+        if(now<nextEmergency || Math.min(owner.getHealth(),other.getHealth())>6) return;
+        float a=owner.getHealth(),b=other.getHealth();
+        if(Math.abs(a-b)<0.01f) return;
+        // Redistribute existing health, never create extra HP. Respect different
+        // maximum health values and ignore absorption hearts.
+        float total=a+b;
+        float first=Math.min(owner.getMaxHealth(),total/2);
+        float second=Math.min(other.getMaxHealth(),total-first);
+        first=Math.min(owner.getMaxHealth(),total-second);
+        if(Math.min(first,second)<=0 || Math.abs(first-a)<0.01f) return;
+        // Do not spend the guard if equalization would not help the lower-health player.
+        if(a<b && first<=a || b<a && second<=b) return;
+        nextEmergency=now+millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_GUARD_COOLDOWN.get());
+        owner.setHealth(first);
+        other.setHealth(second);
+        message(owner,"Life Link: hearts shared!");
+        message(other,"Life Link: hearts shared!");
+        ServerLevel level=((IPlayer)owner).ls$getServerLevel();
+        for(ServerPlayer p:List.of(owner,other))
+            level.sendParticles(ParticleTypes.HEART,p.getX(),p.getY()+1.3,p.getZ(),8,0.3,0.35,0.3,0);
     }
     @Override public void deactivate() {
         ServerPlayer owner=getPlayer(),other=partner();
