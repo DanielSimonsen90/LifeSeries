@@ -56,6 +56,7 @@ public class DungeonMaster extends Superpower {
     private LivingEntity target;
     private boolean retaliate;
     private int fuseTicks;
+    private double spiderVerticalSpeed;
     private long flightUntil;
     private boolean grantedFlight;
     private ServerPlayer flightPlayer;
@@ -208,6 +209,7 @@ public class DungeonMaster extends Superpower {
         target = null;
         retaliate = false;
         fuseTicks = 0;
+        spiderVerticalSpeed = 0;
         LIVE.put(mob.getUUID(), this);
         active = true;
         triggerActivated();
@@ -263,7 +265,7 @@ public class DungeonMaster extends Superpower {
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
         switch (selected) {
             case SPIDER -> {
-                if (player.getVehicle() == companion) { player.stopRiding(); return; }
+                if (player.getVehicle() == companion) { player.stopRiding(); spiderVerticalSpeed = 0; return; }
                 if (player.distanceTo(companion) > 4) { notice("Move closer to spider"); return; }
                 //? if <= 1.21.6 {
                 //if (!player.startRiding(companion, true)) { notice("Mount failed"); return; }
@@ -338,14 +340,24 @@ public class DungeonMaster extends Superpower {
             double strafe = -player.xxa;
             *///?}
             Vec3 horizontal = forward.scale(f).add(right.scale(strafe));
+            boolean climbing = false;
             if (horizontal.lengthSqr() > 0) {
                 horizontal = horizontal.normalize().scale(0.23);
                 companion.move(MoverType.SELF, horizontal);
-                if (companion.horizontalCollision) {
-                    companion.move(MoverType.SELF, new Vec3(0, 0.23, 0));
-                    companion.setDeltaMovement(0, 0, 0);
-                }
+                climbing = companion.horizontalCollision;
             }
+            // NoAI bypasses the normal travel/gravity step. Apply vertical
+            // movement every mounted tick, even when the rider releases WASD.
+            if (climbing) {
+                spiderVerticalSpeed = 0;
+                companion.move(MoverType.SELF, new Vec3(0, 0.23, 0));
+                companion.resetFallDistance();
+            } else {
+                spiderVerticalSpeed = Math.max(-3.92, (spiderVerticalSpeed - 0.08) * 0.98);
+                companion.move(MoverType.SELF, new Vec3(0, spiderVerticalSpeed, 0));
+                if (companion.onGround() || companion.verticalCollision) spiderVerticalSpeed = 0;
+            }
+            companion.setDeltaMovement(Vec3.ZERO);
             companion.setYRot(player.getYRot());
         } else if (target == null && companion.distanceTo(player) > 3) {
             Vec3 direction = player.position().subtract(companion.position());
@@ -367,7 +379,7 @@ public class DungeonMaster extends Superpower {
                 }
                 deactivate(); return;
             }
-        } else if (target != null && selected != Summon.CREEPER) {
+        } else if (target != null && selected != Summon.CREEPER && player.getVehicle() != companion) {
             boolean ranged = selected == Summon.SKELETON || selected == Summon.BLAZE || selected == Summon.SHULKER || selected == Summon.WITCH;
             double range = ranged ? 10 : 2.5;
             if (companion.distanceTo(target) > range || !companion.hasLineOfSight(target)) {
