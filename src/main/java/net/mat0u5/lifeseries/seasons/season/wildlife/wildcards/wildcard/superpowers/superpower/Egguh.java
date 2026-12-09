@@ -53,6 +53,7 @@ public class Egguh extends Superpower {
     private long announcedLoot;
     private String rarity;
     private final Set<UUID> approvedGuests = new HashSet<>();
+    private final Set<UUID> deniedGuests = new HashSet<>();
     private final Map<UUID, UUID> pendingGuests = new HashMap<>();
     private final Map<UUID, Long> nextRequestAt = new HashMap<>();
 
@@ -233,7 +234,7 @@ public class Egguh extends Superpower {
         if(!save(server)) { JOURNAL.removeAll(proposed); message(p,"Could not safely save Egguh."); return false; }
         ACTIVE.addAll(proposed);
         cells.addAll(proposed); level=l; center=origin; chest=prize; owner=p;
-        approvedGuests.clear(); pendingGuests.clear(); nextRequestAt.clear();
+        approvedGuests.clear(); deniedGuests.clear(); pendingGuests.clear(); nextRequestAt.clear();
         SHELTERS.put(p.getUUID(),this);
         for(Cell cell:cells) {
             BlockState placed=state(cell.palette());
@@ -312,6 +313,10 @@ public class Egguh extends Superpower {
     }
     private void requestAccess(ServerPlayer guest) {
         UUID id=guest.getUUID();
+        if(deniedGuests.contains(id)) {
+            message(guest,"Chest access was declined for this Egguh.");
+            return;
+        }
         long now=System.currentTimeMillis();
         if(now<nextRequestAt.getOrDefault(id,0L)) return;
         nextRequestAt.put(id,now+5000);
@@ -346,7 +351,8 @@ public class Egguh extends Superpower {
             return 1;
         }
         if(allow) { message(player,"That guest is no longer inside your Egguh."); return 0; }
-        if(guest!=null) message(guest,"Your Egguh chest request was declined.");
+        egg.deniedGuests.add(guestId);
+        if(guest!=null) message(guest,"Your chest request was declined for this Egguh.");
         message(player,"Chest access declined.");
         return 1;
     }
@@ -395,7 +401,7 @@ public class Egguh extends Superpower {
     @Override public void deactivate() {
         if(center!=null) {
             if(owner!=null) SHELTERS.remove(owner.getUUID(),this);
-            approvedGuests.clear(); pendingGuests.clear(); nextRequestAt.clear();
+            approvedGuests.clear(); deniedGuests.clear(); pendingGuests.clear(); nextRequestAt.clear();
             ACTIVE.removeAll(cells); cells.clear();
             center=null; chest=null; level=null; owner=null;
             cleanup(server);
