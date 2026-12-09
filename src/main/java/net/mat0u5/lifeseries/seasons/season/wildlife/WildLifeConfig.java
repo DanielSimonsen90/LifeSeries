@@ -6,10 +6,14 @@ import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionManager;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionPacks;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
 import net.mat0u5.lifeseries.utils.enums.TriviaGuiType;
 import net.mat0u5.matlib.config.entry.ConfigHeader;
+import net.mat0u5.matlib.config.entry.ConfigGuiEntry;
 import net.mat0u5.matlib.config.entry.ConfigurableValue;
 import net.mat0u5.matlib.config.type.ConfigTypes;
+import net.mat0u5.matlib.config.type.ConfigType;
 
 import java.util.List;
 
@@ -184,6 +188,34 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Start Rain")
             .description("Controls whether it starts raining when this wildcard starts (helps give an indication of game speed).")
             .group("season.timedilation");
+
+    public final ConfigurableValue<String> WILDCARD_TRIVIA_QUESTION_PACK = ConfigurableValue.register(
+            this, "wildcard_trivia_question_pack", TriviaQuestionPacks.DEFAULT, new ConfigType<String>(false) {
+                @Override
+                public String parse(String raw) {
+                    if (TriviaQuestionPacks.getFolder(raw) == null) {
+                        throw new IllegalArgumentException("Unknown or incomplete trivia question pack: " + raw);
+                    }
+                    return raw;
+                }
+
+                @Override
+                public String serialize(String value) { return value; }
+
+                @Override
+                public String id() { return ConfigTypes.ENUM.id(); }
+
+                @Override
+                public List<String> options() { return TriviaQuestionPacks.getAvailablePacks(); }
+            })
+            .name("Trivia Question Pack")
+            .description("Select a question folder from config/lifeseries/wildlife/questions. "
+                    + "Each pack must contain easy-trivia.json, normal-trivia.json and hard-trivia.json. "
+                    + "Save and reopen this screen to edit the newly selected questions.")
+            .group("season.trivia")
+            .onChange((oldValue, newValue) -> {
+                if (isActive()) TriviaWildcard.refreshQuestionPack();
+            });
 
     public final ConfigurableValue<TriviaGuiType> WILDCARD_TRIVIA_GUI_TYPE = ConfigurableValue.register(this, "gui_type", TriviaGuiType.WILD_LIFE)
             .name("Gui Type")
@@ -559,6 +591,19 @@ public class WildLifeConfig extends SeasonConfig {
         new TriviaQuestionManager("./config/lifeseries/wildlife","easy-trivia.json");
         new TriviaQuestionManager("./config/lifeseries/wildlife","normal-trivia.json");
         new TriviaQuestionManager("./config/lifeseries/wildlife","hard-trivia.json");
+    }
+
+    @Override
+    public List<ConfigGuiEntry> buildGuiEntries() {
+        List<ConfigGuiEntry> entries = super.buildGuiEntries();
+        // A selected folder may have been removed since the cached config was loaded.
+        for (ConfigGuiEntry entry : entries) {
+            if (entry.key.equals(WILDCARD_TRIVIA_QUESTION_PACK.getKey())
+                    && !entry.options().contains(entry.value())) {
+                entry.args.set(0, TriviaQuestionPacks.DEFAULT);
+            }
+        }
+        return entries;
     }
 
     public static WildLifeConfig get() {
