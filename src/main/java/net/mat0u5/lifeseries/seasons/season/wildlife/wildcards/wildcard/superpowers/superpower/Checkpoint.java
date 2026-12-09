@@ -221,10 +221,15 @@ public class Checkpoint extends Superpower {
             int sector = Math.floorMod((int) Math.round(Math.toDegrees(Math.atan2(-dx, dz)) / 45), 8);
             direction = " " + compass[sector];
         }
-        String range = distance > Math.max(1, WildLifeConfig.get().SUPERPOWER_CHECKPOINT_RANGE.get()) ? " | OUT OF RANGE" : "";
-        PlayerUtils.displayMessageToPlayer(player, Component.literal("Checkpoint: " + seconds + "s | "
-                + Math.round(distance) + "m" + direction + " | "
-                + block.getX() + ", " + block.getY() + ", " + block.getZ() + range), 15);
+        int maxRange = Math.max(1, WildLifeConfig.get().SUPERPOWER_CHECKPOINT_RANGE.get());
+        double rangeFraction = distance / maxRange;
+        var distanceColor = rangeFraction >= 0.9 ? net.minecraft.ChatFormatting.RED
+                : rangeFraction >= 0.75 ? net.minecraft.ChatFormatting.YELLOW : net.minecraft.ChatFormatting.WHITE;
+        var hud = Component.literal("Checkpoint: " + seconds + "s | ")
+                .append(Component.literal(Math.round(distance) + "m").withStyle(distanceColor))
+                .append(Component.literal(direction + " | " + block.getX() + ", " + block.getY() + ", " + block.getZ()));
+        if (distance > maxRange) hud.append(Component.literal(" | OUT OF RANGE").withStyle(net.minecraft.ChatFormatting.RED));
+        PlayerUtils.displayMessageToPlayer(player, hud, 15);
     }
 
     @Override
