@@ -374,6 +374,16 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Controls whether the trail particles towards the creaking show up.")
             .group("season.superpowers.creaking");
 
+    // Dungeon Master
+    public final ConfigHeader SUPERPOWER_DUNGEON_MASTER = ConfigHeader.register(this, "superpower_dungeon_master", "Dungeon Master")
+            .group("season.superpowers.dungeon_master").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_DUNGEON_MASTER = ConfigurableValue.register(this, "superpower_cooldown_dungeon_master", 60, ConfigTypes.SECONDS)
+            .name("Individual Summon Cooldown")
+            .group("season.superpowers.dungeon_master");
+    public final ConfigurableValue<Integer> SUPERPOWER_DUNGEON_MASTER_DURATION = ConfigurableValue.register(this, "superpower_dungeon_master_duration", 30, ConfigTypes.SECONDS)
+            .name("Summon Duration")
+            .group("season.superpowers.dungeon_master");
+
     // Fallen Angel
     public final ConfigHeader SUPERPOWER_FALLEN_ANGEL = ConfigHeader.register(this, "superpower_fallen_angel", "Fallen Angel")
             .group("season.superpowers.fallen_angel").groupHeader(true);
