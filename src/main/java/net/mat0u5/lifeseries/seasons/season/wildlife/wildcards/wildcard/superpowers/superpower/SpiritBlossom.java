@@ -8,8 +8,11 @@ import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.world.LevelUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.SimpleParticleType;
+//? if >= 1.21.9 {
+import net.minecraft.core.particles.PowerParticleOption;
+//?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,15 +38,19 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SpiritBlossom extends Superpower {
     private enum Spirit {
         BEEGS("Beegs", ParticleTypes.HEART),
-        DRAGON("Dragon", ParticleTypes.FLAME),
+        //? if >= 1.21.9 {
+        DRAGON("Dragon", PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1.0F)),
+        //?} else {
+        /*DRAGON("Dragon", ParticleTypes.DRAGON_BREATH),
+        *///?}
         CAT("Cat", ParticleTypes.CLOUD),
         PHANTOM("Phantom", ParticleTypes.END_ROD),
         AXOLOTL("Axolotl", ParticleTypes.BUBBLE_POP),
         FOX("Fox", ParticleTypes.HAPPY_VILLAGER);
 
         final String label;
-        final SimpleParticleType particle;
-        Spirit(String label, SimpleParticleType particle) {
+        final ParticleOptions particle;
+        Spirit(String label, ParticleOptions particle) {
             this.label = label;
             this.particle = particle;
         }
