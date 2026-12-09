@@ -137,14 +137,16 @@ public class LifeLink extends Superpower {
         }
         // A mutual crouch hug activates healing. Small tolerance accounts for
         // vanilla entity pushing, which can separate touching hitboxes each tick.
-        boolean bedside=connected && onPartnersBed(owner,other);
-        boolean bedCrouching=bedside && owner.isShiftKeyDown();
+        boolean ownerAtBed=connected && onPartnersBed(owner,other);
+        boolean partnerAtBed=connected && onPartnersBed(other,owner);
+        boolean bedside=ownerAtBed || partnerAtBed;
+        boolean bedCrouching=(ownerAtBed && owner.isShiftKeyDown()) || (partnerAtBed && other.isShiftKeyDown());
         if(bedCrouching && !wasBedCrouching) {
             lastBedPress=now;
             if(now>=nextBedBoost) {
                 nextBedBoost=now+250;
                 net.mat0u5.matlib.MatLib.server.getCommands().performPrefixedCommand(
-                    net.mat0u5.matlib.MatLib.server.createCommandSourceStack().withSuppressedOutput(),"time add 1000");
+                    net.mat0u5.matlib.MatLib.server.createCommandSourceStack().withSuppressedOutput(),"time add 200");
             }
         }
         if(!bedside) lastBedPress=0;
