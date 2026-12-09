@@ -57,8 +57,26 @@ public class Bloodlust extends Superpower {
     private void decay(long now) {
         double seconds = Math.max(0, now - lastUpdate) / 1000.0;
         lastUpdate = now;
-        blood = Math.max(0, blood - seconds * Math.max(0,
-                WildLifeConfig.get().SUPERPOWER_BLOODLUST_DECAY.get()) / 60.0);
+        double baseRate = Math.max(0, WildLifeConfig.get().SUPERPOWER_BLOODLUST_DECAY.get());
+        double curve = Math.max(0, WildLifeConfig.get().SUPERPOWER_BLOODLUST_DECAY_CURVE.get());
+        // Below 50%, keep the base rate so starvation remains possible.
+        // Above 50%, increase decay quadratically, without discontinuities at tier boundaries.
+        // Integrate the curve over elapsed time, including crossing the 50% threshold.
+        double minutes = seconds / 60.0;
+        if (blood <= 50 || curve == 0 || baseRate == 0) {
+            blood = Math.max(0, blood - baseRate * minutes);
+            return;
+        }
+        double k = Math.sqrt(curve);
+        double angle = Math.atan(k * (blood - 50) / 50.0);
+        double angleRate = baseRate * k / 50.0;
+        double timeToBase = angle / angleRate;
+        if (minutes >= timeToBase) {
+            blood = Math.max(0, 50 - baseRate * (minutes - timeToBase));
+        } else {
+            blood = Math.max(50, Math.min(blood,
+                    50 + 50 * Math.tan(angle - angleRate * minutes) / k));
+        }
     }
 
     @Override
