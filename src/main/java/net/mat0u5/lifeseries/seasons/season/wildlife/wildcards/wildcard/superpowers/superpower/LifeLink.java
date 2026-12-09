@@ -29,6 +29,7 @@ public class LifeLink extends Superpower {
     private long nextChange, nextHeal, nextHud, nextEmergency;
     private long dashUntil;
     private boolean wasConnected;
+    private boolean wasHugging;
     private ServerPlayer dashPlayer;
 
     public LifeLink(ServerPlayer player) { super(player); }
@@ -117,7 +118,7 @@ public class LifeLink extends Superpower {
         long now=System.currentTimeMillis();
         if(partnerId==null) return;
         if(!usable(owner)) {
-            wasConnected=false; dashUntil=0; dashPlayer=null;
+            wasConnected=false; wasHugging=false; dashUntil=0; dashPlayer=null;
             if(owner==null || !eligible(owner)) deactivate();
             return;
         }
@@ -136,14 +137,29 @@ public class LifeLink extends Superpower {
                 dashUntil=0; dashPlayer=null;
             } else updateDash(owner,other);
         }
-        if(connected && now>=nextHeal) {
+        // A mutual crouch hug activates healing. Small tolerance accounts for
+        // vanilla entity pushing, which can separate touching hitboxes each tick.
+        boolean hugging=connected && owner.isShiftKeyDown() && other.isShiftKeyDown()
+                && owner.getBoundingBox().inflate(0.12,0,0.12).intersects(other.getBoundingBox());
+        if(hugging && !wasHugging) nextHeal=Math.min(nextHeal,now+1000);
+        wasHugging=hugging;
+        if(hugging) {
+            if(now>=nextHeal) {
+                nextHeal=now+1000;
+                healWithoutShare(owner,1);
+                healWithoutShare(other,1);
+                ServerLevel level=((IPlayer)owner).ls$getServerLevel();
+                Vec3 middle=owner.position().lerp(other.position(),0.5).add(0,1.3,0);
+                level.sendParticles(ParticleTypes.HEART,middle.x,middle.y,middle.z,3,0.25,0.2,0.25,0);
+            }
+        } else if(connected && now>=nextHeal) {
             nextHeal=now+4000;
             healWithoutShare(owner,1);
             healWithoutShare(other,1);
         }
         if(now>=nextHud) {
             nextHud=now+500;
-            String status=connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
+            String status=hugging?"Healing hug":connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
             PlayerUtils.displayMessageToPlayer(owner,Component.literal("Life Link: "+partnerName+" | "+status+" | "
                     +(now<cooldown?"Dash "+seconds(cooldown,now)+"s":"Dash ready")+" | "
                     +(now<nextEmergency?"Guard "+seconds(nextEmergency,now)+"s":"Guard ready")),15);
@@ -209,7 +225,7 @@ public class LifeLink extends Superpower {
         if(owner!=null) LINKS.remove(owner.getUUID(),this);
         else LINKS.values().removeIf(link->link==this);
         if(partnerId!=null && other!=null) message(other,"Your Life Link has ended.");
-        partnerId=null; partnerName=null; dashUntil=0; dashPlayer=null; wasConnected=false;
+        partnerId=null; partnerName=null; dashUntil=0; dashPlayer=null; wasConnected=false; wasHugging=false;
         super.deactivate();
     }
     private static long seconds(long end,long now) { return Math.max(0,(end-now+999)/1000); }
