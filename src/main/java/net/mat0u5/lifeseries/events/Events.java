@@ -115,6 +115,7 @@ public class Events {
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
+            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
             TaskScheduler.clearTasks();
         }
     }
@@ -133,6 +134,7 @@ public class Events {
     }
 
     public static void onServerTickEnd(MinecraftServer server) {
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverTick(server);
         skipNextTickReload = false;
         if (!LifeSeries.isLogicalSide()) return;
         if (LifeSeries.modDisabled()) return;
@@ -188,6 +190,8 @@ public class Events {
         if (isFakePlayer(player)) return InteractionResult.PASS;
 
         if (level instanceof ServerLevel serverLevel && LifeSeries.isLogicalSide()) {
+            InteractionResult egguh = net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.useBlock(player, serverLevel, hitResult.getBlockPos());
+            if (egguh != InteractionResult.PASS) return egguh;
             if (currentSeason instanceof SecretLife) {
                 SecretKeeper.onBlockUse(player, serverLevel, hitResult);
             }
@@ -223,6 +227,7 @@ public class Events {
 
         if (!LifeSeries.isLogicalSide()) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.PASS;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.protectedBlock(level, pos)) return InteractionResult.FAIL;
         if (currentSeason instanceof SecretLife && SecretKeeper.preventBlockBreak(player, pos)) {
             return InteractionResult.FAIL;
         }
