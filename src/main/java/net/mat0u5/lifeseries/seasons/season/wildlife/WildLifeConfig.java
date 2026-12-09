@@ -322,7 +322,12 @@ public class WildLifeConfig extends SeasonConfig {
     public final ConfigHeader SUPERPOWER_BLOODLUST = ConfigHeader.register(this, "superpower_bloodlust", "Bloodlust")
             .group("season.superpowers.bloodlust").groupHeader(true);
     public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_DECAY = ConfigurableValue.register(this, "superpower_bloodlust_decay", 2.0)
-            .name("Bloodlust Lost Per Minute")
+            .name("Bloodlust Lost Per Minute at 50%")
+            .description("Base decay in percentage points per minute at 50% bloodlust.")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_DECAY_CURVE = ConfigurableValue.register(this, "superpower_bloodlust_decay_curve", 3.0)
+            .name("Bloodlust Decay Curve")
+            .description("Extra decay multiplier at 100% compared with 50%. 3 means four times as fast at 100%; 0 disables the curve.")
             .group("season.superpowers.bloodlust");
     public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_HOSTILE_GAIN = ConfigurableValue.register(this, "superpower_bloodlust_hostile_gain", 5.0)
             .name("Hostile Mob Kill Gain")
