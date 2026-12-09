@@ -13,6 +13,8 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -20,6 +22,9 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +59,7 @@ public class SpiritBlossom extends Superpower {
     private long expiresAt;
     private long nextFeedback;
     private long nextHudHeartbeat;
+    private int catFeatherLevel = 1;
     private String lastHudState = "";
     private final List<MobEffectInstance> ownedEffects = new ArrayList<>();
 
@@ -142,8 +148,9 @@ public class SpiritBlossom extends Superpower {
                 addOwned(player, new MobEffectInstance(MobEffects.SPEED, ticks, 1, false, false, true));
             }
             case CAT -> {
-                player.resetFallDistance();
-                addOwned(player, new MobEffectInstance(MobEffects.SLOW_FALLING, ticks, 0, false, false, true));
+                updateCatProtection(player);
+                addOwned(player, new MobEffectInstance(MobEffects.NIGHT_VISION, Math.max(240, ticks), 0, false, false, true));
+                addOwned(player, new MobEffectInstance(MobEffects.SPEED, ticks, 0, false, false, true));
             }
             case PHANTOM -> {
                 addOwned(player, new MobEffectInstance(MobEffects.NIGHT_VISION, Math.max(240, ticks), 0, false, false, true));
@@ -163,6 +170,47 @@ public class SpiritBlossom extends Superpower {
         feedback(player, now);
         updateHud(player, now);
         triggerActivated();
+    }
+
+    // A downward collision ray measures the potential drop. Keep the highest
+    // level during the same descent so protection does not vanish at landing.
+    private void updateCatProtection(ServerPlayer player) {
+        if (player.onGround() || player.isInWater()) {
+            catFeatherLevel = 1;
+            return;
+        }
+        ServerLevel level = ((IPlayer) player).ls$getServerLevel();
+        Vec3 start = player.position();
+        Vec3 end = start.add(0, -64, 0);
+        var hit = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, player));
+        double below = hit.getType() == HitResult.Type.MISS ? 64 : Math.max(0, start.y - hit.getLocation().y);
+        catFeatherLevel = Math.max(catFeatherLevel, featherLevel(player.fallDistance + below));
+    }
+
+    private static int featherLevel(double distance) {
+        return distance <= 8 ? 1 : distance <= 16 ? 2 : distance <= 24 ? 3 : 4;
+    }
+
+    // Equivalent to Feather Falling's 12% per level, without touching equipment.
+    // Called at the damage boundary, before vanilla armor/enchantment processing.
+    public static float modifyCatFallDamage(LivingEntity entity, DamageSource source, float amount) {
+        if (!(entity instanceof ServerPlayer player) || !source.is(DamageTypes.FALL)
+                || !(net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard
+                .getSuperpowerInstance(player) instanceof SpiritBlossom blossom)) return amount;
+        long now = System.currentTimeMillis();
+        if (blossom.spirit != Spirit.CAT || blossom.activationPlayer != player
+                || !blossom.eligible(player) || now >= blossom.expiresAt
+                || (Mimicry.DISABLE_OTHER_POWER.get() && now < blossom.stolenUntil)) return amount;
+        int level = Math.max(blossom.catFeatherLevel, featherLevel(Math.max(player.fallDistance, amount + 3)));
+        return amount * (1.0f - 0.12f * level);
+    }
+
+    public static boolean isBeegsOwnerDamage(LivingEntity entity, DamageSource source) {
+        if (!(source.getEntity() instanceof ServerPlayer player)
+                || !(net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard
+                .getSuperpowerInstance(player) instanceof SpiritBlossom blossom)) return false;
+        return blossom.beegs == entity && LIVE_BEEGS.containsKey(entity.getUUID());
     }
 
     private void summonBeegs(ServerPlayer player) {
@@ -217,7 +265,8 @@ public class SpiritBlossom extends Superpower {
         nextFeedback = now + 500;
         long remaining = Math.max(0, (expiresAt - now + 999) / 1000);
         PlayerUtils.displayMessageToPlayer(player,
-                Component.literal("Spirit Blossom: " + spirit.label + " | " + remaining + "s"), 15);
+                Component.literal("Spirit Blossom: " + spirit.label + " | " + remaining + "s"
+                        + (spirit == Spirit.CAT ? " | Feather Falling " + catFeatherLevel : "")), 15);
         // Do not reveal the Phantom's position while its stealth effect is active.
         if (spirit == Spirit.PHANTOM && player.hasEffect(MobEffects.INVISIBILITY)) return;
         ServerLevel level = ((IPlayer) player).ls$getServerLevel();
@@ -259,6 +308,7 @@ public class SpiritBlossom extends Superpower {
             } else {
                 // Lava can ignite the player again after activation.
                 if (spirit == Spirit.DRAGON && player.isOnFire()) player.clearFire();
+                if (spirit == Spirit.CAT) updateCatProtection(player);
                 feedback(player, now);
             }
         }
@@ -292,6 +342,7 @@ public class SpiritBlossom extends Superpower {
         }
         ownedEffects.clear();
         lastDamageAt = 0;
+        catFeatherLevel = 1;
         nextFeedback = 0;
         nextHudHeartbeat = 0;
         super.deactivate();
