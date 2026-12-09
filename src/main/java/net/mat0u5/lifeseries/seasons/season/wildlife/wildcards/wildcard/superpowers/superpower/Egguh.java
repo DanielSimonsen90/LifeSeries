@@ -181,7 +181,7 @@ public class Egguh extends Superpower {
             if(!shell) continue;
             // Arched entrance: wide base and narrower crown, cut through all south shell layers.
             if(z>0 && ((y<2 && Math.abs(x)<=1) || (y==2 && x==0))) continue;
-            plan.put(pos, y==2 || (y==3 && Math.abs(x)==2 && z>0) ? PINK : CREAM);
+            plan.put(pos, CREAM);
         }
         BlockPos prize=origin.offset(0,0,-2);
         plan.put(prize,CHEST);
