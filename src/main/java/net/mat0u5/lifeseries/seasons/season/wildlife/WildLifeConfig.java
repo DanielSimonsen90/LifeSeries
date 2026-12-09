@@ -384,6 +384,14 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Summon Duration")
             .group("season.superpowers.dungeon_master");
 
+    // Egguh
+    public final ConfigHeader SUPERPOWER_EGGUH = ConfigHeader.register(this, "superpower_egguh", "Egguh!")
+            .group("season.superpowers.egguh").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_EGGUH = ConfigurableValue.register(this, "superpower_cooldown_egguh", 120, ConfigTypes.SECONDS)
+            .name("Sanctuary Cooldown").group("season.superpowers.egguh");
+    public final ConfigurableValue<Integer> SUPERPOWER_EGGUH_DURATION = ConfigurableValue.register(this, "superpower_egguh_duration", 30, ConfigTypes.SECONDS)
+            .name("Sanctuary Duration").group("season.superpowers.egguh");
+
     // Fallen Angel
     public final ConfigHeader SUPERPOWER_FALLEN_ANGEL = ConfigHeader.register(this, "superpower_fallen_angel", "Fallen Angel")
             .group("season.superpowers.fallen_angel").groupHeader(true);
