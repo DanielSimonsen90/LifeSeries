@@ -139,6 +139,7 @@ public class DungeonMaster extends Superpower {
 
     @Override public KeyPressResult onKeyPressed() {
         ServerPlayer player = getPlayer();
+        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) return KeyPressResult.STOLEN;
         if (!eligible(player)) return KeyPressResult.DEAD;
         tick();
         if (companion != null) {
@@ -214,7 +215,7 @@ public class DungeonMaster extends Superpower {
     public void onOwnerDamaged(DamageSource source) {
         if (companion == null) return;
         if (source.getEntity() instanceof LivingEntity living && validTarget(living)) target = living;
-        if (selected == Summon.CREEPER && source.getEntity() instanceof LivingEntity living && living != getPlayer()) {
+        if (selected == Summon.CREEPER && !retaliate && source.getEntity() instanceof LivingEntity living && living != getPlayer()) {
             retaliate = true; fuseTicks = 30;
         }
     }
@@ -302,6 +303,11 @@ public class DungeonMaster extends Superpower {
         if (companion.distanceTo(player) > 24) { deactivate(); return; }
         if (target != null && (!validTarget(target) || target.level() != level || target.distanceTo(player) > 20)) target = null;
         if (selected == Summon.CREEPER && retaliate) {
+            if (target != null && target.level() == level && target.isAlive()) {
+                Vec3 direction = target.position().subtract(companion.position());
+                Vec3 horizontal = new Vec3(direction.x, 0, direction.z).normalize().scale(0.25);
+                companion.setDeltaMovement(horizontal.x, companion.horizontalCollision && companion.onGround() ? 0.42 : companion.getDeltaMovement().y, horizontal.z);
+            }
             if (--fuseTicks <= 0) {
                 level.sendParticles(ParticleTypes.EXPLOSION, companion.getX(), companion.getY()+0.5, companion.getZ(), 12, 0.8, 0.5, 0.8, 0.1);
                 for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, companion.getBoundingBox().inflate(4), this::validTarget)) {
@@ -319,7 +325,11 @@ public class DungeonMaster extends Superpower {
             } else if (now >= nextAttack) {
                 nextAttack = now + 1500;
                 hit(level, target, selected == Summon.ZOMBIE ? 4 : 3);
+                //? if <= 1.20.4 {
+                //if (selected == Summon.BLAZE) target.setSecondsOnFire(2);
+                //?} else {
                 if (selected == Summon.BLAZE) target.igniteForSeconds(2);
+                //?}
                 if (selected == Summon.WITCH) target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 0));
                 if (selected == Summon.SHULKER) target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 30, 0));
                 level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY()+0.8, target.getZ(), 8, 0.3, 0.3, 0.3, 0.05);
