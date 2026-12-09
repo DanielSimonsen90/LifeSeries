@@ -12,6 +12,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -22,6 +24,8 @@ public class Checkpoint extends Superpower {
     private Snapshot snapshot;
     private long nextFeedbackAt;
     private long feedbackPausedUntil;
+    private MobEffectInstance checkpointSpeed;
+    private ServerPlayer speedPlayer;
 
     public Checkpoint(ServerPlayer player) {
         super(player);
@@ -83,6 +87,7 @@ public class Checkpoint extends Superpower {
                 player.getFoodData().getSaturationLevel(),
                 System.currentTimeMillis() + secondsToMillis(WildLifeConfig.get().SUPERPOWER_CHECKPOINT_DURATION.get()));
         active = true;
+        refreshSpeed(player);
         particles(level, snapshot.position());
         nextFeedbackAt = 0;
         feedbackPausedUntil = 0;
@@ -151,12 +156,41 @@ public class Checkpoint extends Superpower {
         if (snapshot == null) return;
         ServerPlayer player = getPlayer();
         if (!eligible(player) || ((IPlayer) player).ls$getServerLevel() != snapshot.level()
-                || System.currentTimeMillis() >= snapshot.expiresAt()) {
+                || System.currentTimeMillis() >= snapshot.expiresAt()
+                || (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil)) {
             deactivate();
             if (eligible(player)) message(player, "Checkpoint expired or invalidated.");
             return;
         }
+        refreshSpeed(player);
         updateFeedback(player, System.currentTimeMillis());
+    }
+
+    private void refreshSpeed(ServerPlayer player) {
+        if (speedPlayer != null && speedPlayer != player) clearSpeed();
+        MobEffectInstance current = player.getEffect(MobEffects.SPEED);
+        if (current != null) {
+            // Preserve independent potion effects, including stronger or longer Speed.
+            if (current != checkpointSpeed || current.getAmplifier() != 0 || current.getDuration() > 15) {
+                checkpointSpeed = null;
+                speedPlayer = null;
+                return;
+            }
+            if (current.getDuration() > 5) return;
+        }
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, 15, 0, false, false, true));
+        checkpointSpeed = player.getEffect(MobEffects.SPEED);
+        speedPlayer = player;
+    }
+
+    private void clearSpeed() {
+        if (speedPlayer != null && checkpointSpeed != null
+                && speedPlayer.getEffect(MobEffects.SPEED) == checkpointSpeed
+                && checkpointSpeed.getAmplifier() == 0 && checkpointSpeed.getDuration() <= 15) {
+            speedPlayer.removeEffect(MobEffects.SPEED);
+        }
+        checkpointSpeed = null;
+        speedPlayer = null;
     }
 
     private void updateFeedback(ServerPlayer player, long now) {
@@ -187,15 +221,21 @@ public class Checkpoint extends Superpower {
             int sector = Math.floorMod((int) Math.round(Math.toDegrees(Math.atan2(-dx, dz)) / 45), 8);
             direction = " " + compass[sector];
         }
-        String range = distance > Math.max(1, WildLifeConfig.get().SUPERPOWER_CHECKPOINT_RANGE.get()) ? " | OUT OF RANGE" : "";
-        PlayerUtils.displayMessageToPlayer(player, Component.literal("Checkpoint: " + seconds + "s | "
-                + Math.round(distance) + "m" + direction + " | "
-                + block.getX() + ", " + block.getY() + ", " + block.getZ() + range), 15);
+        int maxRange = Math.max(1, WildLifeConfig.get().SUPERPOWER_CHECKPOINT_RANGE.get());
+        double rangeFraction = distance / maxRange;
+        var distanceColor = rangeFraction >= 0.9 ? net.minecraft.ChatFormatting.RED
+                : rangeFraction >= 0.75 ? net.minecraft.ChatFormatting.YELLOW : net.minecraft.ChatFormatting.WHITE;
+        var hud = Component.literal("Checkpoint: " + seconds + "s | ")
+                .append(Component.literal(Math.round(distance) + "m").withStyle(distanceColor))
+                .append(Component.literal(direction + " | " + block.getX() + ", " + block.getY() + ", " + block.getZ()));
+        if (distance > maxRange) hud.append(Component.literal(" | OUT OF RANGE").withStyle(net.minecraft.ChatFormatting.RED));
+        PlayerUtils.displayMessageToPlayer(player, hud, 15);
     }
 
     @Override
     public void deactivate() {
         boolean hadCheckpoint = snapshot != null;
+        clearSpeed();
         snapshot = null;
         nextFeedbackAt = 0;
         feedbackPausedUntil = 0;
