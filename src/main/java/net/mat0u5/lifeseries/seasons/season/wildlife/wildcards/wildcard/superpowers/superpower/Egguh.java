@@ -52,6 +52,9 @@ public class Egguh extends Superpower {
     private static final Map<UUID, Long> LOOT_READY_AT = new HashMap<>();
     private long announcedLoot;
     private String rarity;
+    private final Set<UUID> approvedGuests = new HashSet<>();
+    private final Map<UUID, UUID> pendingGuests = new HashMap<>();
+    private final Map<UUID, Long> nextRequestAt = new HashMap<>();
 
     public Egguh(ServerPlayer player) { super(player); }
     @Override public Superpowers getSuperpower() { return Superpowers.EGGUH; }
@@ -230,6 +233,7 @@ public class Egguh extends Superpower {
         if(!save(server)) { JOURNAL.removeAll(proposed); message(p,"Could not safely save Egguh."); return false; }
         ACTIVE.addAll(proposed);
         cells.addAll(proposed); level=l; center=origin; chest=prize; owner=p;
+        approvedGuests.clear(); pendingGuests.clear(); nextRequestAt.clear();
         SHELTERS.put(p.getUUID(),this);
         for(Cell cell:cells) {
             BlockState placed=state(cell.palette());
@@ -298,11 +302,53 @@ public class Egguh extends Superpower {
         if(!protectedBlock(l,pos)) return InteractionResult.PASS;
         for(Egguh egg:SHELTERS.values()) {
             if(egg.level!=l || !pos.equals(egg.chest)) continue;
-            if(!egg.inside(p)) return InteractionResult.FAIL;
-            // Let vanilla open the actual chest menu.
-            return InteractionResult.PASS;
+            if(!egg.inside(p) || !p.isAlive() || p.isSpectator() || !((IPlayer)p).ls$isAlive() || ((IPlayer)p).ls$isWatcher()) return InteractionResult.FAIL;
+            if(egg.owner==null || !egg.eligible(egg.owner) || System.currentTimeMillis()>=egg.expiresAt) return InteractionResult.FAIL;
+            if(p==egg.owner || egg.approvedGuests.contains(p.getUUID())) return InteractionResult.PASS;
+            egg.requestAccess(p);
+            return InteractionResult.FAIL;
         }
         return InteractionResult.FAIL;
+    }
+    private void requestAccess(ServerPlayer guest) {
+        UUID id=guest.getUUID();
+        long now=System.currentTimeMillis();
+        if(now<nextRequestAt.getOrDefault(id,0L)) return;
+        nextRequestAt.put(id,now+5000);
+        UUID token=pendingGuests.computeIfAbsent(id,ignored -> UUID.randomUUID());
+        message(guest,"Ask "+owner.getScoreboardName()+" for permission to open the gift chest.");
+        owner.sendSystemMessage(Component.literal(guest.getScoreboardName()+" wants to open your Egguh chest. ")
+            .append(net.mat0u5.matlib.utils.other.ActionText.hereTextRunCommand("[Allow]", "/egguh approve "+token))
+            .append(Component.literal(" "))
+            .append(net.mat0u5.matlib.utils.other.ActionText.hereTextRunCommand("[Deny]", "/egguh deny "+token)));
+    }
+    public static int respondToRequest(ServerPlayer player, String tokenText, boolean allow) {
+        if(player==null) return 0;
+        Egguh egg=SHELTERS.get(player.getUUID());
+        if(egg==null || egg.owner!=player || !egg.eligible(player) || System.currentTimeMillis()>=egg.expiresAt) {
+            message(player,"No active Egguh request.");
+            return 0;
+        }
+        UUID token;
+        try { token=UUID.fromString(tokenText); } catch(IllegalArgumentException e) { return 0; }
+        UUID guestId=null;
+        for(var entry:egg.pendingGuests.entrySet()) {
+            if(entry.getValue().equals(token)) { guestId=entry.getKey(); break; }
+        }
+        if(guestId==null) { message(player,"This Egguh request has expired."); return 0; }
+        egg.pendingGuests.remove(guestId);
+        egg.nextRequestAt.put(guestId,System.currentTimeMillis()+5000);
+        ServerPlayer guest=server.getPlayerList().getPlayer(guestId);
+        if(allow && guest!=null && guest.isAlive() && !guest.isSpectator() && egg.inside(guest)) {
+            egg.approvedGuests.add(guestId);
+            message(guest,player.getScoreboardName()+" approved your access. Open the chest again!");
+            message(player,"Chest access granted to "+guest.getScoreboardName()+".");
+            return 1;
+        }
+        if(allow) { message(player,"That guest is no longer inside your Egguh."); return 0; }
+        if(guest!=null) message(guest,"Your Egguh chest request was declined.");
+        message(player,"Chest access declined.");
+        return 1;
     }
     private boolean inside(LivingEntity e) {
         if(center==null || e.level()!=level) return false;
@@ -349,6 +395,7 @@ public class Egguh extends Superpower {
     @Override public void deactivate() {
         if(center!=null) {
             if(owner!=null) SHELTERS.remove(owner.getUUID(),this);
+            approvedGuests.clear(); pendingGuests.clear(); nextRequestAt.clear();
             ACTIVE.removeAll(cells); cells.clear();
             center=null; chest=null; level=null; owner=null;
             cleanup(server);
