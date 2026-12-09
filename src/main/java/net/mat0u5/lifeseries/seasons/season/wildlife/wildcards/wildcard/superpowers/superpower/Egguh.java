@@ -162,6 +162,9 @@ public class Egguh extends Superpower {
         if (!p.onGround() || p.isPassenger() || !initialize(server)) { message(p,"Egguh needs solid ground and a working cleanup journal."); return false; }
         ServerLevel l = ((IPlayer)p).ls$getServerLevel();
         BlockPos origin = p.blockPosition();
+        // Put the chest ahead of the caster and the entrance behind them.
+        Direction front = p.getDirection().getOpposite();
+        Direction lateral = front.getClockWise();
         // Rounded, asymmetric egg: wider below the midpoint, tapering to a crown.
         // Generate a solid voxel volume, then keep cells with an exposed face.
         Map<BlockPos,Integer> plan = new LinkedHashMap<>();
@@ -172,21 +175,23 @@ public class Egguh extends Superpower {
             if((x*x+z*z)/(radius*radius)+t*t<=1) volume.add(origin.offset(x,y,z));
         }
         for(BlockPos pos:volume) {
-            int x=pos.getX()-origin.getX(), y=pos.getY()-origin.getY(), z=pos.getZ()-origin.getZ();
+            int dx=pos.getX()-origin.getX(), y=pos.getY()-origin.getY(), dz=pos.getZ()-origin.getZ();
+            int x=dx*lateral.getStepX()+dz*lateral.getStepZ();
+            int z=dx*front.getStepX()+dz*front.getStepZ();
             boolean shell=false;
             for(Direction side:Direction.values()) {
                 if(y==0 && side==Direction.DOWN) continue;
                 if(!volume.contains(pos.relative(side))) { shell=true; break; }
             }
             if(!shell) continue;
-            // Arched entrance: wide base and narrower crown, cut through all south shell layers.
+            // Arched entrance: wide base and narrower crown, cut through all front shell layers.
             if(z>0 && ((y<2 && Math.abs(x)<=1) || (y==2 && x==0))) continue;
             plan.put(pos, CREAM);
         }
-        BlockPos prize=origin.offset(0,0,-2);
+        BlockPos prize=origin.relative(front.getOpposite(),2);
         plan.put(prize,CHEST);
-        plan.put(origin.offset(-2,0,0),LIGHT);
-        plan.put(origin.offset(2,0,0),LIGHT);
+        plan.put(origin.relative(lateral,2),LIGHT);
+        plan.put(origin.relative(lateral.getOpposite(),2),LIGHT);
         // Keep all occupied and interior volume clear. Require solid support only
         // below the base, rather than a full rectangular clearing.
         for(BlockPos pos:volume) {
@@ -217,7 +222,9 @@ public class Egguh extends Superpower {
         cells.addAll(proposed); level=l; center=origin; chest=prize; owner=p;
         SHELTERS.put(p.getUUID(),this);
         for(Cell cell:cells) {
-            if(!l.setBlock(cell.pos(),state(cell.palette()),3)) { deactivate(); message(p,"Egguh placement failed."); return false; }
+            BlockState placed=state(cell.palette());
+            if(cell.palette()==CHEST) placed=placed.setValue(net.minecraft.world.level.block.ChestBlock.FACING,front);
+            if(!l.setBlock(cell.pos(),placed,3)) { deactivate(); message(p,"Egguh placement failed."); return false; }
         }
         claimed=false;
         if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
