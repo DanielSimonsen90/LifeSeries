@@ -81,6 +81,12 @@ public abstract class LivingEntityMixin {
         if (LifeSeries.isClientOrDisabled()) return;
 
         LivingEntity entity = (LivingEntity) (Object) this;
+        if (entity instanceof ServerPlayer player && source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
+                && SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master
+                && master.consumeSlimeLanding(player)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.ownerDamage(entity, source) || SpiritBlossom.isBeegsOwnerDamage(entity, source)) {
             cir.setReturnValue(false);
             return;

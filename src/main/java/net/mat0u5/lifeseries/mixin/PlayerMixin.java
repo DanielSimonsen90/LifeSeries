@@ -106,6 +106,12 @@ public abstract class PlayerMixin implements IPlayerUsername {
     }
     *///?}
 
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void dungeonPhaseTick(CallbackInfo ci) {
+        if (LifeSeries.isClientOrDisabled()) return;
+        if ((Object)this instanceof ServerPlayer player && net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.phasing(player)) player.noPhysics = true;
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void updateHitbox(CallbackInfo ci) {
         if (LifeSeries.modFullyDisabled()) return;

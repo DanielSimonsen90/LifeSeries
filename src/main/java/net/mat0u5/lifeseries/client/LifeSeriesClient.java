@@ -30,6 +30,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     public static Seasons clientCurrentSeason = LifeSeries.DEFAULT_SEASON;
     public static SessionStatus clientSessionStatus = SessionStatus.NOT_STARTED;
     public static List<Wildcards> clientActiveWildcards = new ArrayList<>();
+    public static boolean dungeonPhase = false;
     public static long TIME_DILATION_TIMESTAMP = 0;
     public static long SUPERPOWER_COOLDOWN_TIMESTAMP = 0;
     public static String SPIRIT_HUD_STATE = "";
@@ -160,6 +161,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
         clientCurrentSeason = Seasons.UNASSIGNED;
         clientSessionStatus = SessionStatus.NOT_STARTED;
         clientActiveWildcards = new ArrayList<>();
+        dungeonPhase = false;
         TIME_DILATION_TIMESTAMP = 0;
         SUPERPOWER_COOLDOWN_TIMESTAMP = 0;
         SPIRIT_HUD_STATE = "";

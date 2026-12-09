@@ -34,7 +34,7 @@ public class DungeonMaster extends Superpower {
         SKELETON("Skeleton", "Ranged attack", EntityTypes.SKELETON),
         SLIME("Slime", "Launch upward", EntityTypes.SLIME),
         SPIDER("Spider", "Ride and climb walls", EntityTypes.SPIDER),
-        VEX("Vex", "Temporary flight and close attack", EntityTypes.VEX),
+        VEX("Vex", "Temporary phasing and flight", EntityTypes.VEX),
         WITCH("Witch", "Healing and enemy slowness", EntityTypes.WITCH),
         ZOMBIE("Zombie", "Melee bodyguard", EntityTypes.ZOMBIE);
 
@@ -64,6 +64,13 @@ public class DungeonMaster extends Superpower {
     private ServerPlayer flightPlayer;
     private long slimeLandingUntil;
     private boolean slimeAirborne;
+    private long slimeGroundedAt;
+    private ServerLevel slimeLevel;
+    private Vec3 phaseOrigin;
+    private Vec3 phaseSafe;
+    private ServerLevel phaseLevel;
+    private boolean previousNoPhysics;
+    private boolean previousFlying;
     private String abilityNotice = "";
     private long noticeUntil;
 
@@ -295,6 +302,8 @@ public class DungeonMaster extends Superpower {
                 player.resetFallDistance();
                 slimeLandingUntil = now + 15000;
                 slimeAirborne = false;
+                slimeGroundedAt = 0;
+                slimeLevel = level;
                 player.setDeltaMovement(player.getDeltaMovement().x, 0.9, player.getDeltaMovement().z);
                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
             }
@@ -302,13 +311,21 @@ public class DungeonMaster extends Superpower {
             case SHULKER -> player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 100, 0));
             case VEX -> {
                 if (flightUntil > now) { notice("Flight already active"); return; }
+                if (player.isPassenger() || !phaseClear(player, level, player.position())) {
+                    notice("Cannot phase from here"); return;
+                }
                 flightPlayer = player;
                 grantedFlight = !player.getAbilities().mayfly;
+                previousFlying = player.getAbilities().flying;
+                previousNoPhysics = player.noPhysics;
+                phaseOrigin = phaseSafe = player.position();
+                phaseLevel = level;
                 flightUntil = Math.min(expiresAt, now + 8000);
-                if (grantedFlight) {
-                    player.getAbilities().mayfly = true;
-                    player.onUpdateAbilities();
-                }
+                player.getAbilities().mayfly = true;
+                player.getAbilities().flying = true;
+                player.noPhysics = true;
+                player.onUpdateAbilities();
+                SimplePackets.DUNGEON_PHASE.sendToClient(true, player);
             }
             default -> { notice("Automatic companion; sneak + key to dismiss"); return; }
         }
@@ -319,11 +336,24 @@ public class DungeonMaster extends Superpower {
     @Override public void tick() {
         ServerPlayer player = getPlayer();
         long now = System.currentTimeMillis();
-        if (flightUntil > 0 && now >= flightUntil) endFlight(true);
+        if (flightUntil > 0) {
+            if (now >= flightUntil || player != flightPlayer || !eligible(player)
+                    || player.level() != phaseLevel || player.isPassenger()) endFlight(true);
+            else {
+                player.noPhysics = true;
+                player.resetFallDistance();
+                if (phaseClear(player, phaseLevel, player.position())) phaseSafe = player.position();
+            }
+        }
         if (slimeLandingUntil > 0) {
-            if (player == null || !player.isAlive() || now >= slimeLandingUntil || player.isInWater()) slimeLandingUntil = 0;
-            else if (!player.onGround()) slimeAirborne = true;
-            else if (slimeAirborne) slimeLandingUntil = 0;
+            if (player == null || !player.isAlive() || player.level() != slimeLevel
+                    || now >= slimeLandingUntil || player.isInWater()) slimeLandingUntil = 0;
+            else if (!player.onGround()) { slimeAirborne = true; slimeGroundedAt = 0; }
+            else if (slimeAirborne) {
+                // A movement packet may set onGround before its fall damage is dispatched.
+                if (slimeGroundedAt == 0) slimeGroundedAt = now;
+                else if (now - slimeGroundedAt > 1000) slimeLandingUntil = 0;
+            }
         }
         if (companion == null) return;
         if (!eligible(player) || !companion.isAlive() || companion.isRemoved()
@@ -370,7 +400,8 @@ public class DungeonMaster extends Superpower {
         } else if (target == null) {
             followOwner(player, level);
         }
-        if (companion.distanceTo(player) > 24) { deactivate(); return; }
+        if (companion.distanceTo(player) > 24 && flightUntil == 0) { deactivate(); return; }
+        if (!mounted && target != null && selected != Summon.BLAZE && selected != Summon.VEX) applyCompanionGravity();
         if (selected == Summon.CREEPER && retaliate) {
             if (target != null && target.level() == level && target.isAlive()) {
                 Vec3 direction = target.position().subtract(companion.position());
@@ -411,7 +442,7 @@ public class DungeonMaster extends Superpower {
                 case BLAZE, CREEPER, SKELETON, ZOMBIE -> retaliate ? "Fuse" : "Automatic";
                 default -> now < nextAbility ? "Ability: " + ((nextAbility-now+999)/1000) + "s" : "Ability ready";
             };
-            if (flightUntil > now) ability += " | Flight: " + ((flightUntil-now+999)/1000) + "s";
+            if (flightUntil > now) ability += " | Phase: " + ((flightUntil-now+999)/1000) + "s";
             if (now < noticeUntil) ability += " | " + abilityNotice;
             PlayerUtils.displayMessageToPlayer(player, Component.literal("Dungeon Master: " + selected.label + " | " + ((expiresAt-now+999)/1000) + "s | " + ability), 15);
             level.sendParticles(ParticleTypes.ENCHANT, companion.getX(), companion.getY()+0.6, companion.getZ(), 6, 0.4, 0.4, 0.4, 0.01);
@@ -432,10 +463,7 @@ public class DungeonMaster extends Superpower {
                 moveCompanion(horizontal);
             }
             // NoAI also disables normal travel. Apply gravity while following or idle.
-            companionVerticalSpeed = Math.max(-3.92, (companionVerticalSpeed - 0.08) * 0.98);
-            companion.move(MoverType.SELF, new Vec3(0, companionVerticalSpeed, 0));
-            if (companion.onGround() || companion.verticalCollision) companionVerticalSpeed = 0;
-            companion.setDeltaMovement(Vec3.ZERO);
+            applyCompanionGravity();
         }
         if (distance <= 3) {
             blockedFollowTicks = 0;
@@ -469,11 +497,19 @@ public class DungeonMaster extends Superpower {
         }
     }
 
+    private void applyCompanionGravity() {
+        companionVerticalSpeed = Math.max(-3.92, (companionVerticalSpeed - 0.08) * 0.98);
+        companion.move(MoverType.SELF, new Vec3(0, companionVerticalSpeed, 0));
+        if (companion.verticalCollision || companion.onGround()) companionVerticalSpeed = 0;
+        companion.setDeltaMovement(Vec3.ZERO);
+    }
+
     private void moveCompanion(Vec3 horizontal) {
+        // Horizontal move may overwrite onGround; capture support beforehand.
+        boolean grounded = companion.onGround() || companion.verticalCollisionBelow;
         companion.move(MoverType.SELF, horizontal);
-        if (companion.horizontalCollision && companion.onGround()) {
-            companion.move(MoverType.SELF, new Vec3(0, 0.6, 0));
-            companion.move(MoverType.SELF, horizontal);
+        if (companion.horizontalCollision && grounded && companionVerticalSpeed <= 0) {
+            companionVerticalSpeed = 0.42;
         }
     }
 
@@ -484,25 +520,66 @@ public class DungeonMaster extends Superpower {
     }
 
     public boolean consumeSlimeLanding(ServerPlayer player) {
-        if (player == null || slimeLandingUntil <= System.currentTimeMillis()) return false;
+        if (player == null || player.level() != slimeLevel || slimeLandingUntil <= System.currentTimeMillis()) return false;
         slimeLandingUntil = 0;
         slimeAirborne = false;
+        slimeGroundedAt = 0;
         player.resetFallDistance();
         return true;
     }
 
+    public static boolean phasing(ServerPlayer player) {
+        return SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master
+                && master.flightPlayer == player && master.flightUntil > System.currentTimeMillis()
+                && master.eligible(player) && player.level() == master.phaseLevel;
+    }
+
+    private static boolean phaseClear(ServerPlayer player, ServerLevel level, Vec3 pos) {
+        AABB box = player.getBoundingBox().move(pos.subtract(player.position()));
+        if (!level.getWorldBorder().isWithinBounds(box)) return false;
+        for (BlockPos block : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
+                BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+            if (!level.hasChunkAt(block)) return false;
+        }
+        return level.noCollision(player, box);
+    }
+
     private void endFlight(boolean cushion) {
         ServerPlayer player = flightPlayer;
-        if (grantedFlight && player != null && !player.isCreative() && !player.isSpectator()) {
-            player.getAbilities().mayfly = false;
-            player.getAbilities().flying = false;
-            player.onUpdateAbilities();
-            if (cushion && player.isAlive() && !player.onGround() && !player.hasEffect(MobEffects.SLOW_FALLING)) {
-                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
+        if (player != null) {
+            if (player.isAlive() && player.level() == phaseLevel && !phaseClear(player, phaseLevel, player.position())) {
+                Vec3 dest = phaseClear(player, phaseLevel, phaseSafe) ? phaseSafe : phaseOrigin;
+                if (phaseClear(player, phaseLevel, dest)) PlayerUtils.teleport(player, dest);
+                else {
+                    // If both saved positions were obstructed, search nearby open space.
+                    BlockPos base = BlockPos.containing(phaseOrigin);
+                    search: for (int dy = 0; dy <= 16; dy++) {
+                        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+                            Vec3 candidate = Vec3.atBottomCenterOf(base.offset(dx, dy, dz));
+                            if (phaseClear(player, phaseLevel, candidate)) {
+                                PlayerUtils.teleport(player, candidate);
+                                break search;
+                            }
+                        }
+                    }
+                }
             }
+            player.noPhysics = previousNoPhysics || player.isSpectator();
+            SimplePackets.DUNGEON_PHASE.sendToClient(false, player);
+            if (!player.isCreative() && !player.isSpectator()) {
+                if (grantedFlight) player.getAbilities().mayfly = false;
+                player.getAbilities().flying = previousFlying && player.getAbilities().mayfly;
+                player.onUpdateAbilities();
+                if (cushion && player.isAlive() && !player.onGround() && !player.hasEffect(MobEffects.SLOW_FALLING)) {
+                    player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
+                }
+            }
+            player.resetFallDistance();
         }
         flightUntil = 0;
         flightPlayer = null;
+        phaseOrigin = phaseSafe = null;
+        phaseLevel = null;
         grantedFlight = false;
     }
 

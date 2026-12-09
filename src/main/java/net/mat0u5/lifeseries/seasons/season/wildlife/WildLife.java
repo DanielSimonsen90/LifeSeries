@@ -369,7 +369,7 @@ public class WildLife extends Season {
     @Override
     public EventResult onPrePlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         EventResult original = super.onPrePlayerDamage(player, source, amount);
-        if (source.is(DamageTypes.FALL) && SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master && master.consumeSlimeLanding(player)) return EventResult.DENY;
+        // Slime landing cancellation is handled at LivingEntity damage entry.
         if (source.is(DamageTypes.FALL) ||source.is(DamageTypes.STALAGMITE) || source.is(DamageTypes.FLY_INTO_WALL)) {
             if (SuperpowersWildcard.hasActivePower(player, Superpowers.FLIGHT)) {
                 if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Flight power) {

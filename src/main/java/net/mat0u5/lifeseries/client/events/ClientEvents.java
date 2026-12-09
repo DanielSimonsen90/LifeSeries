@@ -109,12 +109,14 @@ public class ClientEvents {
     public static void onClientTickStart(LocalPlayer player) {
         if (LifeSeries.modDisabled()) return;
         if (player != null) {
+            if (LifeSeriesClient.dungeonPhase) player.noPhysics = true;
             sendPackets(player);
         }
     }
 
     public static void onClientTickEnd(LocalPlayer player) {
         try {
+            if (player != null && LifeSeriesClient.dungeonPhase) player.noPhysics = true;
             ClientTaskScheduler.onClientTick();
             if (LifeSeries.modFullyDisabled()) return;
             Minecraft client = Minecraft.getInstance();
