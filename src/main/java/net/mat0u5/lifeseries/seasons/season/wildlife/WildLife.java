@@ -304,7 +304,9 @@ public class WildLife extends Season {
         AttributeUtils.JUMP_STRENGTH.of(player).reset();
 
         Superpower power = SuperpowersWildcard.getSuperpowerInstance(player);
-        if (power != null) {
+        if (power instanceof Bloodlust bloodlust) {
+            bloodlust.onDeath();
+        } else if (power != null) {
             power.deactivate();
         }
     }

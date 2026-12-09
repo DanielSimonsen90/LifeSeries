@@ -214,6 +214,15 @@ public class Bloodlust extends Superpower {
         nextEffects = 0;
     }
 
+    /** A new life starts at the neutral meter value; logout is not a death. */
+    public void onDeath() {
+        deactivate();
+        blood = 50;
+        passiveWindowStart = 0;
+        passiveWindowGain = 0;
+        lastUpdate = System.currentTimeMillis();
+    }
+
     @Override
     public void deactivate() {
         ServerPlayer player = getPlayer();
