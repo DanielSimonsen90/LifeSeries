@@ -27,7 +27,14 @@ public enum Superpowers {
     TRIPLE_JUMP,
     INVISIBILITY,
     SUPERSPEED,
-    NECROMANCY;
+    NECROMANCY,
+    FALLEN_ANGEL,
+    SPIRIT_BLOSSOM,
+    CHECKPOINT,
+    DUNGEON_MASTER,
+    BLOODLUST,
+    LIFE_LINK,
+    EGGUH;
 
     @Nullable
     public Superpower getInstance(ServerPlayer player) {
@@ -56,6 +63,18 @@ public enum Superpowers {
             if (this == LISTENING) return new Listening(player);
         }
         return null;
+    }
+
+    public boolean isGardenPower() {
+        return switch (this) {
+            case FALLEN_ANGEL, SPIRIT_BLOSSOM, CHECKPOINT, DUNGEON_MASTER, BLOODLUST, LIFE_LINK, EGGUH -> true;
+            default -> false;
+        };
+    }
+
+    // Enable each entry only in the same change that adds its factory.
+    public boolean isGardenImplemented() {
+        return false;
     }
 
     public String getString() {
@@ -92,6 +111,7 @@ public enum Superpowers {
     public static List<Superpowers> getAll() {
         List<Superpowers> result = new ArrayList<>(List.of(Superpowers.values()));
         result.remove(NULL);
+        result.removeIf(power -> power.isGardenPower() && !power.isGardenImplemented());
         //? if < 1.20.3 {
         //result.remove(TIME_CONTROL);
         //?}

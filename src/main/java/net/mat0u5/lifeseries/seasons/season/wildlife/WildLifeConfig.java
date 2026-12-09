@@ -275,6 +275,10 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Controls after which point in the session bosses can spawn.")
             .group("season.mobswap");
 
+    public final ConfigurableValue<Boolean> WILDCARD_SUPERPOWERS_GARDEN_RANDOM = ConfigurableValue.register(this, "wildcard_superpowers_garden_random", false)
+            .name("Include Garden Powers in Random Rolls")
+            .description("Allows implemented Garden superpowers to be randomly assigned. Manual assignments are always available.")
+            .group("season.superpowers");
     public final ConfigurableValue<List<String>> WILDCARD_SUPERPOWERS_POWER_BLACKLIST = ConfigurableValue.register(this, "wildcard_superpowers_power_blacklist", List.of(), ConfigTypes.stringListOf(() -> Superpowers.getAllStr()))
             .name("Blacklisted Powers")
             .description("List of superpowers that cannot be rolled randomly.")
