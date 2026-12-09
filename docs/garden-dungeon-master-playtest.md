@@ -11,11 +11,11 @@ The companions are actual vanilla mob entities with vanilla hostile AI disabled 
 | Enderman | Press power again to teleport owner to safe aimed ground within 16 blocks |
 | Shulker | Ranged levitation attack; press key for 5s Resistance I |
 | Skeleton | Ranged scripted damage |
-| Slime | Press key to launch upward |
-| Spider | Press key nearby to mount/dismount; moves in look direction and climbs against walls |
-| Vex | Close combat; press key for Night Vision |
+| Slime | Press key to launch upward; one landing protected |
+| Spider | Press key nearby to mount/dismount; WASD movement and collision-based wall climbing |
+| Vex | Close combat; press key for 8 seconds of temporary flight |
 | Witch | Ranged slowness; press key for 2-heart heal |
 | Zombie | Melee bodyguard |
 
-Active special abilities have 10s cooldown. For simple attack companions the second key dismisses them. First iteration ranged attacks are simulated damage, not real projectiles; Creeper blast is PvE-only, not a vanilla explosion; Vex scouting does not pass through walls. Multiplayer retaliation and native AI/projectiles need design and testing before expanding. 
+Active special abilities have 10s cooldown. Sneak + power key dismisses any companion. Simple attack companions are automatic; pressing the key shows a notice. HUD combines summon duration and ability cooldown. First iteration ranged attacks are simulated damage, not real projectiles; Creeper blast is PvE-only, not a vanilla explosion; Vex flight does not pass through walls. Multiplayer retaliation and native AI/projectiles need design and testing before expanding. 
 Test unlock persistence and locked packet rejection, all summons, cooldown independence, friendly fire, no drops/XP, owner damage and attack targeting, expiry, death/disconnect, reset, dimensions, server restart, spider movement, teleport collisions, and ordinary mobs unaffected. Build and runtime verification pending.

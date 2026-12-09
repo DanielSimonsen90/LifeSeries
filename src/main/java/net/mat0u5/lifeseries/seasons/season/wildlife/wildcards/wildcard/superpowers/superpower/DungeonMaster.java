@@ -34,7 +34,7 @@ public class DungeonMaster extends Superpower {
         SKELETON("Skeleton", "Ranged attack", EntityTypes.SKELETON),
         SLIME("Slime", "Launch upward", EntityTypes.SLIME),
         SPIDER("Spider", "Ride and climb walls", EntityTypes.SPIDER),
-        VEX("Vex", "Scouting and close attack", EntityTypes.VEX),
+        VEX("Vex", "Temporary flight and close attack", EntityTypes.VEX),
         WITCH("Witch", "Healing and enemy slowness", EntityTypes.WITCH),
         ZOMBIE("Zombie", "Melee bodyguard", EntityTypes.ZOMBIE);
 
@@ -56,6 +56,13 @@ public class DungeonMaster extends Superpower {
     private LivingEntity target;
     private boolean retaliate;
     private int fuseTicks;
+    private long flightUntil;
+    private boolean grantedFlight;
+    private ServerPlayer flightPlayer;
+    private long slimeLandingUntil;
+    private boolean slimeAirborne;
+    private String abilityNotice = "";
+    private long noticeUntil;
 
     public DungeonMaster(ServerPlayer player) {
         super(player);
@@ -143,6 +150,7 @@ public class DungeonMaster extends Superpower {
         if (!eligible(player)) return KeyPressResult.DEAD;
         tick();
         if (companion != null) {
+            if (player.isShiftKeyDown()) { deactivate(); return KeyPressResult.DEACTIVATED; }
             useAbility(player);
             return KeyPressResult.ACTIVATED;
         }
@@ -187,7 +195,7 @@ public class DungeonMaster extends Superpower {
         }
         mob.addTag("garden_summon");
         mob.addTag(TAG);
-        mob.setNoAi(true);
+        mob.setNoAi(true); // Native hostile targeting remains disabled; movement is applied explicitly.
         mob.setPersistenceRequired();
         mob.setCustomName(Component.literal(player.getScoreboardName() + "'s " + choice.label));
         mob.setCustomNameVisible(true);
@@ -195,6 +203,8 @@ public class DungeonMaster extends Superpower {
         selected = choice;
         expiresAt = now + millis(WildLifeConfig.get().SUPERPOWER_DUNGEON_MASTER_DURATION.get());
         nextAttack = nextAbility = nextFeedback = 0;
+        abilityNotice = "";
+        noticeUntil = 0;
         target = null;
         retaliate = false;
         fuseTicks = 0;
@@ -249,56 +259,98 @@ public class DungeonMaster extends Superpower {
 
     private void useAbility(ServerPlayer player) {
         long now = System.currentTimeMillis();
-        if (now < nextAbility) { message("Ability cooldown: " + ((nextAbility-now+999)/1000) + "s"); return; }
+        if (now < nextAbility) { nextFeedback = 0; return; }
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
         switch (selected) {
             case SPIDER -> {
                 if (player.getVehicle() == companion) { player.stopRiding(); return; }
-                if (player.distanceTo(companion) > 4) { message("Move closer to the spider."); return; }
+                if (player.distanceTo(companion) > 4) { notice("Move closer to spider"); return; }
                 //? if <= 1.21.6 {
-                //if (!player.startRiding(companion, true)) return;
+                //if (!player.startRiding(companion, true)) { notice("Mount failed"); return; }
                 //?} else {
-                if (!player.startRiding(companion, true, true)) return;
+                if (!player.startRiding(companion, true, true)) { notice("Mount failed"); return; }
                 //?}
             }
             case ENDERMAN -> {
                 Vec3 dest = PlayerUtils.getPosLookingAt(player, 16);
-                if (dest == null) return;
-                BlockPos pos = BlockPos.containing(dest).above();
-                if (!safe(level, pos)) { message("Unsafe teleport destination."); return; }
-                Vec3 landing = Vec3.atBottomCenterOf(pos);
-                AABB box = player.getBoundingBox().move(landing.subtract(player.position()));
-                if (!level.getWorldBorder().isWithinBounds(box) || !level.noCollision(player, box)) return;
-                LevelUtils.teleport(player, level, landing, player.getYRot(), player.getXRot());
+                if (dest == null) { notice("Aim at a destination"); return; }
+                // The built-in Teleportation power uses this helper's position directly.
+                // Do not unconditionally move it one block above the actual landing.
+                AABB box = player.getBoundingBox().move(dest.subtract(player.position()));
+                if (!level.hasChunkAt(BlockPos.containing(dest)) || !level.getWorldBorder().isWithinBounds(box)
+                        || !level.noCollision(player, box)) {
+                    notice("Unsafe teleport destination");
+                    return;
+                }
+                PlayerUtils.teleport(player, dest);
                 player.resetFallDistance();
             }
             case SLIME -> {
+                player.resetFallDistance();
+                slimeLandingUntil = now + 15000;
+                slimeAirborne = false;
                 player.setDeltaMovement(player.getDeltaMovement().x, 0.9, player.getDeltaMovement().z);
                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
             }
             case WITCH -> player.heal(4);
             case SHULKER -> player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 100, 0));
-            case VEX -> player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0));
-            default -> { deactivate(); return; }
+            case VEX -> {
+                if (flightUntil > now) { notice("Flight already active"); return; }
+                flightPlayer = player;
+                grantedFlight = !player.getAbilities().mayfly;
+                flightUntil = Math.min(expiresAt, now + 8000);
+                if (grantedFlight) {
+                    player.getAbilities().mayfly = true;
+                    player.onUpdateAbilities();
+                }
+            }
+            default -> { notice("Automatic companion; sneak + key to dismiss"); return; }
         }
-        nextAbility = now + 10000;
+        nextAbility = selected == Summon.SPIDER ? now : now + 10000;
+        nextFeedback = 0;
     }
 
     @Override public void tick() {
-        if (companion == null) return;
         ServerPlayer player = getPlayer();
         long now = System.currentTimeMillis();
+        if (flightUntil > 0 && now >= flightUntil) endFlight(true);
+        if (slimeLandingUntil > 0) {
+            if (player == null || !player.isAlive() || now >= slimeLandingUntil || player.isInWater()) slimeLandingUntil = 0;
+            else if (!player.onGround()) slimeAirborne = true;
+            else if (slimeAirborne) slimeLandingUntil = 0;
+        }
+        if (companion == null) return;
         if (!eligible(player) || !companion.isAlive() || companion.isRemoved()
                 || companion.level() != player.level() || now >= expiresAt) { deactivate(); return; }
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
         if (player.getVehicle() == companion && selected == Summon.SPIDER) {
+            // Server receives movement input independently of vanilla mob AI.
+            // Apply explicit collision-aware movement instead of only setting velocity.
             Vec3 look = player.getLookAngle();
-            Vec3 horizontal = new Vec3(look.x, 0, look.z).normalize().scale(0.23);
-            companion.setDeltaMovement(horizontal.x, companion.horizontalCollision ? 0.23 : companion.getDeltaMovement().y, horizontal.z);
+            Vec3 forward = new Vec3(look.x, 0, look.z).normalize();
+            Vec3 right = new Vec3(-forward.z, 0, forward.x);
+            //? if >= 1.21.2 {
+            var input = player.getLastClientInput();
+            double f = (input.forward() ? 1 : 0) - (input.backward() ? 1 : 0);
+            double strafe = (input.right() ? 1 : 0) - (input.left() ? 1 : 0);
+            //?} else {
+            /*double f = player.zza;
+            double strafe = -player.xxa;
+            *///?}
+            Vec3 horizontal = forward.scale(f).add(right.scale(strafe));
+            if (horizontal.lengthSqr() > 0) {
+                horizontal = horizontal.normalize().scale(0.23);
+                companion.move(MoverType.SELF, horizontal);
+                if (companion.horizontalCollision) {
+                    companion.move(MoverType.SELF, new Vec3(0, 0.23, 0));
+                    companion.setDeltaMovement(0, 0, 0);
+                }
+            }
+            companion.setYRot(player.getYRot());
         } else if (target == null && companion.distanceTo(player) > 3) {
             Vec3 direction = player.position().subtract(companion.position());
             Vec3 horizontal = new Vec3(direction.x, 0, direction.z).normalize().scale(0.18);
-            companion.setDeltaMovement(horizontal.x, companion.horizontalCollision && companion.onGround() ? 0.42 : companion.getDeltaMovement().y, horizontal.z);
+            moveCompanion(horizontal);
         }
         if (companion.distanceTo(player) > 24) { deactivate(); return; }
         if (target != null && (!validTarget(target) || target.level() != level || target.distanceTo(player) > 20)) target = null;
@@ -306,7 +358,7 @@ public class DungeonMaster extends Superpower {
             if (target != null && target.level() == level && target.isAlive()) {
                 Vec3 direction = target.position().subtract(companion.position());
                 Vec3 horizontal = new Vec3(direction.x, 0, direction.z).normalize().scale(0.25);
-                companion.setDeltaMovement(horizontal.x, companion.horizontalCollision && companion.onGround() ? 0.42 : companion.getDeltaMovement().y, horizontal.z);
+                moveCompanion(horizontal);
             }
             if (--fuseTicks <= 0) {
                 level.sendParticles(ParticleTypes.EXPLOSION, companion.getX(), companion.getY()+0.5, companion.getZ(), 12, 0.8, 0.5, 0.8, 0.1);
@@ -337,9 +389,52 @@ public class DungeonMaster extends Superpower {
         }
         if (now >= nextFeedback) {
             nextFeedback = now + 500;
-            PlayerUtils.displayMessageToPlayer(player, Component.literal("Dungeon Master: " + selected.label + " | " + ((expiresAt-now+999)/1000) + "s"), 15);
+            String ability = switch (selected) {
+                case SPIDER -> player.getVehicle() == companion ? "Mounted" : "Mount ready";
+                case BLAZE, CREEPER, SKELETON, ZOMBIE -> retaliate ? "Fuse" : "Automatic";
+                default -> now < nextAbility ? "Ability: " + ((nextAbility-now+999)/1000) + "s" : "Ability ready";
+            };
+            if (flightUntil > now) ability += " | Flight: " + ((flightUntil-now+999)/1000) + "s";
+            if (now < noticeUntil) ability += " | " + abilityNotice;
+            PlayerUtils.displayMessageToPlayer(player, Component.literal("Dungeon Master: " + selected.label + " | " + ((expiresAt-now+999)/1000) + "s | " + ability), 15);
             level.sendParticles(ParticleTypes.ENCHANT, companion.getX(), companion.getY()+0.6, companion.getZ(), 6, 0.4, 0.4, 0.4, 0.01);
         }
+    }
+
+    private void moveCompanion(Vec3 horizontal) {
+        companion.move(MoverType.SELF, horizontal);
+        if (companion.horizontalCollision && companion.onGround()) {
+            companion.move(MoverType.SELF, new Vec3(0, 0.42, 0));
+        }
+    }
+
+    private void notice(String text) {
+        abilityNotice = text;
+        noticeUntil = System.currentTimeMillis() + 2000;
+        nextFeedback = 0;
+    }
+
+    public boolean consumeSlimeLanding(ServerPlayer player) {
+        if (player == null || slimeLandingUntil <= System.currentTimeMillis()) return false;
+        slimeLandingUntil = 0;
+        slimeAirborne = false;
+        player.resetFallDistance();
+        return true;
+    }
+
+    private void endFlight(boolean cushion) {
+        ServerPlayer player = flightPlayer;
+        if (grantedFlight && player != null && !player.isCreative() && !player.isSpectator()) {
+            player.getAbilities().mayfly = false;
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
+            if (cushion && player.isAlive() && !player.onGround() && !player.hasEffect(MobEffects.SLOW_FALLING)) {
+                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0));
+            }
+        }
+        flightUntil = 0;
+        flightPlayer = null;
+        grantedFlight = false;
     }
 
     private void hit(ServerLevel level, LivingEntity victim, float damage) {
@@ -354,8 +449,14 @@ public class DungeonMaster extends Superpower {
 
     public void dismiss() { if (companion != null) deactivate(); }
 
+    @Override public void turnOff() {
+        slimeLandingUntil = 0;
+        super.turnOff();
+    }
+
     @Override public void deactivate() {
         ServerPlayer player = getPlayer();
+        endFlight(true);
         if (companion != null) {
             if (player != null && player.getVehicle() == companion) player.stopRiding();
             LIVE.remove(companion.getUUID());
