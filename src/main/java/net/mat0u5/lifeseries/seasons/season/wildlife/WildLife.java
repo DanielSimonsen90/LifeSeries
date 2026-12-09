@@ -114,6 +114,10 @@ public class WildLife extends Season {
         boolean wasAllowedToAttack = isAllowedToAttack(killer, victim, false);
         boolean wasBoogeyCure = boogeymanManager.isBoogeymanThatCanBeCured(killer, victim);
         super.onPlayerKilledByPlayer(victim, killer);
+        if ((wasAllowedToAttack || wasBoogeyCure) && !PlayerUtils.isFakePlayer(victim)
+                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof Bloodlust bloodlust) {
+            bloodlust.onKill(victim, true);
+        }
         if (((IPlayer) victim).ls$isOnAtLeastLives(4, false) && wasAllowedToAttack && !wasBoogeyCure) {
             if (Necromancy.isRessurectedPlayer(killer)) {
                 if (WildLifeConfig.get().WILDCARD_SUPERPOWERS_ZOMBIES_REVIVE_BY_KILLING_DARK_GREEN.get()) {
@@ -129,6 +133,16 @@ public class WildLife extends Season {
                     }
                 }
             }
+        }
+    }
+
+    @Override
+    public void onMobDeath(LivingEntity entity, DamageSource source) {
+        super.onMobDeath(entity, source);
+        if (entity instanceof Snail || entity instanceof net.mat0u5.lifeseries.entity.triviabot.TriviaBot) return;
+        if (source.getEntity() instanceof ServerPlayer killer
+                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof Bloodlust bloodlust) {
+            bloodlust.onKill(entity, false);
         }
     }
 
