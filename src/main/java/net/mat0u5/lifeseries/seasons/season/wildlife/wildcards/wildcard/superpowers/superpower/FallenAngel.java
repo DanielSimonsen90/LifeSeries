@@ -81,7 +81,7 @@ public class FallenAngel extends Superpower {
         int duration = millis(WildLifeConfig.get().SUPERPOWER_FALLEN_ANGEL_DURATION.get());
         expiresAt = now + duration;
         nextFeedbackAt = 0;
-        nextDashAt = now;
+        nextDashAt = 0;
         active = true;
         int ticks = (int) Math.min(Integer.MAX_VALUE, (duration + 49L) / 50L);
         if (form == Form.ANGEL) {
@@ -160,6 +160,10 @@ public class FallenAngel extends Superpower {
             }
             PlayerUtils.displayMessageToPlayer(player, Component.literal("Transformation ended."), 40);
             return;
+        }
+        if (form == Form.DEMON && nextDashAt > 0 && now >= nextDashAt) {
+            nextDashAt = 0;
+            playReadySound(true);
         }
         updateFeedback(player, now);
     }

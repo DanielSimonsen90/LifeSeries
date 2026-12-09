@@ -44,7 +44,6 @@ public class Egguh extends Superpower {
     private ServerPlayer owner;
     private long expiresAt, nextFeedback, nextHeal;
     private boolean claimed;
-    private List<ItemStack> loot = List.of();
     private String rarity;
 
     public Egguh(ServerPlayer player) { super(player); }
@@ -119,8 +118,13 @@ public class Egguh extends Superpower {
                 if (!dim(l).equals(c.dimension()) || !l.hasChunkAt(c.pos())) continue;
                 // Do not remove a replacement block placed by someone else.
                 if (l.getBlockState(c.pos()).is(state(c.palette()).getBlock())) {
-                    // The mystery chest is virtual; clear any externally inserted contents.
-                    if (l.getBlockEntity(c.pos()) instanceof net.minecraft.world.Container container) container.clearContent();
+                    // Close menus first; never delete items that guests have deposited.
+                    if (c.palette()==CHEST && l.getBlockEntity(c.pos()) instanceof net.minecraft.world.Container container) {
+                        for(ServerPlayer guest:l.players()) {
+                            if(guest.containerMenu!=guest.inventoryMenu && guest.distanceToSqr(c.pos().getX()+0.5,c.pos().getY()+0.5,c.pos().getZ()+0.5)<64) guest.closeContainer();
+                        }
+                        // Drop all remaining items normally when the chest is removed.
+                    }
                     l.setBlock(c.pos(), original(c.air()), 3);
                 }
                 it.remove(); changed = true; break;
@@ -158,43 +162,41 @@ public class Egguh extends Superpower {
         if (!p.onGround() || p.isPassenger() || !initialize(server)) { message(p,"Egguh needs solid ground and a working cleanup journal."); return false; }
         ServerLevel l = ((IPlayer)p).ls$getServerLevel();
         BlockPos origin = p.blockPosition();
-        // Nine-block footprint, tapered seven-block-high shell. The existing
-        // terrain is the floor; no terrain excavation or replacement.
+        // Rounded, asymmetric egg: wider below the midpoint, tapering to a crown.
+        // Generate a solid voxel volume, then keep cells with an exposed face.
         Map<BlockPos,Integer> plan = new LinkedHashMap<>();
-        int[] radii = {4,4,4,4,3,2,1};
-        for (int y=0;y<radii.length;y++) {
-            int r=radii[y];
-            for (int x=-r;x<=r;x++) for (int z=-r;z<=r;z++) {
-                double d=x*x+z*z;
-                if (d>r*r+0.3) continue;
-                boolean rim = d>(r-1)*(r-1) || y==radii.length-1;
-                // South entrance, 3 blocks wide and 2 high.
-                if (rim && !(y<2 && z>=2 && Math.abs(x)<=1))
-                    plan.put(origin.offset(x,y,z), y==1||y==3 ? PINK : CREAM);
-            }
+        Set<BlockPos> volume = new HashSet<>();
+        for(int y=0;y<9;y++) for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) {
+            double t=(y-3.1)/5.2;
+            double radius=5.25*(1-0.18*t);
+            if((x*x+z*z)/(radius*radius)+t*t<=1) volume.add(origin.offset(x,y,z));
         }
-        // Close the stepped roof transitions so the sanctuary is not open above.
-        for(int y=4;y<7;y++) {
-            int r=radii[y], previous=radii[y-1];
-            for(int x=-previous;x<=previous;x++) for(int z=-previous;z<=previous;z++) {
-                int d=x*x+z*z;
-                if(d<=previous*previous && d>r*r) plan.put(origin.offset(x,y,z),CREAM);
+        for(BlockPos pos:volume) {
+            int x=pos.getX()-origin.getX(), y=pos.getY()-origin.getY(), z=pos.getZ()-origin.getZ();
+            boolean shell=false;
+            for(Direction side:Direction.values()) {
+                if(y==0 && side==Direction.DOWN) continue;
+                if(!volume.contains(pos.relative(side))) { shell=true; break; }
             }
+            if(!shell) continue;
+            // Arched entrance: wide base and narrower crown, cut through all south shell layers.
+            if(z>0 && ((y<2 && Math.abs(x)<=1) || (y==2 && x==0))) continue;
+            plan.put(pos, y==2 || (y==3 && Math.abs(x)==2 && z>0) ? PINK : CREAM);
         }
-        BlockPos prize = origin.offset(0,0,-2);
+        BlockPos prize=origin.offset(0,0,-2);
         plan.put(prize,CHEST);
         plan.put(origin.offset(-2,0,0),LIGHT);
         plan.put(origin.offset(2,0,0),LIGHT);
-        // Flat, clear footprint. Reject trees, grass, other structures and occupied shell cells.
-        for(int x=-4;x<=4;x++) for(int z=-4;z<=4;z++) {
-            if(x*x+z*z>16) continue;
-            BlockPos floor=origin.offset(x,-1,z);
-            if(!l.hasChunkAt(floor) || !l.getBlockState(floor).isFaceSturdy(l,floor,Direction.UP)
-                || !l.getFluidState(floor).isEmpty()) { message(p,"Egguh needs a flat 9-block clearing."); return false; }
-            for(int y=0;y<4;y++) {
-                BlockPos pos=origin.offset(x,y,z);
-                if(!l.hasChunkAt(pos) || !l.getBlockState(pos).isAir() || !l.getWorldBorder().isWithinBounds(pos)) {
-                    message(p,"Egguh needs clear space."); return false;
+        // Keep all occupied and interior volume clear. Require solid support only
+        // below the base, rather than a full rectangular clearing.
+        for(BlockPos pos:volume) {
+            if(!l.hasChunkAt(pos) || !l.getWorldBorder().isWithinBounds(pos) || !l.getBlockState(pos).isAir()) {
+                message(p,"Egguh needs clear space."); return false;
+            }
+            if(pos.getY()==origin.getY()) {
+                BlockPos floor=pos.below();
+                if(!l.getBlockState(floor).isFaceSturdy(l,floor,Direction.UP) || !l.getFluidState(floor).isEmpty()) {
+                    message(p,"Egguh needs a flat clearing."); return false;
                 }
             }
         }
@@ -217,21 +219,24 @@ public class Egguh extends Superpower {
         for(Cell cell:cells) {
             if(!l.setBlock(cell.pos(),state(cell.palette()),3)) { deactivate(); message(p,"Egguh placement failed."); return false; }
         }
-        claimed=false; rollLoot(p);
+        claimed=false;
+        if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
+        rollLoot(p,container);
         expiresAt=System.currentTimeMillis()+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_DURATION.get());
         nextHeal=nextFeedback=0;
         active=true; triggerActivated();
-        message(p,"Egguh! Right-click the mystery chest to claim its gift.");
+        message(p,"Egguh! Open the mystery chest to see your gift.");
         return true;
     }
-    private void rollLoot(ServerPlayer p) {
+    private void rollLoot(ServerPlayer p, net.minecraft.world.Container container) {
         int roll=p.getRandom().nextInt(100);
         List<ItemStack> items=new ArrayList<>();
         if(roll<55) { rarity="Common"; items.add(new ItemStack(Items.BREAD,8)); items.add(new ItemStack(Items.TORCH,16)); }
         else if(roll<85) { rarity="Uncommon"; items.add(new ItemStack(Items.GOLDEN_CARROT,4)); items.add(new ItemStack(Items.IRON_INGOT,3)); }
         else if(roll<98) { rarity="Rare"; items.add(new ItemStack(Items.GOLDEN_APPLE,1)); items.add(new ItemStack(Items.ARROW,16)); }
         else { rarity="Very rare"; items.add(new ItemStack(Items.DIAMOND,2)); items.add(new ItemStack(Items.GOLDEN_CARROT,6)); }
-        loot=items;
+        for(int i=0;i<items.size();i++) container.setItem(i,items.get(i));
+        container.setChanged();
     }
     public static boolean protectedBlock(ServerLevel l, BlockPos pos) {
         return JOURNAL.stream().anyMatch(c -> c.dimension().equals(dim(l)) && c.pos().equals(pos));
@@ -240,18 +245,9 @@ public class Egguh extends Superpower {
         if(!protectedBlock(l,pos)) return InteractionResult.PASS;
         for(Egguh egg:SHELTERS.values()) {
             if(egg.level!=l || !pos.equals(egg.chest)) continue;
-            if(egg.claimed) { message(p,"The mystery chest is empty."); return InteractionResult.FAIL; }
-            // Any guest may claim; there is one shared gift, not one per player.
             if(!egg.inside(p)) return InteractionResult.FAIL;
-            egg.claimed=true;
-            for(ItemStack item:egg.loot) {
-                ItemStack copy=item.copy();
-                p.getInventory().add(copy);
-                if(!copy.isEmpty()) p.drop(copy,false);
-            }
-            egg.loot=List.of();
-            message(p,"Egguh gift: "+egg.rarity+"!");
-            return InteractionResult.SUCCESS;
+            // Let vanilla open the actual chest menu; the loot is rolled once at creation.
+            return InteractionResult.PASS;
         }
         return InteractionResult.FAIL;
     }
@@ -259,7 +255,7 @@ public class Egguh extends Superpower {
         if(center==null || e.level()!=level) return false;
         double x=e.getX()-(center.getX()+0.5),z=e.getZ()-(center.getZ()+0.5);
         double y=e.getY()-center.getY();
-        return x*x+z*z<=9 && y>=0 && y<4;
+        return x*x+z*z<=12.25 && y>=0 && y<5;
     }
     public static boolean sanctuaryDamage(LivingEntity victim, DamageSource source) {
         // Only combat damage is denied across the sanctuary boundary.
@@ -283,6 +279,7 @@ public class Egguh extends Superpower {
         }
         if(now>=nextFeedback) {
             nextFeedback=now+500;
+            if(level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) claimed=container.isEmpty();
             PlayerUtils.displayMessageToPlayer(p,Component.literal("Egguh! | "+Math.max(0,(expiresAt-now+999)/1000)+"s | "+(claimed?"Gift claimed":"Mystery gift ready")),15);
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER,center.getX()+0.5,center.getY()+1,center.getZ()+0.5,5,1.5,0.5,1.5,0.01);
         }
@@ -291,7 +288,7 @@ public class Egguh extends Superpower {
         if(center!=null) {
             if(owner!=null) SHELTERS.remove(owner.getUUID(),this);
             ACTIVE.removeAll(cells); cells.clear();
-            center=null; chest=null; level=null; owner=null; loot=List.of();
+            center=null; chest=null; level=null; owner=null;
             cleanup(server);
             cooldown(getCooldownMillis());
             if(getPlayer()!=null) { sendCooldownPacket(); sendShowCooldownPacket(); }

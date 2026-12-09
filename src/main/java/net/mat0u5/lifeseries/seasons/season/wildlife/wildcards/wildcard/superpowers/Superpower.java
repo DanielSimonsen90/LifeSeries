@@ -26,6 +26,8 @@ public abstract class Superpower {
     public long stolenUntil = 0;
     public long cooldown = 0;
     private final UUID playerUUID;
+    private long observedCooldown;
+    private long announcedCooldown;
     public Superpower(ServerPlayer player) {
         playerUUID = player.getUUID();
         SessionTranscript.newSuperpower(player, getSuperpower());
@@ -40,6 +42,25 @@ public abstract class Superpower {
     public abstract int getCooldownMillis();
 
     public void tick() {}
+
+    /** Called centrally, independently of whether a subclass overrides tick(). */
+    public void tickCooldownSound() {
+        long now=System.currentTimeMillis();
+        if(cooldown>now) observedCooldown=cooldown;
+        else if(cooldown>0 && cooldown==observedCooldown && announcedCooldown!=cooldown) {
+            announcedCooldown=cooldown;
+            playReadySound(false);
+        }
+        if(cooldown<=0) observedCooldown=0;
+    }
+
+    protected void playReadySound(boolean secondary) {
+        ServerPlayer player=getPlayer();
+        if(player==null || !player.isAlive() || player.isSpectator() || (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis()<stolenUntil)) return;
+        ((net.mat0u5.lifeseries.utils.interfaces.IPlayer)player).ls$playNotifySound(
+            secondary ? net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value() : net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+            net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, secondary ? 1.4f : 1.0f);
+    }
 
     public KeyPressResult onKeyPressed() {
         if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) {
@@ -70,6 +91,8 @@ public abstract class Superpower {
 
     public void cooldown(int millis) {
         cooldown = System.currentTimeMillis() + millis;
+        observedCooldown = millis > 0 ? cooldown : 0;
+        announcedCooldown = 0;
     }
 
     public void sendCooldownPacket() {
