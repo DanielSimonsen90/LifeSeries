@@ -29,7 +29,7 @@ public class DungeonMaster extends Superpower {
     public enum Summon {
         BLAZE("Blaze", "Ranged fire attack", EntityTypes.BLAZE),
         CREEPER("Creeper", "Explosive retaliation", EntityTypes.CREEPER),
-        ENDERMAN("Enderman", "Teleport to aimed ground", EntityTypes.ENDERMAN),
+        ENDERMAN("Enderman", "Teleport or swap with player", EntityTypes.ENDERMAN),
         SHULKER("Shulker", "Resistance and levitation attack", EntityTypes.SHULKER),
         SKELETON("Skeleton", "Ranged attack", EntityTypes.SKELETON),
         SLIME("Slime", "Launch upward", EntityTypes.SLIME),
@@ -289,18 +289,10 @@ public class DungeonMaster extends Superpower {
                 //?}
             }
             case ENDERMAN -> {
-                Vec3 dest = PlayerUtils.getPosLookingAt(player, 16);
-                if (dest == null) { notice("Aim at a destination"); return; }
-                // The built-in Teleportation power uses this helper's position directly.
-                // Do not unconditionally move it one block above the actual landing.
-                AABB box = player.getBoundingBox().move(dest.subtract(player.position()));
-                if (!level.hasChunkAt(BlockPos.containing(dest)) || !level.getWorldBorder().isWithinBounds(box)
-                        || !level.noCollision(player, box)) {
-                    notice("Unsafe teleport destination");
+                if (!Teleportation.tryTeleport(player)) {
+                    notice("No teleport destination");
                     return;
                 }
-                PlayerUtils.teleport(player, dest);
-                player.resetFallDistance();
             }
             case SLIME -> {
                 player.resetFallDistance();

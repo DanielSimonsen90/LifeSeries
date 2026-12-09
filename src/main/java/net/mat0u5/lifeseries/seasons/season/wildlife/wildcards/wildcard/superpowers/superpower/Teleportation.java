@@ -63,6 +63,20 @@ public class Teleportation extends Superpower {
     public void activate() {
         ServerPlayer player = getPlayer();
         if (player == null) return;
+        if (!tryTeleport(player)) {
+            PlayerUtils.displayMessageToPlayer(player, ModifiableText.WILDLIFE_POWER_TELEPORTATION_ERROR.get(), 65);
+            return;
+        }
+        super.activate();
+    }
+
+    /**
+     * Shared teleport action. Uses the original targeting, range configuration,
+     * player swap, resistance, particles and sounds, without assigning a power
+     * or touching its activation state, cooldown or pearl generation.
+     */
+    public static boolean tryTeleport(ServerPlayer player) {
+        if (player == null) return false;
         ServerLevel playerLevel = ((IPlayer) player).ls$getServerLevel();
         Vec3 playerPos = player.position();
         boolean teleported = false;
@@ -113,21 +127,17 @@ public class Teleportation extends Superpower {
             }
         }
 
-        if (!teleported) {
-            PlayerUtils.displayMessageToPlayer(player, ModifiableText.WILDLIFE_POWER_TELEPORTATION_ERROR.get(), 65);
-            return;
-        }
-        super.activate();
+        return teleported;
     }
 
-    public void spawnTeleportParticles(ServerLevel level, Vec3 pos) {
+    public static void spawnTeleportParticles(ServerLevel level, Vec3 pos) {
         level.sendParticles(
                 ParticleTypes.PORTAL,
                 pos.x(), pos.y()+0.9, pos.z(),
                 40, 0.3, 0.5, 0.3, 0
         );
     }
-    public void playTeleportSound(ServerLevel level, Vec3 pos) {
+    public static void playTeleportSound(ServerLevel level, Vec3 pos) {
         level.playSound(null, pos.x(), pos.y(), pos.z(), ModifiableSound.WILDLIFE_SUPERPOWERS_TELEPORTATION.get(), SoundSource.MASTER, 1, 1);
     }
 }
