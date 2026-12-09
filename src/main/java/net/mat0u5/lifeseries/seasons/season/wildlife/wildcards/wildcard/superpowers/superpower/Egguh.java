@@ -58,11 +58,20 @@ public class Egguh extends Superpower {
     private static String dim(ServerLevel level) { return level.dimension().toString(); }
     private static BlockState state(int palette) {
         return switch(palette) {
-            case CREAM -> Blocks.WHITE_TERRACOTTA.defaultBlockState();
+            //? if <= 26.1 {
+            /*case CREAM -> Blocks.WHITE_TERRACOTTA.defaultBlockState();
             case PINK -> Blocks.PINK_TERRACOTTA.defaultBlockState();
+            *///?} else {
+            case CREAM -> Blocks.DYED_TERRACOTTA.white().defaultBlockState();
+            case PINK -> Blocks.DYED_TERRACOTTA.pink().defaultBlockState();
+            //?}
             case LIGHT -> Blocks.SEA_LANTERN.defaultBlockState();
             case CHEST -> Blocks.CHEST.defaultBlockState();
-            case FLOOR -> Blocks.PINK_WOOL.defaultBlockState();
+            //? if <= 26.1 {
+            /*case FLOOR -> Blocks.PINK_WOOL.defaultBlockState();
+            *///?} else {
+            case FLOOR -> Blocks.WOOL.pink().defaultBlockState();
+            //?}
             default -> throw new IllegalArgumentException("Invalid egg palette");
         };
     }
@@ -247,7 +256,11 @@ public class Egguh extends Superpower {
             for(ItemStack item:egg.loot) {
                 ItemStack copy=item.copy();
                 p.getInventory().add(copy);
-                if(!copy.isEmpty()) p.drop(copy,false);
+                if(copy.isEmpty()) continue;
+                //? if <= 1.21 {
+                /*p.spawnAtLocation(copy);
+                *///?} else
+                p.spawnAtLocation((ServerLevel) p.level(), copy);
             }
             egg.loot=List.of();
             message(p,"Egguh gift: "+egg.rarity+"!");
