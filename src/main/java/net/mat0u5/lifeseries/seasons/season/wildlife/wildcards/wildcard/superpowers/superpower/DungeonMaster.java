@@ -244,6 +244,9 @@ public class DungeonMaster extends Superpower {
         if (source.getEntity() instanceof LivingEntity living && validTarget(living)) target = living;
         if (selected == Summon.CREEPER && !retaliate && source.getEntity() instanceof LivingEntity living && living != getPlayer()) {
             retaliate = true; fuseTicks = 30;
+            if (companion.level() instanceof ServerLevel level) {
+                level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), net.minecraft.sounds.SoundEvents.CREEPER_PRIMED, net.minecraft.sounds.SoundSource.HOSTILE, 1.0f, 0.5f);
+            }
         }
     }
     public void onOwnerAttack(Entity entity) {
@@ -417,6 +420,7 @@ public class DungeonMaster extends Superpower {
                 moveCompanion(horizontal);
             }
             if (--fuseTicks <= 0) {
+                level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 1.0f);
                 level.sendParticles(ParticleTypes.EXPLOSION, companion.getX(), companion.getY()+0.5, companion.getZ(), 12, 0.8, 0.5, 0.8, 0.1);
                 for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, companion.getBoundingBox().inflate(4), this::validTarget)) {
                     hit(level, victim, 8);
@@ -478,8 +482,8 @@ public class DungeonMaster extends Superpower {
             blockedFollowTicks = 0;
             return;
         }
-        if (companion.position().distanceToSqr(before) < 0.0025) blockedFollowTicks++;
-        else blockedFollowTicks = 0;
+        if (companion.distanceTo(player) >= distance - 0.04) blockedFollowTicks++;
+        else blockedFollowTicks = Math.max(0, blockedFollowTicks - 1);
         // Similar to a vanilla pet catch-up: only use loaded, collision-free
         // ground near the owner. Shulkers may be unable to walk at all.
         if (distance > 12 || blockedFollowTicks >= 20 || (selected == Summon.SHULKER && distance > 4)) {
@@ -515,10 +519,12 @@ public class DungeonMaster extends Superpower {
 
     private void moveCompanion(Vec3 horizontal) {
         // Horizontal move may overwrite onGround; capture support beforehand.
-        boolean grounded = companion.onGround() || companion.verticalCollisionBelow;
+        boolean grounded = companion.onGround() || companion.verticalCollisionBelow
+                || !companion.level().noCollision(companion, companion.getBoundingBox().move(0, -0.08, 0));
         companion.move(MoverType.SELF, horizontal);
         if (companion.horizontalCollision && grounded && companionVerticalSpeed <= 0) {
-            companionVerticalSpeed = 0.42;
+            // Extra clearance compensates for gravity being applied before vertical movement.
+            companionVerticalSpeed = 0.60;
         }
     }
 
