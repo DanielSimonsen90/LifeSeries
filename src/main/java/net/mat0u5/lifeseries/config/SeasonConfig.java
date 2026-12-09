@@ -336,10 +336,13 @@ public class SeasonConfig extends DefaultConfigValues {
     }
 
     private void addTriviaEntries(List<DynamicEntry> result) {
-        if (LifeSeries.isSeason(Seasons.WILD_LIFE) && TriviaWildcard.easyTrivia != null && TriviaWildcard.normalTrivia != null && TriviaWildcard.hardTrivia != null) {
-            addTriviaEntries(result, TriviaWildcard.easyTrivia, "easy", "season.trivia.questions.easy");
-            addTriviaEntries(result, TriviaWildcard.normalTrivia, "normal", "season.trivia.questions.normal");
-            addTriviaEntries(result, TriviaWildcard.hardTrivia, "hard", "season.trivia.questions.hard");
+        if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+            String pack = TriviaWildcard.refreshQuestionPack();
+            // The editor sends the difficulty string back unchanged. Include the pack so
+            // saving a stale screen or switching packs cannot overwrite the wrong files.
+            addTriviaEntries(result, TriviaWildcard.easyTrivia, "easy:" + pack, "season.trivia.questions.easy");
+            addTriviaEntries(result, TriviaWildcard.normalTrivia, "normal:" + pack, "season.trivia.questions.normal");
+            addTriviaEntries(result, TriviaWildcard.hardTrivia, "hard:" + pack, "season.trivia.questions.hard");
         }
         if (LifeSeries.isSeason(Seasons.NICE_LIFE) && NiceLifeTriviaManager.triviaQuestions != null) {
             addTriviaEntries(result, NiceLifeTriviaManager.triviaQuestions, "normal", "season.trivia.questions");

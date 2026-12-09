@@ -16,8 +16,13 @@ public class TriviaQuestionManager {
     private File file;
     private File folder;
     public TriviaQuestionManager(String folder, String file) {
+        this(folder, file, true);
+    }
+
+    public TriviaQuestionManager(String folder, String file, boolean createDefaults) {
         this.file = new File(folder + "/" + file);
         this.folder = new File(folder);
+        if (!createDefaults) return;
         if (!this.folder.exists()) {
             if (!this.folder.mkdirs()) {
                 LifeSeries.LOGGER.error("Failed to create folder {}", this.folder);
