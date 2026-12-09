@@ -48,7 +48,9 @@ public class Egguh extends Superpower {
     private BlockPos center, chest;
     private final List<Cell> cells = new ArrayList<>();
     private ServerPlayer owner;
-    private long expiresAt, nextFeedback, nextNutrition;
+    private long expiresAt, nextFeedback;
+    private String blessing = "";
+    private long blessingEndsAt;
     private static final Map<UUID, Long> LOOT_READY_AT = new HashMap<>();
     private long announcedLoot;
     private String rarity;
@@ -244,27 +246,103 @@ public class Egguh extends Superpower {
         if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
         tryRollLoot(p,container,System.currentTimeMillis());
         expiresAt=System.currentTimeMillis()+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_DURATION.get());
-        nextNutrition=nextFeedback=0;
+        nextFeedback=0;
         active=true; triggerActivated();
-        message(p,container.isEmpty() ? "Egguh! Sanctuary open; gift still cooling down." : "Egguh! Open the mystery chest to see your gift.");
+        grantBlessing(p);
+        message(p,"Egguh! Blessing: "+blessing+(container.isEmpty()?" | Gift cooling down":" | Gift ready"));
         return true;
     }
     private static final String[] COLORS = {"white","orange","magenta","light_blue","yellow","lime","pink","gray","light_gray","cyan","purple","blue","brown","green","red","black"};
+    private static Item allowedItem(String id) {
+        var key = Identifier.parse("minecraft:"+id);
+        if(!BuiltInRegistries.ITEM.containsKey(key)) return null;
+        //? if <= 1.21.1 {
+        //Item item=BuiltInRegistries.ITEM.get(key);
+        //?} else {
+        Item item=BuiltInRegistries.ITEM.getValue(key);
+        //?}
+        if(item==Items.AIR || (net.mat0u5.lifeseries.LifeSeries.blacklist!=null
+                && net.mat0u5.lifeseries.LifeSeries.blacklist.isBlacklistedItem(new ItemStack(item)))) return null;
+        return item;
+    }
     private static Item randomItem(ServerPlayer p, String... ids) {
-        // Use registry IDs rather than version-dependent grouped Items fields.
-        List<Item> available = new ArrayList<>();
+        List<Item> available=new ArrayList<>();
         for(String id:ids) {
-            var key = Identifier.parse("minecraft:"+id);
-            if(BuiltInRegistries.ITEM.containsKey(key)) {
-                //? if <= 1.21.1 {
-                //available.add(BuiltInRegistries.ITEM.get(key));
-                //?} else {
-                available.add(BuiltInRegistries.ITEM.getValue(key));
-                //?}
-            }
+            Item item=allowedItem(id);
+            if(item!=null) available.add(item);
         }
-        if(available.isEmpty()) throw new IllegalStateException("No available Egguh loot items");
-        return available.get(p.getRandom().nextInt(available.size()));
+        return available.isEmpty()?null:available.get(p.getRandom().nextInt(available.size()));
+    }
+    private static void addItem(List<ItemStack> items, Item item, int count) {
+        if(item!=null) items.add(new ItemStack(item,count));
+    }
+    private record Reward(String id,int min,int max) {}
+    private static final Reward[] COMMON={
+        new Reward("bread",4,8),new Reward("cooked_beef",4,8),new Reward("golden_carrot",2,4),
+        new Reward("experience_bottle",4,8),new Reward("iron_ingot",2,4),new Reward("torch",12,24)};
+    private static final Reward[] RARE={
+        new Reward("gold_ingot",3,6),new Reward("emerald",2,4),new Reward("ender_pearl",2,4),
+        new Reward("name_tag",1,1),new Reward("lead",2,3),new Reward("wind_charge",4,8)};
+    private static final Reward[] EPIC={
+        new Reward("diamond",1,3),new Reward("golden_apple",1,2),new Reward("saddle",1,1),
+        new Reward("amethyst_shard",4,8),new Reward("chorus_fruit",3,6),new Reward("enchanted_book",1,1)};
+    private static final Reward[] LEGENDARY={
+        new Reward("netherite_scrap",1,1),new Reward("trident",1,1),new Reward("diamond_block",1,1),
+        new Reward("enchanted_book",1,1)};
+    private static ItemStack enchantedGift(ServerPlayer p, boolean legendary) {
+        //? if >= 1.21 {
+        var registry=p.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var keys=legendary?List.of(net.minecraft.world.item.enchantment.Enchantments.MENDING,
+                net.minecraft.world.item.enchantment.Enchantments.FORTUNE,net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY,
+                net.minecraft.world.item.enchantment.Enchantments.UNBREAKING):
+                List.of(net.minecraft.world.item.enchantment.Enchantments.PROTECTION,net.minecraft.world.item.enchantment.Enchantments.FEATHER_FALLING,
+                net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY,net.minecraft.world.item.enchantment.Enchantments.UNBREAKING);
+        var blacklist=net.mat0u5.lifeseries.LifeSeries.blacklist;
+        var available=keys.stream().filter(k -> blacklist==null || !blacklist.getBannedEnchants().contains(k)).toList();
+        if(available.isEmpty()) return ItemStack.EMPTY;
+        var key=available.get(p.getRandom().nextInt(available.size()));
+        var enchant=registry.getOrThrow(key);
+        int rank=Math.min(enchant.value().getMaxLevel(),legendary?3:2);
+        if(blacklist!=null) for(var entry:blacklist.getClampedEnchants().entrySet())
+            if(entry.getValue().contains(key)) rank=Math.min(rank,entry.getKey());
+        if(rank<=0) return ItemStack.EMPTY;
+        ItemStack book=new ItemStack(Items.ENCHANTED_BOOK);
+        var stored=new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        stored.set(enchant,rank);
+        book.set(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS,stored.toImmutable());
+        return book;
+        //?} else {
+        /*return ItemStack.EMPTY;
+        *///?}
+    }
+    private static void addRewards(ServerPlayer p,List<ItemStack> items,Reward[] pool,int count,boolean legendary) {
+        List<Reward> available=new ArrayList<>(Arrays.asList(pool));
+        while(count>0 && !available.isEmpty()) {
+            Reward reward=available.remove(p.getRandom().nextInt(available.size()));
+            Item item=allowedItem(reward.id());
+            if(item==null || items.stream().anyMatch(stack -> stack.is(item))) continue;
+            ItemStack stack=reward.id().equals("enchanted_book")?enchantedGift(p,legendary):
+                new ItemStack(item,reward.min()+p.getRandom().nextInt(reward.max()-reward.min()+1));
+            if(stack.isEmpty()) continue;
+            items.add(stack); count--;
+        }
+    }
+    private void grantBlessing(ServerPlayer p) {
+        int roll=p.getRandom().nextInt(5);
+        var effect=switch(roll) {
+            case 0 -> MobEffects.SPEED;
+            case 1 -> MobEffects.HASTE;
+            case 2 -> MobEffects.STRENGTH;
+            case 3 -> MobEffects.NIGHT_VISION;
+            default -> MobEffects.FIRE_RESISTANCE;
+        };
+        int seconds=(roll==1 || roll==2)?15:30;
+        blessing=switch(roll) {
+            case 0 -> "Speed II"; case 1 -> "Haste II"; case 2 -> "Strength I";
+            case 3 -> "Night Vision I"; default -> "Fire Resistance I";
+        };
+        p.addEffect(new MobEffectInstance(effect,seconds*20,roll<=1?1:0,false,false,true));
+        blessingEndsAt=System.currentTimeMillis()+seconds*1000L;
     }
     private long lootReadyAt(ServerPlayer p) { return LOOT_READY_AT.getOrDefault(p.getUUID(),0L); }
     private void tryRollLoot(ServerPlayer p, net.minecraft.world.Container container, long now) {
@@ -272,25 +350,33 @@ public class Egguh extends Superpower {
         int roll=p.getRandom().nextInt(100);
         List<ItemStack> items=new ArrayList<>();
         Item egg, pattern;
-        if(roll<55) {
-            rarity="Common"; items.add(new ItemStack(Items.BREAD,8)); items.add(new ItemStack(Items.TORCH,16));
-            egg=Items.EGG; pattern=randomItem(p,"flower_banner_pattern","field_masoned_banner_pattern","bordure_indented_banner_pattern");
-        } else if(roll<85) {
-            rarity="Rare"; items.add(new ItemStack(Items.GOLDEN_CARROT,4)); items.add(new ItemStack(Items.IRON_INGOT,3));
+        if(roll<40) {
+            rarity="Common";
+            egg=randomItem(p,"egg","brown_egg","blue_egg"); pattern=randomItem(p,"flower_banner_pattern","field_masoned_banner_pattern","bordure_indented_banner_pattern");
+            addRewards(p,items,COMMON,3,false);
+        } else if(roll<70) {
+            rarity="Rare";
             egg=randomItem(p,"brown_egg","blue_egg","egg"); pattern=randomItem(p,"globe_banner_pattern","flow_banner_pattern","guster_banner_pattern");
-        } else if(roll<98) {
-            rarity="Epic"; items.add(new ItemStack(Items.GOLDEN_APPLE,1)); items.add(new ItemStack(Items.ARROW,16));
+            addRewards(p,items,RARE,2,false); addRewards(p,items,COMMON,1,false);
+        } else if(roll<92) {
+            rarity="Epic";
             egg=randomItem(p,"cow_spawn_egg","pig_spawn_egg","sheep_spawn_egg","chicken_spawn_egg","rabbit_spawn_egg");
             pattern=randomItem(p,"creeper_banner_pattern","skull_banner_pattern","piglin_banner_pattern");
+            addRewards(p,items,EPIC,2,false); addRewards(p,items,RARE,1,false); addRewards(p,items,COMMON,1,false);
         } else {
-            rarity="Legendary"; items.add(new ItemStack(Items.DIAMOND,2)); items.add(new ItemStack(Items.GOLDEN_CARROT,6));
+            rarity="Legendary";
             egg=randomItem(p,"axolotl_spawn_egg","sniffer_spawn_egg","allay_spawn_egg","mooshroom_spawn_egg");
             pattern=randomItem(p,"mojang_banner_pattern");
+            addRewards(p,items,LEGENDARY,1,true); addRewards(p,items,EPIC,1,false);
+            addRewards(p,items,RARE,1,false); addRewards(p,items,COMMON,1,false);
         }
-        items.add(new ItemStack(egg));
-        items.add(new ItemStack(randomItem(p,Arrays.stream(COLORS).map(color -> color+"_banner").toArray(String[]::new))));
-        items.add(new ItemStack(randomItem(p,Arrays.stream(COLORS).map(color -> color+"_dye").toArray(String[]::new))));
-        items.add(new ItemStack(pattern));
+        // Fall back to other allowed egg/pattern types if a server bans a whole tier.
+        if(egg==null) egg=randomItem(p,"egg","brown_egg","blue_egg");
+        if(pattern==null) pattern=randomItem(p,"flower_banner_pattern","field_masoned_banner_pattern","bordure_indented_banner_pattern","globe_banner_pattern","flow_banner_pattern","guster_banner_pattern","creeper_banner_pattern","skull_banner_pattern","piglin_banner_pattern","mojang_banner_pattern");
+        addItem(items,egg,1);
+        addItem(items,randomItem(p,Arrays.stream(COLORS).map(color -> color+"_banner").toArray(String[]::new)),1);
+        addItem(items,randomItem(p,Arrays.stream(COLORS).map(color -> color+"_dye").toArray(String[]::new)),1);
+        addItem(items,pattern,1);
         for(int i=0;i<items.size();i++) container.setItem(i,items.get(i));
         container.setChanged();
         LOOT_READY_AT.put(p.getUUID(),now+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_LOOT_COOLDOWN.get()));
@@ -375,18 +461,15 @@ public class Egguh extends Superpower {
         if(center!=null) {
             AABB area=new AABB(center).inflate(4,5,4);
             for(ServerPlayer guest:level.getEntitiesOfClass(ServerPlayer.class,area,e -> inside(e)&&e.isAlive()&&!e.isSpectator()&&((IPlayer)e).ls$isAlive()&&!((IPlayer)e).ls$isWatcher())) {
-                // Short resistance refresh; regeneration uses the vanilla amplifier timing,
-                // without refreshing its timer every tick and resetting heal intervals.
-                int amp=guest==owner?2:0;
-                guest.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,15,amp,false,false,true));
-                if(now>=nextNutrition) {
-                    guest.addEffect(new MobEffectInstance(MobEffects.SATURATION,1,amp,false,false,true));
+                boolean isOwner=guest==owner;
+                guest.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,15,isOwner?1:0,false,false,true));
+                if(guest.tickCount % (isOwner?30:60)==0) guest.heal(1);
+                if(guest.tickCount % (isOwner?40:80)==0) {
+                    var food=guest.getFoodData();
+                    food.setFoodLevel(Math.min(20,food.getFoodLevel()+1));
+                    food.setSaturation(Math.min(food.getFoodLevel(),food.getSaturationLevel()+1));
                 }
-                // Vanilla regeneration I ticks every 50 ticks, III every 12.
-                // Apply direct equivalent healing on those intervals, with no lingering effect outside.
-                if(guest.tickCount % (50 >> amp)==0) guest.heal(1);
             }
-            if(now>=nextNutrition) nextNutrition=now+1000;
             if(level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) tryRollLoot(p,container,now);
         }
         if(now>=nextFeedback) {
@@ -394,7 +477,7 @@ public class Egguh extends Superpower {
             String eggStatus=center!=null ? "Active: "+Math.max(0,(expiresAt-now+999)/1000)+"s" : cooldown>now ? "Egg: "+((cooldown-now+999)/1000)+"s" : "Egg ready";
             lootReady=lootReadyAt(p);
             String lootStatus=lootReady>now ? "Loot: "+((lootReady-now+999)/1000)+"s" : "Loot ready";
-            PlayerUtils.displayMessageToPlayer(p,Component.literal("Egguh! | "+eggStatus+" | "+lootStatus),15);
+            PlayerUtils.displayMessageToPlayer(p,Component.literal("Egguh! | "+eggStatus+" | "+lootStatus+(now<blessingEndsAt?" | "+blessing+" "+((blessingEndsAt-now+999)/1000)+"s":"")),15);
             if(center!=null) level.sendParticles(ParticleTypes.HAPPY_VILLAGER,center.getX()+0.5,center.getY()+1,center.getZ()+0.5,5,1.5,0.5,1.5,0.01);
         }
     }
