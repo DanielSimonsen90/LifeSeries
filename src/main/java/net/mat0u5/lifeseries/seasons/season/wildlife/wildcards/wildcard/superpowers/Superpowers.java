@@ -38,6 +38,7 @@ public enum Superpowers {
 
     @Nullable
     public Superpower getInstance(ServerPlayer player) {
+        if (this == LIFE_LINK) return new LifeLink(player);
         if (this == EGGUH) return new Egguh(player);
         if (this == DUNGEON_MASTER) return new DungeonMaster(player);
         if (this == SPIRIT_BLOSSOM) return new SpiritBlossom(player);
@@ -80,7 +81,7 @@ public enum Superpowers {
 
     // Enable each entry only in the same change that adds its factory.
     public boolean isGardenImplemented() {
-        return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH;
+        return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK;
     }
 
     public String getString() {
