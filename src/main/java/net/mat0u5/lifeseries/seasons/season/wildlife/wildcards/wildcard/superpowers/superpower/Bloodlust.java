@@ -23,6 +23,8 @@ public class Bloodlust extends Superpower {
     private long lastUpdate;
     private long nextFeedback;
     private long nextEffects;
+    private long passiveWindowStart;
+    private double passiveWindowGain;
     private final List<MobEffectInstance> ownedEffects = new ArrayList<>();
     private int appliedTier = -1;
 
@@ -101,11 +103,21 @@ public class Bloodlust extends Superpower {
         }
         long now = System.currentTimeMillis();
         decay(now);
+        // Cap passive farming to ten points per minute; hostile kills remain the main source.
+        if (!playerKill && victim.getType().getCategory() != MobCategory.MONSTER) {
+            if (now - passiveWindowStart >= 60000) {
+                passiveWindowStart = now;
+                passiveWindowGain = 0;
+            }
+            gain = Math.max(0, Math.min(gain, 10 - passiveWindowGain));
+            passiveWindowGain += gain;
+        }
+        if (gain <= 0) return;
         boolean frenzy = tier() == 4;
         blood = Math.min(100, blood + Math.max(0, gain));
         active = true;
         // A capped heal on credited kills while already frenzied, not on blocked hits.
-        if (frenzy && gain > 0) player.heal((float) Math.max(0,
+        if (frenzy && (playerKill || victim.getType().getCategory() == MobCategory.MONSTER)) player.heal((float) Math.max(0,
                 WildLifeConfig.get().SUPERPOWER_BLOODLUST_FRENZY_HEAL.get()));
         ((IPlayer) player).ls$getServerLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR,
                 player.getX(), player.getY() + 1, player.getZ(), 12, 0.4, 0.5, 0.4, 0.05);
