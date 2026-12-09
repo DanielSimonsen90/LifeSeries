@@ -214,6 +214,8 @@ public class SpiritBlossom extends Superpower {
         long remaining = Math.max(0, (expiresAt - now + 999) / 1000);
         PlayerUtils.displayMessageToPlayer(player,
                 Component.literal("Spirit Blossom: " + spirit.label + " | " + remaining + "s"), 15);
+        // Do not reveal the Phantom's position while its stealth effect is active.
+        if (spirit == Spirit.PHANTOM && player.hasEffect(MobEffects.INVISIBILITY)) return;
         ServerLevel level = ((IPlayer) player).ls$getServerLevel();
         level.sendParticles(ParticleTypes.CHERRY_LEAVES, player.getX(), player.getY() + 1,
                 player.getZ(), 10, 0.45, 0.6, 0.45, 0.01);
