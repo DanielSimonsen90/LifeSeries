@@ -95,8 +95,13 @@ public class Bloodlust extends Superpower {
             gain = WildLifeConfig.get().SUPERPOWER_BLOODLUST_PLAYER_GAIN.get();
         } else {
             // Exclude non-mobs, tamed pets and Garden summons tagged at creation.
-            if (!(victim instanceof Mob) || victim.getTags().contains("garden_summon")
-                    || (victim instanceof TamableAnimal pet && pet.isTame())) return;
+            if (!(victim instanceof Mob)) return;
+            //? if <= 1.21.11 {
+            //if (victim.getTags().contains("garden_summon")) return;
+            //?} else {
+            if (victim.entityTags().contains("garden_summon")) return;
+            //?}
+            if (victim instanceof TamableAnimal pet && pet.isTame()) return;
             gain = victim.getType().getCategory() == MobCategory.MONSTER
                     ? WildLifeConfig.get().SUPERPOWER_BLOODLUST_HOSTILE_GAIN.get()
                     : WildLifeConfig.get().SUPERPOWER_BLOODLUST_PASSIVE_GAIN.get();
