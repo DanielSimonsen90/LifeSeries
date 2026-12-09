@@ -166,8 +166,8 @@ public class Egguh extends Superpower {
         // Generate a solid voxel volume, then keep cells with an exposed face.
         Map<BlockPos,Integer> plan = new LinkedHashMap<>();
         Set<BlockPos> volume = new HashSet<>();
-        for(int y=0;y<9;y++) for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) {
-            double t=(y-3.1)/5.2;
+        for(int y=0;y<14;y++) for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) {
+            double t=(y-4.8)/8.2;
             double radius=5.25*(1-0.18*t);
             if((x*x+z*z)/(radius*radius)+t*t<=1) volume.add(origin.offset(x,y,z));
         }
