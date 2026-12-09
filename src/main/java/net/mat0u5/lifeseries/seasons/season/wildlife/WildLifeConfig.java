@@ -288,6 +288,23 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Disables the theme music that plays when this wildcard is activated.")
             .group("season.superpowers");
 
+    // Checkpoint
+    public final ConfigHeader SUPERPOWER_CHECKPOINT = ConfigHeader.register(this, "superpower_checkpoint", "Checkpoint")
+            .group("season.superpowers.checkpoint").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_CHECKPOINT = ConfigurableValue.register(this, "superpower_cooldown_checkpoint", 60, ConfigTypes.SECONDS)
+            .name("Checkpoint Cooldown")
+            .description("Cooldown after recalling or losing a checkpoint.")
+            .group("season.superpowers.checkpoint");
+    public final ConfigurableValue<Integer> SUPERPOWER_CHECKPOINT_DURATION = ConfigurableValue.register(this, "superpower_checkpoint_duration", 30, ConfigTypes.SECONDS)
+            .name("Checkpoint Duration")
+            .group("season.superpowers.checkpoint");
+    public final ConfigurableValue<Integer> SUPERPOWER_CHECKPOINT_RANGE = ConfigurableValue.register(this, "superpower_checkpoint_range", 128)
+            .name("Maximum Recall Distance")
+            .group("season.superpowers.checkpoint");
+    public final ConfigurableValue<Boolean> SUPERPOWER_CHECKPOINT_RESTORE_VITALS = ConfigurableValue.register(this, "superpower_checkpoint_restore_vitals", true)
+            .name("Restore Health and Hunger")
+            .group("season.superpowers.checkpoint");
+
     // Animal Disguise
     public final ConfigHeader SUPERPOWER_ANIMAL_DISGUISE = ConfigHeader.register(this, "superpower_animal_disguise", "Animal Disguise")
             .group("season.superpowers.animal_disguise").groupHeader(true);
