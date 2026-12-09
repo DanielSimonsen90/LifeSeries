@@ -71,6 +71,9 @@ public class DungeonMaster extends Superpower {
     private ServerLevel phaseLevel;
     private boolean previousNoPhysics;
     private boolean previousFlying;
+    private long nextPhaseSync;
+    private net.minecraft.world.scores.PlayerTeam summonTeam;
+    private String summonTeamEntry;
     private String abilityNotice = "";
     private long noticeUntil;
 
@@ -222,6 +225,7 @@ public class DungeonMaster extends Superpower {
         companionVerticalSpeed = 0;
         blockedFollowTicks = 0;
         LIVE.put(mob.getUUID(), this);
+        updateSummonColor(player);
         active = true;
         triggerActivated();
         message("Summoned: " + choice.label);
@@ -326,6 +330,7 @@ public class DungeonMaster extends Superpower {
                 player.noPhysics = true;
                 player.onUpdateAbilities();
                 SimplePackets.DUNGEON_PHASE.sendToClient(true, player);
+                nextPhaseSync = now + 500;
             }
             default -> { notice("Automatic companion; sneak + key to dismiss"); return; }
         }
@@ -340,9 +345,20 @@ public class DungeonMaster extends Superpower {
             if (now >= flightUntil || player != flightPlayer || !eligible(player)
                     || player.level() != phaseLevel || player.isPassenger()) endFlight(true);
             else {
-                player.noPhysics = true;
+                // Flying must remain enabled for the entire phase, not just activation.
+                maintainPhaseFlight(player);
                 player.resetFallDistance();
-                if (phaseClear(player, phaseLevel, player.position())) phaseSafe = player.position();
+                if (!phaseWithinBounds(player, phaseLevel, player.position())) {
+                    PlayerUtils.teleport(player, phaseSafe);
+                    endFlight(true);
+                } else {
+                    if (phaseClear(player, phaseLevel, player.position())) phaseSafe = player.position();
+                    if (now >= nextPhaseSync) {
+                        nextPhaseSync = now + 500;
+                        player.onUpdateAbilities();
+                        SimplePackets.DUNGEON_PHASE.sendToClient(true, player);
+                    }
+                }
             }
         }
         if (slimeLandingUntil > 0) {
@@ -437,6 +453,7 @@ public class DungeonMaster extends Superpower {
         }
         if (now >= nextFeedback) {
             nextFeedback = now + 500;
+            updateSummonColor(player);
             String ability = switch (selected) {
                 case SPIDER -> player.getVehicle() == companion ? "Mounted" : "Mount ready";
                 case BLAZE, CREEPER, SKELETON, ZOMBIE -> retaliate ? "Fuse" : "Automatic";
@@ -528,6 +545,56 @@ public class DungeonMaster extends Superpower {
         return true;
     }
 
+    // Do not join the actual life team: that would affect life-team membership.
+    // Use a private, summon-only scoreboard team with the same color.
+    private void updateSummonColor(ServerPlayer player) {
+        if (companion == null) return;
+        var scoreboard = server.getScoreboard();
+        if (summonTeam == null) {
+            String name = "gd_" + companion.getUUID().toString().replace("-", "").substring(0, 12);
+            summonTeam = scoreboard.getPlayerTeam(name);
+            if (summonTeam == null) summonTeam = scoreboard.addPlayerTeam(name);
+            summonTeamEntry = companion.getScoreboardName();
+            scoreboard.addPlayerToTeam(summonTeamEntry, summonTeam);
+        }
+        var color = net.mat0u5.lifeseries.LifeSeries.livesManager.getColorForLives(player);
+        //? if <= 26.1 {
+        /*if (summonTeam.getColor() != color) summonTeam.setColor(color);
+        *///?} else {
+        if (!summonTeam.getColor().equals(java.util.Optional.of(color))) summonTeam.setColor(java.util.Optional.of(color));
+        //?}
+        companion.setGlowingTag(true);
+    }
+
+    private void clearSummonColor() {
+        if (summonTeam != null && server != null) {
+            var scoreboard = server.getScoreboard();
+            if (scoreboard.getPlayerTeam(summonTeam.getName()) == summonTeam) scoreboard.removePlayerTeam(summonTeam);
+        }
+        summonTeam = null;
+        summonTeamEntry = null;
+    }
+
+    public static void maintainPhaseFlight(ServerPlayer player) {
+        if (!player.getAbilities().mayfly || !player.getAbilities().flying) {
+            player.getAbilities().mayfly = true;
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+        }
+        player.noPhysics = true;
+    }
+
+    private static boolean phaseWithinBounds(ServerPlayer player, ServerLevel level, Vec3 pos) {
+        // Keep the entire player above the world's lower build boundary.
+        //? if <= 1.21.1 {
+        //int minY = level.getMinBuildHeight();
+        //?} else {
+        int minY = level.getMinY();
+        //?}
+        if (pos.y < minY + 1) return false;
+        return level.getWorldBorder().isWithinBounds(player.getBoundingBox().move(pos.subtract(player.position())));
+    }
+
     public static boolean phasing(ServerPlayer player) {
         return SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master
                 && master.flightPlayer == player && master.flightUntil > System.currentTimeMillis()
@@ -535,8 +602,8 @@ public class DungeonMaster extends Superpower {
     }
 
     private static boolean phaseClear(ServerPlayer player, ServerLevel level, Vec3 pos) {
+        if (!phaseWithinBounds(player, level, pos)) return false;
         AABB box = player.getBoundingBox().move(pos.subtract(player.position()));
-        if (!level.getWorldBorder().isWithinBounds(box)) return false;
         for (BlockPos block : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
                 BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
             if (!level.hasChunkAt(block)) return false;
@@ -606,6 +673,7 @@ public class DungeonMaster extends Superpower {
         if (companion != null) {
             if (player != null && player.getVehicle() == companion) player.stopRiding();
             LIVE.remove(companion.getUUID());
+            clearSummonColor();
             companion.discard();
             readyAt.put(selected, System.currentTimeMillis() + getCooldownMillis());
             companion = null;

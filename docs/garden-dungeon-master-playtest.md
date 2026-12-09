@@ -22,3 +22,5 @@ Test unlock persistence and locked packet rejection, all summons, cooldown indep
 
 ## Additional playtest changes
 Vex experimental phasing: 8 seconds of flight plus noPhysics, synced client/server without changing gamemode. Tracks collision-free positions and attempts safe exit on expiry; test server movement validation, client collision, expiry inside a wall and dimension/disconnect cleanup. Slime landing cancellation moved to the damage entry point with a one-second grounded grace window. Ground summons now apply gravity during combat and follow, with a jump velocity on obstacle contact. These are not runtime verified.
+
+Vex follow-up: maintain flight on both sides for the entire phasing duration, refresh abilities periodically, and terminate/return to a safe position if the player descends below the world's lower build boundary. All summons now have a glowing outline in their owner's configured Life Series life color using a private scoreboard team; the owner's own team is unchanged. Check red/yellow/green transitions, despawn cleanup, and normal player abilities after phasing.

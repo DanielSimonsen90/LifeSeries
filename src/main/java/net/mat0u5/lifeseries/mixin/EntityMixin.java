@@ -55,9 +55,11 @@ public abstract class EntityMixin implements IMorph, IEntity {
         if (LifeSeries.modFullyDisabled()) return;
         Entity entity = (Entity)(Object)this;
         if (entity instanceof ServerPlayer player) {
-            if (DungeonMaster.phasing(player)) player.noPhysics = true;
+            if (DungeonMaster.phasing(player)) DungeonMaster.maintainPhaseFlight(player);
         } else if (entity instanceof Player player && LifeSeries.getClientAccessor() != null
                 && LifeSeries.getClientAccessor().isDungeonPhasing(player)) {
+            player.getAbilities().mayfly = true;
+            player.getAbilities().flying = true;
             player.noPhysics = true;
         }
     }
