@@ -500,7 +500,7 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Spirit Cooldown")
             .description("Cooldown after a spirit expires or is dismissed.")
             .group("season.superpowers.spirit_blossom");
-    public final ConfigurableValue<Integer> SUPERPOWER_SPIRIT_BLOSSOM_DURATION = ConfigurableValue.register(this, "superpower_spirit_blossom_duration", 12, ConfigTypes.SECONDS)
+    public final ConfigurableValue<Integer> SUPERPOWER_SPIRIT_BLOSSOM_DURATION = ConfigurableValue.register(this, "superpower_spirit_blossom_duration", 30, ConfigTypes.SECONDS)
             .name("Spirit Duration")
             .group("season.superpowers.spirit_blossom");
     public final ConfigurableValue<Integer> SUPERPOWER_SPIRIT_BLOSSOM_DAMAGE_WINDOW = ConfigurableValue.register(this, "superpower_spirit_blossom_damage_window", 8, ConfigTypes.SECONDS)
