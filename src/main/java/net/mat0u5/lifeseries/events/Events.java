@@ -171,6 +171,7 @@ public class Events {
 
     public static EventResult onEntityDropItems(LivingEntity entity, DamageSource source) {
         if (isClientOrDisabled() || isFakePlayer(entity)) return EventResult.PASS;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.isSummon(entity)) return EventResult.DENY;
         return currentSeason.modifyEntityDrops(entity, source);
     }
 
