@@ -20,6 +20,8 @@ public class Checkpoint extends Superpower {
                             float health, int food, float saturation, long expiresAt) {}
 
     private Snapshot snapshot;
+    private long nextFeedbackAt;
+    private long feedbackPausedUntil;
 
     public Checkpoint(ServerPlayer player) {
         super(player);
@@ -82,7 +84,9 @@ public class Checkpoint extends Superpower {
                 System.currentTimeMillis() + secondsToMillis(WildLifeConfig.get().SUPERPOWER_CHECKPOINT_DURATION.get()));
         active = true;
         particles(level, snapshot.position());
-        message(player, "Checkpoint saved. Press your superpower key again to recall.");
+        nextFeedbackAt = 0;
+        feedbackPausedUntil = 0;
+        updateFeedback(player, System.currentTimeMillis());
         triggerActivated();
         return true;
     }
@@ -96,10 +100,12 @@ public class Checkpoint extends Superpower {
         }
         int range = Math.max(1, WildLifeConfig.get().SUPERPOWER_CHECKPOINT_RANGE.get());
         if (player.position().distanceToSqr(saved.position()) > (double) range * range) {
+            feedbackPausedUntil = System.currentTimeMillis() + 2000;
             message(player, "Checkpoint is out of range.");
             return false;
         }
         if (player.isPassenger() || !safeDestination(player, level, saved.position())) {
+            feedbackPausedUntil = System.currentTimeMillis() + 2000;
             message(player, "Checkpoint is obstructed, unsafe or unloaded.");
             return false;
         }
@@ -148,17 +154,56 @@ public class Checkpoint extends Superpower {
                 || System.currentTimeMillis() >= snapshot.expiresAt()) {
             deactivate();
             if (eligible(player)) message(player, "Checkpoint expired or invalidated.");
+            return;
         }
+        updateFeedback(player, System.currentTimeMillis());
+    }
+
+    private void updateFeedback(ServerPlayer player, long now) {
+        if (now < nextFeedbackAt) return;
+        nextFeedbackAt = now + 500;
+        Snapshot saved = snapshot;
+        if (saved == null) return;
+        Vec3 pos = saved.position();
+        BlockPos block = BlockPos.containing(pos);
+        ServerLevel level = saved.level();
+        if (level.hasChunkAt(block)) {
+            // A vertical, non-solid particle marker; no entity or block cleanup required.
+            for (int i = 0; i <= 8; i++) {
+                level.sendParticles(ParticleTypes.END_ROD, pos.x(), pos.y() + i * 0.4, pos.z(),
+                        1, 0, 0, 0, 0);
+            }
+            level.sendParticles(ParticleTypes.PORTAL, pos.x(), pos.y() + 0.15, pos.z(),
+                    12, 0.4, 0.05, 0.4, 0);
+        }
+        if (now < feedbackPausedUntil) return;
+        long seconds = Math.max(0, (saved.expiresAt() - now + 999) / 1000);
+        double distance = player.position().distanceTo(pos);
+        double dx = pos.x() - player.getX();
+        double dz = pos.z() - player.getZ();
+        String direction = "";
+        if (dx * dx + dz * dz >= 1) {
+            String[] compass = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+            int sector = Math.floorMod((int) Math.round(Math.toDegrees(Math.atan2(-dx, dz)) / 45), 8);
+            direction = " " + compass[sector];
+        }
+        String range = distance > Math.max(1, WildLifeConfig.get().SUPERPOWER_CHECKPOINT_RANGE.get()) ? " | OUT OF RANGE" : "";
+        PlayerUtils.displayMessageToPlayer(player, Component.literal("Checkpoint: " + seconds + "s | "
+                + Math.round(distance) + "m" + direction + " | "
+                + block.getX() + ", " + block.getY() + ", " + block.getZ() + range), 15);
     }
 
     @Override
     public void deactivate() {
         boolean hadCheckpoint = snapshot != null;
         snapshot = null;
+        nextFeedbackAt = 0;
+        feedbackPausedUntil = 0;
         super.deactivate();
         if (hadCheckpoint) {
             cooldown(getCooldownMillis());
             if (getPlayer() != null) {
+                PlayerUtils.displayMessageToPlayer(getPlayer(), Component.literal(""), 0);
                 sendCooldownPacket();
                 sendShowCooldownPacket();
             }
