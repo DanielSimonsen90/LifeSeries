@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SpiritBlossom extends Superpower {
     private enum Spirit {
         BEEGS("Beegs", ParticleTypes.HEART),
-        DRAGON("Dragon", ParticleTypes.DRAGON_BREATH),
+        DRAGON("Dragon", ParticleTypes.FLAME),
         CAT("Cat", ParticleTypes.CLOUD),
         PHANTOM("Phantom", ParticleTypes.END_ROD),
         AXOLOTL("Axolotl", ParticleTypes.BUBBLE_POP),
