@@ -288,23 +288,6 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Disables the theme music that plays when this wildcard is activated.")
             .group("season.superpowers");
 
-    // Checkpoint
-    public final ConfigHeader SUPERPOWER_CHECKPOINT = ConfigHeader.register(this, "superpower_checkpoint", "Checkpoint")
-            .group("season.superpowers.checkpoint").groupHeader(true);
-    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_CHECKPOINT = ConfigurableValue.register(this, "superpower_cooldown_checkpoint", 60, ConfigTypes.SECONDS)
-            .name("Checkpoint Cooldown")
-            .description("Cooldown after recalling or losing a checkpoint.")
-            .group("season.superpowers.checkpoint");
-    public final ConfigurableValue<Integer> SUPERPOWER_CHECKPOINT_DURATION = ConfigurableValue.register(this, "superpower_checkpoint_duration", 30, ConfigTypes.SECONDS)
-            .name("Checkpoint Duration")
-            .group("season.superpowers.checkpoint");
-    public final ConfigurableValue<Integer> SUPERPOWER_CHECKPOINT_RANGE = ConfigurableValue.register(this, "superpower_checkpoint_range", 128)
-            .name("Maximum Recall Distance")
-            .group("season.superpowers.checkpoint");
-    public final ConfigurableValue<Boolean> SUPERPOWER_CHECKPOINT_RESTORE_VITALS = ConfigurableValue.register(this, "superpower_checkpoint_restore_vitals", true)
-            .name("Restore Health and Hunger")
-            .group("season.superpowers.checkpoint");
-
     // Animal Disguise
     public final ConfigHeader SUPERPOWER_ANIMAL_DISGUISE = ConfigHeader.register(this, "superpower_animal_disguise", "Animal Disguise")
             .group("season.superpowers.animal_disguise").groupHeader(true);
@@ -334,6 +317,47 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Damage Cancels Projection")
             .description("Controls if your projection ends when you take damage.")
             .group("season.superpowers.astral_projection");
+
+    // Bloodlust
+    public final ConfigHeader SUPERPOWER_BLOODLUST = ConfigHeader.register(this, "superpower_bloodlust", "Bloodlust")
+            .group("season.superpowers.bloodlust").groupHeader(true);
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_DECAY = ConfigurableValue.register(this, "superpower_bloodlust_decay", 2.0)
+            .name("Bloodlust Lost Per Minute at 50%")
+            .description("Base decay in percentage points per minute at 50% bloodlust.")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_DECAY_CURVE = ConfigurableValue.register(this, "superpower_bloodlust_decay_curve", 3.0)
+            .name("Bloodlust Decay Curve")
+            .description("Extra decay multiplier at 100% compared with 50%. 3 means four times as fast at 100%; 0 disables the curve.")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_HOSTILE_GAIN = ConfigurableValue.register(this, "superpower_bloodlust_hostile_gain", 5.0)
+            .name("Hostile Mob Kill Gain")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_PASSIVE_GAIN = ConfigurableValue.register(this, "superpower_bloodlust_passive_gain", 3.0)
+            .name("Other Mob Kill Gain")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_PLAYER_GAIN = ConfigurableValue.register(this, "superpower_bloodlust_player_gain", 35.0)
+            .name("Player Kill Gain")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_FRENZY_HEAL = ConfigurableValue.register(this, "superpower_bloodlust_frenzy_heal", 2.0)
+            .name("Frenzy Kill Healing (Health Points)")
+            .group("season.superpowers.bloodlust");
+
+    // Checkpoint
+    public final ConfigHeader SUPERPOWER_CHECKPOINT = ConfigHeader.register(this, "superpower_checkpoint", "Checkpoint")
+            .group("season.superpowers.checkpoint").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_CHECKPOINT = ConfigurableValue.register(this, "superpower_cooldown_checkpoint", 60, ConfigTypes.SECONDS)
+            .name("Checkpoint Cooldown")
+            .description("Cooldown after recalling or losing a checkpoint.")
+            .group("season.superpowers.checkpoint");
+    public final ConfigurableValue<Integer> SUPERPOWER_CHECKPOINT_DURATION = ConfigurableValue.register(this, "superpower_checkpoint_duration", 30, ConfigTypes.SECONDS)
+            .name("Checkpoint Duration")
+            .group("season.superpowers.checkpoint");
+    public final ConfigurableValue<Integer> SUPERPOWER_CHECKPOINT_RANGE = ConfigurableValue.register(this, "superpower_checkpoint_range", 128)
+            .name("Maximum Recall Distance")
+            .group("season.superpowers.checkpoint");
+    public final ConfigurableValue<Boolean> SUPERPOWER_CHECKPOINT_RESTORE_VITALS = ConfigurableValue.register(this, "superpower_checkpoint_restore_vitals", true)
+            .name("Restore Health and Hunger")
+            .group("season.superpowers.checkpoint");
 
     // Creaking
     public final ConfigHeader SUPERPOWER_CREAKING = ConfigHeader.register(this, "superpower_creaking", "Creaking")
@@ -401,6 +425,13 @@ public class WildLifeConfig extends SeasonConfig {
     public final ConfigurableValue<Boolean> WILDCARD_SUPERPOWERS_INVISIBILITY_SHOW_PARTICLES = ConfigurableValue.register(this, "wildcard_superpowers_invisibility_show_particles", true)
             .name("Show Transluscent Particles")
             .group("season.superpowers.invisibility");
+
+    // Listening
+    public final ConfigHeader SUPERPOWER_LISTENING = ConfigHeader.register(this, "superpower_listening", "Listening")
+            .group("season.superpowers.listening").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_LISTENING = ConfigurableValue.register(this, "superpower_cooldown_listening", 1, ConfigTypes.SECONDS)
+            .name("Listening Power Cooldown")
+            .group("season.superpowers.listening");
 
     // Mimicry
     public final ConfigHeader SUPERPOWER_MIMICRY = ConfigHeader.register(this, "superpower_mimicry", "Mimicry")
@@ -577,12 +608,6 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Initial Activation Interval")
             .description("Controls in what intervals will the wildcards get activated (it speeds up throughout the session). Changing this mid-session might have unexpected consequences.")
             .group("season.callback");
-
-    public final ConfigHeader SUPERPOWER_LISTENING = ConfigHeader.register(this, "superpower_listening", "Listening")
-            .group("season.superpowers.listening").groupHeader(true);
-    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_LISTENING = ConfigurableValue.register(this, "superpower_cooldown_listening", 1, ConfigTypes.SECONDS)
-            .name("Listening Power Cooldown")
-            .group("season.superpowers.listening");
 
     public WildLifeConfig() {
         super(Seasons.WILD_LIFE);
