@@ -9,7 +9,8 @@ Angel: Jump Boost II, Slow Falling, immediate self and nearby eligible player he
 - Angel: test jump, slow falling, self healing, duration and cooldown.
 - Demon: double-tap jump to fly; press power key to dash in look direction; verify cooldown, flight removal, landing grace and no ability to reroll.
 - Check feedback and particles; verify existing unrelated potion effects and creative flight survive cleanup.
-- Test expiry, death, disconnect, dimension change, reassignment, wildcard reset, and Mimicry. Verify flight permission is not retained on reconnect.
+- Test expiry, death, disconnect, reassignment, wildcard reset, and Mimicry. Verify flight permission is not retained on reconnect.
+- Cross a Nether or End portal in both forms: preserve form, remaining duration and dash cooldown; particles follow the player, flight remains available, and Angel healing does not repeat.
 - Test dash against walls and server-client movement synchronization.
 - Multiplayer later: verify nearby-player healing and interaction with Life Series rules.
 - Build actual target Minecraft/loader; this implementation is not compiled or runtime-tested yet.
