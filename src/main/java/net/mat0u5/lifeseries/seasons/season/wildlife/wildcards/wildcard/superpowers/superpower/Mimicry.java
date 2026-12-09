@@ -122,6 +122,7 @@ public class Mimicry extends Superpower {
         }
         if (mimic == null) return;
         mimic.tick();
+        mimic.tickCooldownSound();
     }
 
     @Override

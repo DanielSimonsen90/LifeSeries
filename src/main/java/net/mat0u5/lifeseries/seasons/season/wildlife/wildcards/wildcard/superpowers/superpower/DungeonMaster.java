@@ -336,6 +336,8 @@ public class DungeonMaster extends Superpower {
     @Override public void tick() {
         ServerPlayer player = getPlayer();
         long now = System.currentTimeMillis();
+        boolean summonReady = readyAt.entrySet().removeIf(entry -> entry.getValue() <= now);
+        if (summonReady) playReadySound(false);
         if (flightUntil > 0) {
             if (now >= flightUntil || player != flightPlayer || !eligible(player)
                     || player.level() != phaseLevel || player.isPassenger()) endFlight(true);
@@ -369,6 +371,10 @@ public class DungeonMaster extends Superpower {
         if (companion == null) return;
         if (!eligible(player) || !companion.isAlive() || companion.isRemoved()
                 || companion.level() != player.level() || now >= expiresAt) { deactivate(); return; }
+        if (nextAbility > 0 && now >= nextAbility && selected != Summon.SPIDER) {
+            nextAbility = 0;
+            playReadySound(true);
+        }
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
         // Clear invalid combat targets before choosing movement for this tick.
         if (target != null && (!validTarget(target) || target.level() != level || target.distanceTo(player) > 20)) target = null;
