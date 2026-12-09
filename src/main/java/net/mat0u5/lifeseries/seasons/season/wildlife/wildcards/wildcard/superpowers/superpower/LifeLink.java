@@ -144,13 +144,13 @@ public class LifeLink extends Superpower {
             if(now>=nextBedBoost) {
                 nextBedBoost=now+250;
                 net.mat0u5.matlib.MatLib.server.getCommands().performPrefixedCommand(
-                    net.mat0u5.matlib.MatLib.server.createCommandSourceStack().withSuppressedOutput(),"time add 100");
+                    net.mat0u5.matlib.MatLib.server.createCommandSourceStack().withSuppressedOutput(),"time add 1000");
             }
         }
         if(!bedside) lastBedPress=0;
         wasBedCrouching=bedCrouching;
         boolean bedtimeHealing=bedside && lastBedPress>0 && now-lastBedPress<=1250
-                && owner.getHealth()<owner.getMaxHealth();
+                && (owner.getHealth()<owner.getMaxHealth() || other.getHealth()<other.getMaxHealth());
         boolean hugging=bedtimeHealing || (connected && owner.isShiftKeyDown() && other.isShiftKeyDown()
                 && owner.getBoundingBox().inflate(0.12,0,0.12).intersects(other.getBoundingBox()));
         if(hugging && !wasHugging) nextHeal=now+1000;
@@ -159,7 +159,7 @@ public class LifeLink extends Superpower {
             if(now>=nextHeal) {
                 nextHeal=now+1000;
                 owner.heal(1);
-                if(!bedtimeHealing) other.heal(1);
+                other.heal(1);
                 ServerLevel level=((IPlayer)owner).ls$getServerLevel();
                 Vec3 middle=owner.position().lerp(other.position(),0.5).add(0,1.3,0);
                 level.sendParticles(ParticleTypes.HEART,middle.x,middle.y,middle.z,3,0.25,0.2,0.25,0);
