@@ -387,8 +387,10 @@ public class WildLifeConfig extends SeasonConfig {
     // Egguh
     public final ConfigHeader SUPERPOWER_EGGUH = ConfigHeader.register(this, "superpower_egguh", "Egguh!")
             .group("season.superpowers.egguh").groupHeader(true);
-    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_EGGUH = ConfigurableValue.register(this, "superpower_cooldown_egguh", 120, ConfigTypes.SECONDS)
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_EGGUH = ConfigurableValue.register(this, "superpower_cooldown_egguh", 30, ConfigTypes.SECONDS)
             .name("Sanctuary Cooldown").group("season.superpowers.egguh");
+    public final ConfigurableValue<Integer> SUPERPOWER_EGGUH_LOOT_COOLDOWN = ConfigurableValue.register(this, "superpower_egguh_loot_cooldown", 180, ConfigTypes.SECONDS)
+            .name("Gift Cooldown").group("season.superpowers.egguh");
     public final ConfigurableValue<Integer> SUPERPOWER_EGGUH_DURATION = ConfigurableValue.register(this, "superpower_egguh_duration", 30, ConfigTypes.SECONDS)
             .name("Sanctuary Duration").group("season.superpowers.egguh");
 
