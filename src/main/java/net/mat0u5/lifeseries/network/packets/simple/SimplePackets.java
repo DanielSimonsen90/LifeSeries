@@ -4,6 +4,9 @@ import net.mat0u5.matlib.network.packets.simple.instances.*;
 
 public class SimplePackets {
 
+    public static final SimpleStringListPacket DUNGEON_MENU = new SimpleStringListPacket("DUNGEON_MENU");
+    public static final SimpleStringPacket DUNGEON_SELECT = new SimpleStringPacket("DUNGEON_SELECT");
+    public static final SimpleEmptyPacket DUNGEON_DISMISS = new SimpleEmptyPacket("DUNGEON_DISMISS");
     public static final SimpleStringListPacket LIMITED_LIFE_TIMER = new SimpleStringListPacket("LIMITED_LIFE_TIMER");
     public static final SimpleStringListPacket SEASON_INFO = new SimpleStringListPacket("SEASON_INFO");
     public static final SimpleStringListPacket MORPH = new SimpleStringListPacket("MORPH");
