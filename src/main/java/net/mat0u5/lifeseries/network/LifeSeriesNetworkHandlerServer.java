@@ -32,6 +32,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpow
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.TripleJump;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestion;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionManager;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionPacks;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
 import net.mat0u5.lifeseries.seasons.session.Session;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
@@ -362,17 +363,23 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
                 }
                 TriviaQuestionManager manager = null;
                 if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
-                    if (type.equalsIgnoreCase("easy")) {
-                        manager = TriviaWildcard.easyTrivia;
+                    String[] source = type.split(":", 2);
+                    String difficulty = source[0].toLowerCase(Locale.ROOT);
+                    if (!List.of("easy", "normal", "hard").contains(difficulty)) return;
+                    String activePack = TriviaWildcard.refreshQuestionPack();
+                    // Legacy editor packets are safe only when the default questions are active.
+                    if (source.length == 1 && !TriviaQuestionPacks.DEFAULT.equals(activePack)) return;
+                    String pack = source.length == 2 ? source[1] : TriviaQuestionPacks.DEFAULT;
+                    var folder = TriviaQuestionPacks.getFolder(pack);
+                    if (folder == null) {
+                        LifeSeries.LOGGER.warn("Ignoring trivia edit for missing or incomplete pack {}", pack);
+                        return;
                     }
-                    else if (type.equalsIgnoreCase("normal")) {
-                        manager = TriviaWildcard.normalTrivia;
-                    }
-                    else {
-                        manager = TriviaWildcard.hardTrivia;
-                    }
+                    manager = new TriviaQuestionManager(folder.toString(), difficulty + "-trivia.json", false);
                 }
-                else {
+                else if (LifeSeries.isSeason(Seasons.NICE_LIFE)) {
+                    // Ignore a stale Wild Life editor after switching seasons.
+                    if (!type.equalsIgnoreCase("normal")) return;
                     manager = NiceLifeTriviaManager.triviaQuestions;
                 }
                 if (manager == null) return;
