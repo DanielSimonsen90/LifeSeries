@@ -245,11 +245,11 @@ public class Egguh extends Superpower {
             if(!l.setBlock(cell.pos(),placed,3)) { deactivate(); message(p,"Egguh placement failed."); return false; }
         }
         if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
-        tryRollLoot(p,container,System.currentTimeMillis());
+        boolean generatedLoot=tryRollLoot(p,container,System.currentTimeMillis());
         expiresAt=System.currentTimeMillis()+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_DURATION.get());
         nextFeedback=0;
         active=true; triggerActivated();
-        grantBlessing(p);
+        grantBlessing(p,!generatedLoot || "Common".equals(rarity));
         message(p,"Egguh! Blessing: "+blessing+(container.isEmpty()?" | Gift cooling down":" | Gift ready - take items before despawn!"));
         return true;
     }
@@ -328,25 +328,33 @@ public class Egguh extends Superpower {
             items.add(stack); count--;
         }
     }
-    private void grantBlessing(ServerPlayer p) {
-        int roll=p.getRandom().nextInt(4);
+    private void grantBlessing(ServerPlayer p, boolean fullPool) {
+        int roll=p.getRandom().nextInt(fullPool?7:4);
         var effect=switch(roll) {
             case 0 -> MobEffects.SPEED;
-            case 1 -> MobEffects.HASTE;
-            case 2 -> MobEffects.NIGHT_VISION;
-            default -> MobEffects.FIRE_RESISTANCE;
+            case 1 -> MobEffects.NIGHT_VISION;
+            case 2 -> MobEffects.FIRE_RESISTANCE;
+            case 3 -> MobEffects.WATER_BREATHING;
+            case 4 -> MobEffects.HASTE;
+            case 5 -> MobEffects.DOLPHINS_GRACE;
+            default -> MobEffects.ABSORPTION;
         };
-        int seconds=roll==1?15:30;
+        int seconds=roll==4?15:30;
         blessing=switch(roll) {
-            case 0 -> "Speed II"; case 1 -> "Haste II";
-            case 2 -> "Night Vision I"; default -> "Fire Resistance I";
+            case 0 -> "Speed II";
+            case 1 -> "Night Vision I";
+            case 2 -> "Fire Resistance I";
+            case 3 -> "Water Breathing I";
+            case 4 -> "Haste II";
+            case 5 -> "Dolphin's Grace I";
+            default -> "Absorption I";
         };
-        p.addEffect(new MobEffectInstance(effect,seconds*20,roll<=1?1:0,false,false,true));
+        p.addEffect(new MobEffectInstance(effect,seconds*20,(roll==0 || roll==4)?1:0,false,false,true));
         blessingEndsAt=System.currentTimeMillis()+seconds*1000L;
     }
     private long lootReadyAt(ServerPlayer p) { return LOOT_READY_AT.getOrDefault(p.getUUID(),0L); }
-    private void tryRollLoot(ServerPlayer p, net.minecraft.world.Container container, long now) {
-        if(now < lootReadyAt(p) || !container.isEmpty()) return;
+    private boolean tryRollLoot(ServerPlayer p, net.minecraft.world.Container container, long now) {
+        if(now < lootReadyAt(p) || !container.isEmpty()) return false;
         int roll=p.getRandom().nextInt(100);
         List<ItemStack> items=new ArrayList<>();
         Item egg, pattern;
@@ -377,10 +385,12 @@ public class Egguh extends Superpower {
         addItem(items,randomItem(p,Arrays.stream(COLORS).map(color -> color+"_banner").toArray(String[]::new)),1);
         addItem(items,randomItem(p,Arrays.stream(COLORS).map(color -> color+"_dye").toArray(String[]::new)),1);
         addItem(items,pattern,1);
+        if(items.isEmpty()) return false;
         for(int i=0;i<items.size();i++) container.setItem(i,items.get(i));
         container.setChanged();
         LOOT_READY_AT.put(p.getUUID(),now+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_LOOT_COOLDOWN.get()));
         message(p,rarity+" gift ready!");
+        return true;
     }
     public static boolean protectedBlock(ServerLevel l, BlockPos pos) {
         return JOURNAL.stream().anyMatch(c -> c.dimension().equals(dim(l)) && c.pos().equals(pos));
@@ -470,7 +480,7 @@ public class Egguh extends Superpower {
                     food.setSaturation(Math.min(food.getFoodLevel(),food.getSaturationLevel()+1));
                 }
             }
-            if(level.getBlockEntity(chest) instanceof net.minecraft.world.Container container) tryRollLoot(p,container,now);
+            // Loot only rolls at summon time so the blessing pool matches the actual gift tier.
         }
         if(now>=nextFeedback) {
             nextFeedback=now+500;
