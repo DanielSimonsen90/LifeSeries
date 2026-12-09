@@ -13,7 +13,12 @@ Assign `/superpower set <player> spirit_blossom`. The power key calls one spirit
 
 Default duration 30s, shared cooldown 45s after expiration. Effects and the actionbar timer travel across dimensions; Beegs uses vanilla wolf movement and is dismissed at expiration. Beegs is mortal and uses vanilla wolf behavior (not a shield); cherry blossom particles on owner and wolf. Other spirits use distinct particle motifs rather than actual mobs or custom models. All power effects respect the existing potion blacklist. Damage window, duration, cooldown and Beegs healing are configurable.
 
+The dedicated lower-right HUD shows a pixel-art spirit icon, name and Ready / Active / Cooldown status. The server sends state changes immediately on tick and a one-second heartbeat; the client hides stale data after three seconds. During cooldown the icon previews the next contextual spirit. During activation it stays on the summoned spirit. The existing active actionbar remains unchanged.
+
 ## Tests
+
+- Before activating, enter each context and verify the icon/name matches the spirit actually summoned. Test priority overlaps, recent damage expiry, cooldown countdown, and active icon staying fixed.
+- Verify HUD clears on power removal, disconnect, season change and stolen power; verify it returns correctly on reassignment.
 
 - Activate on safe surface: Fox. Verify speed/jump, timer, cooldown and no reroll.
 - Take nonfatal damage, then activate within 8s: Beegs. Verify real tamed wolf, name, particles, healing and resistance. Verify ordinary wolves are unaffected.

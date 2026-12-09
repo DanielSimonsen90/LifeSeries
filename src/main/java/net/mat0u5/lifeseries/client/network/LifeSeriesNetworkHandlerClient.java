@@ -214,6 +214,10 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
 
         //String payload
+        SimplePackets.SPIRIT_HUD.setClientReceive(payload -> {
+            LifeSeriesClient.SPIRIT_HUD_STATE = payload.value();
+            LifeSeriesClient.SPIRIT_HUD_UPDATED_AT = System.currentTimeMillis();
+        });
         SimplePackets.TEAM_NAME.setClientReceive(payload -> LifeSeriesClient.teamName = payload.value());
         SimplePackets.TEAM_COLOR.setClientReceive(payload -> LifeSeriesClient.teamColor = payload.value());
         SimplePackets.CURRENT_SEASON.setClientReceive(payload -> {

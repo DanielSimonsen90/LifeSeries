@@ -32,6 +32,7 @@ public class TextHud {
             yPos += renderLimitedLifeTimer(client, context, yPos);
             yPos += renderMimicryTimer(client, context, yPos);
             yPos += renderSuperpowerCooldown(client, context, yPos);
+            yPos += SpiritHud.render(client, context, yPos);
             yPos += renderTriviaTimer(client, context, yPos);
         }
 

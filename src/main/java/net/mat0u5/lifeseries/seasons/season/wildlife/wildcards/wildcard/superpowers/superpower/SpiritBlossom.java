@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower;
 
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
+import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
@@ -52,6 +53,8 @@ public class SpiritBlossom extends Superpower {
     private long lastDamageAt;
     private long expiresAt;
     private long nextFeedback;
+    private long nextHudHeartbeat;
+    private String lastHudState = "";
     private final List<MobEffectInstance> ownedEffects = new ArrayList<>();
 
     public SpiritBlossom(ServerPlayer player) {
@@ -158,6 +161,7 @@ public class SpiritBlossom extends Superpower {
         }
         nextFeedback = 0;
         feedback(player, now);
+        updateHud(player, now);
         triggerActivated();
     }
 
@@ -223,20 +227,51 @@ public class SpiritBlossom extends Superpower {
                 player.getZ(), 5, 0.35, 0.35, 0.35, 0.01);
     }
 
-    @Override
-    public void tick() {
-        if (spirit == null) return;
-        ServerPlayer player = getPlayer();
-        long now = System.currentTimeMillis();
-        if (!eligible(player) || player != activationPlayer
-                || (Mimicry.DISABLE_OTHER_POWER.get() && now < stolenUntil) || now >= expiresAt) {
-            deactivate();
+    // Server-authoritative preview uses exactly the same selector as activation.
+    private void updateHud(ServerPlayer player, long now) {
+        if (player == null) {
+            lastHudState = "";
+            nextHudHeartbeat = 0;
             return;
         }
-        // Lava can ignite the player again after activation. Clear fire every
-        // server tick while Dragon is active, including after leaving lava.
-        if (spirit == Spirit.DRAGON && player.isOnFire()) player.clearFire();
-        feedback(player, now);
+        String state = "";
+        if (eligible(player) && !(Mimicry.DISABLE_OTHER_POWER.get() && now < stolenUntil)) {
+            Spirit shown = spirit != null ? spirit : select(player, now);
+            String status = spirit != null ? "active" : now < cooldown ? "cooldown" : "ready";
+            long remaining = spirit != null ? expiresAt - now : Math.max(0, cooldown - now);
+            state = shown.label + "|" + status + "|" + Math.max(0, (remaining + 999) / 1000);
+        }
+        if (!state.equals(lastHudState) || (!state.isEmpty() && now >= nextHudHeartbeat)) {
+            SimplePackets.SPIRIT_HUD.sendToClient(state, player);
+            lastHudState = state;
+            nextHudHeartbeat = now + 1000;
+        }
+    }
+
+    @Override
+    public void tick() {
+        ServerPlayer player = getPlayer();
+        long now = System.currentTimeMillis();
+        if (spirit != null) {
+            if (!eligible(player) || player != activationPlayer
+                    || (Mimicry.DISABLE_OTHER_POWER.get() && now < stolenUntil) || now >= expiresAt) {
+                deactivate();
+            } else {
+                // Lava can ignite the player again after activation.
+                if (spirit == Spirit.DRAGON && player.isOnFire()) player.clearFire();
+                feedback(player, now);
+            }
+        }
+        updateHud(player, now);
+    }
+
+    @Override
+    public void turnOff() {
+        super.turnOff();
+        ServerPlayer player = getPlayer();
+        if (player != null) SimplePackets.SPIRIT_HUD.sendToClient("", player);
+        lastHudState = "";
+        nextHudHeartbeat = 0;
     }
 
     @Override
@@ -258,6 +293,7 @@ public class SpiritBlossom extends Superpower {
         ownedEffects.clear();
         lastDamageAt = 0;
         nextFeedback = 0;
+        nextHudHeartbeat = 0;
         super.deactivate();
         if (summoned) {
             cooldown(getCooldownMillis());
