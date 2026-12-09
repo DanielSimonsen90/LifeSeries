@@ -391,6 +391,25 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Disables the power of the person you mimic for the duration of the effect.")
             .group("season.superpowers.mimicry");
 
+    // Bloodlust
+    public final ConfigHeader SUPERPOWER_BLOODLUST = ConfigHeader.register(this, "superpower_bloodlust", "Bloodlust")
+            .group("season.superpowers.bloodlust").groupHeader(true);
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_DECAY = ConfigurableValue.register(this, "superpower_bloodlust_decay", 5.0)
+            .name("Bloodlust Lost Per Minute")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_HOSTILE_GAIN = ConfigurableValue.register(this, "superpower_bloodlust_hostile_gain", 15.0)
+            .name("Hostile Mob Kill Gain")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_PASSIVE_GAIN = ConfigurableValue.register(this, "superpower_bloodlust_passive_gain", 3.0)
+            .name("Other Mob Kill Gain")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_PLAYER_GAIN = ConfigurableValue.register(this, "superpower_bloodlust_player_gain", 35.0)
+            .name("Player Kill Gain")
+            .group("season.superpowers.bloodlust");
+    public final ConfigurableValue<Double> SUPERPOWER_BLOODLUST_FRENZY_HEAL = ConfigurableValue.register(this, "superpower_bloodlust_frenzy_heal", 2.0)
+            .name("Frenzy Kill Healing (Health Points)")
+            .group("season.superpowers.bloodlust");
+
     // Necromancy
     public final ConfigHeader SUPERPOWER_NECROMANCY = ConfigHeader.register(this, "superpower_necromancy", "Necromancy")
             .group("season.superpowers.necromancy").groupHeader(true);
