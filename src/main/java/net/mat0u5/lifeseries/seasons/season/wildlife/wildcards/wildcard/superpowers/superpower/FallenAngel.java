@@ -137,10 +137,20 @@ public class FallenAngel extends Superpower {
         ServerPlayer player = getPlayer();
         long now = System.currentTimeMillis();
         if (!eligible(player) || player != activationPlayer
-                || ((IPlayer) player).ls$getServerLevel() != activationLevel
                 || (Mimicry.DISABLE_OTHER_POWER.get() && now < stolenUntil)) {
             deactivate();
             return;
+        }
+        ServerLevel currentLevel = ((IPlayer) player).ls$getServerLevel();
+        if (currentLevel != activationLevel) {
+            activationLevel = currentLevel;
+            nextFeedbackAt = 0;
+            // Dimension transfer can resynchronize abilities. Keep the existing grant,
+            // without re-rolling the form or restarting its timer.
+            if (form == Form.DEMON && grantedFlight && !player.getAbilities().mayfly) {
+                player.getAbilities().mayfly = true;
+                player.onUpdateAbilities();
+            }
         }
         if (now >= expiresAt) {
             boolean landing = form == Form.DEMON && grantedFlight && !player.onGround();
