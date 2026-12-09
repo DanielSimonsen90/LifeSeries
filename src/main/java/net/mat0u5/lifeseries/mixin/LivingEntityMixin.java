@@ -66,7 +66,7 @@ public abstract class LivingEntityMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void gardenSpiritTick(CallbackInfo ci) {
         LivingEntity entity = (LivingEntity) (Object) this;
-        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom.tickBeegs(entity)) {
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.tickSummon(entity) || net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom.tickBeegs(entity)) {
             ci.cancel();
         }
     }
@@ -81,7 +81,20 @@ public abstract class LivingEntityMixin {
         if (LifeSeries.isClientOrDisabled()) return;
 
         LivingEntity entity = (LivingEntity) (Object) this;
-        if (SpiritBlossom.isBeegsOwnerDamage(entity, source)) {
+        // Vex phasing permits occupying solid blocks, but does not grant general invulnerability.
+        if (entity instanceof ServerPlayer phasingPlayer
+                && source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
+                && net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.phasing(phasingPlayer)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (entity instanceof ServerPlayer player && source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
+                && SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master
+                && master.consumeSlimeLanding(player)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.ownerDamage(entity, source) || SpiritBlossom.isBeegsOwnerDamage(entity, source)) {
             cir.setReturnValue(false);
             return;
         }
