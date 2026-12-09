@@ -90,6 +90,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         //Long payload
         SimplePackets.CURSE_SLIDING.setClientReceive(payload -> LifeSeriesClient.CURSE_SLIDING = payload.number());
 
+        SimplePackets.DUNGEON_MENU.setClientReceive(payload -> RenderUtils.setScreen(new net.mat0u5.lifeseries.client.gui.other.DungeonMasterScreen(payload.value())));
         //String list payload
         SimplePackets.NICELIFE_LIVE_VOTING.setClientReceive(payload -> {
             LifeSeriesClient.liveVoting.clear();
