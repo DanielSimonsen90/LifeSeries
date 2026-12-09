@@ -8,6 +8,7 @@ import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SuperPunch;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.WindCharge;
 import net.mat0u5.matlib.utils.world.ItemStackUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +53,25 @@ import net.minecraft.world.level.block.state.BlockState;
 public abstract class LivingEntityMixin {
 
     //? if <= 1.21 {
+    /*@ModifyVariable(method = "hurt", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    private float gardenCatFallDamage(float amount, DamageSource source, float originalAmount) {
+    *///?} else {
+    @ModifyVariable(method = "hurtServer", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    private float gardenCatFallDamage(float amount, ServerLevel level, DamageSource source, float originalAmount) {
+    //?}
+        if (LifeSeries.isClientOrDisabled()) return amount;
+        return SpiritBlossom.modifyCatFallDamage((LivingEntity) (Object) this, source, amount);
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void gardenSpiritTick(CallbackInfo ci) {
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom.tickBeegs(entity)) {
+            ci.cancel();
+        }
+    }
+
+    //? if <= 1.21 {
     /*@Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     public void hurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
      *///?} else {
@@ -61,6 +81,10 @@ public abstract class LivingEntityMixin {
         if (LifeSeries.isClientOrDisabled()) return;
 
         LivingEntity entity = (LivingEntity) (Object) this;
+        if (SpiritBlossom.isBeegsOwnerDamage(entity, source)) {
+            cir.setReturnValue(false);
+            return;
+        }
         //? if >= 1.21.2 {
         if (entity instanceof Creaking creaking) {
             creaking.hurtTime = 20;

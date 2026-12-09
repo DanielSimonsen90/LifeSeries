@@ -493,6 +493,24 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Controls the time for which players are blinded.")
             .group("season.superpowers.shadow_play");
 
+    // Spirit Blossom
+    public final ConfigHeader SUPERPOWER_SPIRIT_BLOSSOM = ConfigHeader.register(this, "superpower_spirit_blossom", "Spirit Blossom")
+            .group("season.superpowers.spirit_blossom").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_SPIRIT_BLOSSOM = ConfigurableValue.register(this, "superpower_cooldown_spirit_blossom", 45, ConfigTypes.SECONDS)
+            .name("Spirit Cooldown")
+            .description("Cooldown after a spirit expires or is dismissed.")
+            .group("season.superpowers.spirit_blossom");
+    public final ConfigurableValue<Integer> SUPERPOWER_SPIRIT_BLOSSOM_DURATION = ConfigurableValue.register(this, "superpower_spirit_blossom_duration", 30, ConfigTypes.SECONDS)
+            .name("Spirit Duration")
+            .group("season.superpowers.spirit_blossom");
+    public final ConfigurableValue<Integer> SUPERPOWER_SPIRIT_BLOSSOM_DAMAGE_WINDOW = ConfigurableValue.register(this, "superpower_spirit_blossom_damage_window", 8, ConfigTypes.SECONDS)
+            .name("Recent Damage Window")
+            .description("How recently damage must have occurred for Beegs to answer.")
+            .group("season.superpowers.spirit_blossom");
+    public final ConfigurableValue<Double> SUPERPOWER_SPIRIT_BLOSSOM_BEEGS_HEAL = ConfigurableValue.register(this, "superpower_spirit_blossom_beegs_heal", 4.0)
+            .name("Beegs Healing (Health Points)")
+            .group("season.superpowers.spirit_blossom");
+
     // Super Punch
     public final ConfigHeader SUPERPOWER_SUPER_PUNCH = ConfigHeader.register(this, "superpower_super_punch", "Super Punch")
             .group("season.superpowers.super_punch").groupHeader(true);
