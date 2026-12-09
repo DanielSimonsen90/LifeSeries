@@ -57,6 +57,8 @@ public class DungeonMaster extends Superpower {
     private boolean retaliate;
     private int fuseTicks;
     private double spiderVerticalSpeed;
+    private double companionVerticalSpeed;
+    private int blockedFollowTicks;
     private long flightUntil;
     private boolean grantedFlight;
     private ServerPlayer flightPlayer;
@@ -210,6 +212,8 @@ public class DungeonMaster extends Superpower {
         retaliate = false;
         fuseTicks = 0;
         spiderVerticalSpeed = 0;
+        companionVerticalSpeed = 0;
+        blockedFollowTicks = 0;
         LIVE.put(mob.getUUID(), this);
         active = true;
         triggerActivated();
@@ -325,7 +329,11 @@ public class DungeonMaster extends Superpower {
         if (!eligible(player) || !companion.isAlive() || companion.isRemoved()
                 || companion.level() != player.level() || now >= expiresAt) { deactivate(); return; }
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
-        if (player.getVehicle() == companion && selected == Summon.SPIDER) {
+        // Clear invalid combat targets before choosing movement for this tick.
+        if (target != null && (!validTarget(target) || target.level() != level || target.distanceTo(player) > 20)) target = null;
+        if (selected == Summon.CREEPER && !retaliate) target = null;
+        boolean mounted = player.getVehicle() == companion && selected == Summon.SPIDER;
+        if (mounted) {
             // Server receives movement input independently of vanilla mob AI.
             // Apply explicit collision-aware movement instead of only setting velocity.
             Vec3 look = player.getLookAngle();
@@ -359,13 +367,10 @@ public class DungeonMaster extends Superpower {
             }
             companion.setDeltaMovement(Vec3.ZERO);
             companion.setYRot(player.getYRot());
-        } else if (target == null && companion.distanceTo(player) > 3) {
-            Vec3 direction = player.position().subtract(companion.position());
-            Vec3 horizontal = new Vec3(direction.x, 0, direction.z).normalize().scale(0.18);
-            moveCompanion(horizontal);
+        } else if (target == null) {
+            followOwner(player, level);
         }
         if (companion.distanceTo(player) > 24) { deactivate(); return; }
-        if (target != null && (!validTarget(target) || target.level() != level || target.distanceTo(player) > 20)) target = null;
         if (selected == Summon.CREEPER && retaliate) {
             if (target != null && target.level() == level && target.isAlive()) {
                 Vec3 direction = target.position().subtract(companion.position());
@@ -385,7 +390,7 @@ public class DungeonMaster extends Superpower {
             if (companion.distanceTo(target) > range || !companion.hasLineOfSight(target)) {
                 Vec3 dir = target.position().subtract(companion.position());
                 Vec3 horizontal = new Vec3(dir.x, 0, dir.z).normalize().scale(0.21);
-                companion.setDeltaMovement(horizontal.x, companion.horizontalCollision && companion.onGround() ? 0.42 : companion.getDeltaMovement().y, horizontal.z);
+                moveCompanion(horizontal);
             } else if (now >= nextAttack) {
                 nextAttack = now + 1500;
                 hit(level, target, selected == Summon.ZOMBIE ? 4 : 3);
@@ -413,10 +418,62 @@ public class DungeonMaster extends Superpower {
         }
     }
 
+    private void followOwner(ServerPlayer player, ServerLevel level) {
+        double distance = companion.distanceTo(player);
+        Vec3 before = companion.position();
+        Vec3 direction = player.position().subtract(before);
+        if (selected == Summon.BLAZE || selected == Summon.VEX) {
+            // Flying summons track the owner's height as well as horizontal position.
+            if (distance > 3) companion.move(MoverType.SELF, direction.normalize().scale(0.28));
+            companion.setDeltaMovement(Vec3.ZERO);
+        } else {
+            if (distance > 3) {
+                Vec3 horizontal = new Vec3(direction.x, 0, direction.z).normalize().scale(0.26);
+                moveCompanion(horizontal);
+            }
+            // NoAI also disables normal travel. Apply gravity while following or idle.
+            companionVerticalSpeed = Math.max(-3.92, (companionVerticalSpeed - 0.08) * 0.98);
+            companion.move(MoverType.SELF, new Vec3(0, companionVerticalSpeed, 0));
+            if (companion.onGround() || companion.verticalCollision) companionVerticalSpeed = 0;
+            companion.setDeltaMovement(Vec3.ZERO);
+        }
+        if (distance <= 3) {
+            blockedFollowTicks = 0;
+            return;
+        }
+        if (companion.position().distanceToSqr(before) < 0.0025) blockedFollowTicks++;
+        else blockedFollowTicks = 0;
+        // Similar to a vanilla pet catch-up: only use loaded, collision-free
+        // ground near the owner. Shulkers may be unable to walk at all.
+        if (distance > 12 || blockedFollowTicks >= 20 || (selected == Summon.SHULKER && distance > 4)) {
+            BlockPos feet = player.blockPosition();
+            for (int dy : new int[]{0, 1, -1}) {
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    BlockPos pos = feet.offset(0, dy, 0).relative(side, 2);
+                    if (!safe(level, pos)) continue;
+                    Vec3 dest = Vec3.atBottomCenterOf(pos);
+                    AABB box = companion.getBoundingBox().move(dest.subtract(companion.position()));
+                    if (!level.getWorldBorder().isWithinBounds(box) || !level.noCollision(companion, box)) continue;
+                    //? if <= 1.21.6 {
+                    //companion.moveTo(dest.x, dest.y, dest.z, companion.getYRot(), companion.getXRot());
+                    //?} else {
+                    companion.snapTo(dest.x, dest.y, dest.z, companion.getYRot(), companion.getXRot());
+                    //?}
+                    companion.resetFallDistance();
+                    companion.setDeltaMovement(Vec3.ZERO);
+                    companionVerticalSpeed = 0;
+                    blockedFollowTicks = 0;
+                    return;
+                }
+            }
+        }
+    }
+
     private void moveCompanion(Vec3 horizontal) {
         companion.move(MoverType.SELF, horizontal);
         if (companion.horizontalCollision && companion.onGround()) {
-            companion.move(MoverType.SELF, new Vec3(0, 0.42, 0));
+            companion.move(MoverType.SELF, new Vec3(0, 0.6, 0));
+            companion.move(MoverType.SELF, horizontal);
         }
     }
 
