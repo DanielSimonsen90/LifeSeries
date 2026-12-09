@@ -149,7 +149,7 @@ public class SpiritBlossom extends Superpower {
             case AXOLOTL -> {
                 player.setAirSupply(player.getMaxAirSupply());
                 addOwned(player, new MobEffectInstance(MobEffects.WATER_BREATHING, ticks, 0, false, false, true));
-                addOwned(player, new MobEffectInstance(MobEffects.REGENERATION, ticks, 0, false, false, true));
+                addOwned(player, new MobEffectInstance(MobEffects.DOLPHINS_GRACE, ticks, 0, false, false, true));
             }
             case FOX -> {
                 addOwned(player, new MobEffectInstance(MobEffects.SPEED, ticks, 1, false, false, true));
@@ -233,6 +233,9 @@ public class SpiritBlossom extends Superpower {
             deactivate();
             return;
         }
+        // Lava can ignite the player again after activation. Clear fire every
+        // server tick while Dragon is active, including after leaving lava.
+        if (spirit == Spirit.DRAGON && player.isOnFire()) player.clearFire();
         feedback(player, now);
     }
 
