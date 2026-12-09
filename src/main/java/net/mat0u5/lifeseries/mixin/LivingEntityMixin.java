@@ -66,7 +66,7 @@ public abstract class LivingEntityMixin {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void gardenSpiritTick(CallbackInfo ci) {
         LivingEntity entity = (LivingEntity) (Object) this;
-        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom.tickBeegs(entity)) {
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.tickSummon(entity) || net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom.tickBeegs(entity)) {
             ci.cancel();
         }
     }
@@ -81,7 +81,7 @@ public abstract class LivingEntityMixin {
         if (LifeSeries.isClientOrDisabled()) return;
 
         LivingEntity entity = (LivingEntity) (Object) this;
-        if (SpiritBlossom.isBeegsOwnerDamage(entity, source)) {
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.ownerDamage(entity, source) || SpiritBlossom.isBeegsOwnerDamage(entity, source)) {
             cir.setReturnValue(false);
             return;
         }
