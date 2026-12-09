@@ -350,6 +350,28 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Controls whether the trail particles towards the creaking show up.")
             .group("season.superpowers.creaking");
 
+    // Fallen Angel
+    public final ConfigHeader SUPERPOWER_FALLEN_ANGEL = ConfigHeader.register(this, "superpower_fallen_angel", "Fallen Angel")
+            .group("season.superpowers.fallen_angel").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_FALLEN_ANGEL = ConfigurableValue.register(this, "superpower_cooldown_fallen_angel", 60, ConfigTypes.SECONDS)
+            .name("Transformation Cooldown")
+            .group("season.superpowers.fallen_angel");
+    public final ConfigurableValue<Integer> SUPERPOWER_FALLEN_ANGEL_DURATION = ConfigurableValue.register(this, "superpower_fallen_angel_duration", 15, ConfigTypes.SECONDS)
+            .name("Transformation Duration")
+            .group("season.superpowers.fallen_angel");
+    public final ConfigurableValue<Double> SUPERPOWER_FALLEN_ANGEL_HEAL = ConfigurableValue.register(this, "superpower_fallen_angel_heal", 6.0)
+            .name("Angel Healing (Health Points)")
+            .group("season.superpowers.fallen_angel");
+    public final ConfigurableValue<Integer> SUPERPOWER_FALLEN_ANGEL_HEAL_RADIUS = ConfigurableValue.register(this, "superpower_fallen_angel_heal_radius", 6)
+            .name("Angel Healing Radius")
+            .group("season.superpowers.fallen_angel");
+    public final ConfigurableValue<Double> SUPERPOWER_FALLEN_ANGEL_DASH_STRENGTH = ConfigurableValue.register(this, "superpower_fallen_angel_dash_strength", 1.8)
+            .name("Demon Dash Strength")
+            .group("season.superpowers.fallen_angel");
+    public final ConfigurableValue<Integer> SUPERPOWER_FALLEN_ANGEL_DASH_COOLDOWN = ConfigurableValue.register(this, "superpower_fallen_angel_dash_cooldown", 4, ConfigTypes.SECONDS)
+            .name("Demon Dash Cooldown")
+            .group("season.superpowers.fallen_angel");
+
     // Flight
     public final ConfigHeader SUPERPOWER_FLIGHT = ConfigHeader.register(this, "superpower_flight", "Flight")
             .group("season.superpowers.flight").groupHeader(true);
