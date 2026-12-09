@@ -51,6 +51,14 @@ import net.minecraft.world.level.block.state.BlockState;
 @MixinEnvironment(type = MixinEnvironment.Env.MAIN)
 public abstract class LivingEntityMixin {
 
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void gardenSpiritTick(CallbackInfo ci) {
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom.tickBeegs(entity)) {
+            ci.cancel();
+        }
+    }
+
     //? if <= 1.21 {
     /*@Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     public void hurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {

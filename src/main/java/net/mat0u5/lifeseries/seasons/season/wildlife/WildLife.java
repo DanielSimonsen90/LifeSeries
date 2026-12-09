@@ -334,6 +334,9 @@ public class WildLife extends Season {
     public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
         if (LifeSeries.isClientOrDisabled()) return;
+        if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof SpiritBlossom blossom) {
+            blossom.onDamage();
+        }
         if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.PLAYER_DISGUISE)) {
             if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof PlayerDisguise power) {
                 power.onTakeDamage();
