@@ -27,7 +27,7 @@ public class LifeLink extends Superpower {
     private boolean wasConnected;
     private boolean wasHugging;
     private boolean wasBedCrouching;
-    private long lastBedPress, nextBedBoost;
+    private long lastBedPress;
     private ServerPlayer dashPlayer;
 
     public LifeLink(ServerPlayer player) { super(player); }
@@ -143,13 +143,13 @@ public class LifeLink extends Superpower {
         boolean bedCrouching=(ownerAtBed && owner.isShiftKeyDown()) || (partnerAtBed && other.isShiftKeyDown());
         if(bedCrouching && !wasBedCrouching) {
             lastBedPress=now;
-            if(now>=nextBedBoost) {
-                nextBedBoost=now+250;
-                net.mat0u5.matlib.MatLib.server.getCommands().performPrefixedCommand(
-                    net.mat0u5.matlib.MatLib.server.createCommandSourceStack().withSuppressedOutput(),"time add 200");
-            }
+
         }
         if(!bedside) lastBedPress=0;
+        // Refresh a short acceleration window with each crouch. Advance the clock
+        // smoothly each server tick instead of issuing version-sensitive commands.
+        boolean accelerating=bedside && lastBedPress>0 && now-lastBedPress<=1250;
+        if(accelerating) advanceBedtime(((IPlayer)owner).ls$getServerLevel());
         wasBedCrouching=bedCrouching;
         boolean bedtimeHealing=bedside && lastBedPress>0 && now-lastBedPress<=1250
                 && (owner.getHealth()<owner.getMaxHealth() || other.getHealth()<other.getMaxHealth());
@@ -185,7 +185,7 @@ public class LifeLink extends Superpower {
         if(connected) equalizeIfCritical(owner,other,now);
         if(now>=nextHud) {
             nextHud=now+500;
-            String status=bedtimeHealing?"Bedtime healing":bedside?"Bedtime":hugging?"Healing hug":watching?"Protecting":connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
+            String status=bedtimeHealing?"Bedtime healing":accelerating?"Bedtime: speeding up":bedside?"Bedtime: crouch repeatedly":hugging?"Healing hug":watching?"Protecting":connected?Math.round(owner.distanceTo(other))+"m":"Dormant";
             PlayerUtils.displayMessageToPlayer(owner,Component.literal("Life Link: "+partnerName+" | "+status+" | "
                     +(now<cooldown?"Dash "+seconds(cooldown,now)+"s":"Dash ready")+" | "
                     +(now<nextEmergency?"Guard "+seconds(nextEmergency,now)+"s":"Guard ready")),15);
@@ -200,8 +200,20 @@ public class LifeLink extends Superpower {
             }
         }
     }
+    private static void advanceBedtime(ServerLevel level) {
+        if(level.dimension()!=net.minecraft.world.level.Level.OVERWORLD) return;
+        //? if <= 1.21.11 {
+        /*long time=level.getDayTime();
+        long phase=Math.floorMod(time,24000L);
+        if(phase>=12000) level.setDayTime(time+Math.min(39L,24000L-phase));
+        *///?} else {
+        long time=level.getOverworldClockTime();
+        long phase=Math.floorMod(time,24000L);
+        if(phase>=12000) level.clockManager().setTotalTicks(level.registryAccess().getOrThrow(net.minecraft.world.clock.WorldClocks.OVERWORLD),time+Math.min(39L,24000L-phase));
+        //?}
+    }
     private static boolean onPartnersBed(ServerPlayer owner,ServerPlayer other) {
-        if(!other.isSleeping() || !owner.onGround()) return false;
+        if(!other.isSleeping() || owner.isSleeping() || owner.isPassenger()) return false;
         var sleepingPos=other.getSleepingPos();
         if(sleepingPos.isEmpty()) return false;
         var bed=sleepingPos.get();
@@ -210,8 +222,16 @@ public class LifeLink extends Superpower {
         if(!(state.getBlock() instanceof net.minecraft.world.level.block.BedBlock)) return false;
         var facing=state.getValue(net.minecraft.world.level.block.BedBlock.FACING);
         var second=bed.relative(state.getValue(net.minecraft.world.level.block.BedBlock.PART)==net.minecraft.world.level.block.state.properties.BedPart.HEAD?facing.getOpposite():facing);
-        var feet=owner.blockPosition();
-        return feet.equals(bed)||feet.equals(bed.above())||feet.equals(second)||feet.equals(second.above());
+        // Bed collision surface is below a full block; use actual feet height
+        // and horizontal overlap instead of requiring a particular blockPosition/onGround.
+        var feet=owner.getBoundingBox();
+        for(var part:List.of(bed,second)) {
+            if(!level.getBlockState(part).is(state.getBlock())) continue;
+            if(owner.getY()>=part.getY()+0.45 && owner.getY()<=part.getY()+0.85
+                    && feet.maxX>part.getX() && feet.minX<part.getX()+1
+                    && feet.maxZ>part.getZ() && feet.minZ<part.getZ()+1) return true;
+        }
+        return false;
     }
     private static boolean watching(ServerPlayer owner,ServerPlayer other) {
         Vec3 eye=owner.getEyePosition();
