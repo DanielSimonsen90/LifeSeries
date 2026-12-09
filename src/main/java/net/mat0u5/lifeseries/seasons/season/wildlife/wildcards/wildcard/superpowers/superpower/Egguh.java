@@ -140,12 +140,13 @@ public class Egguh extends Superpower {
                 if (!dim(l).equals(c.dimension()) || !l.hasChunkAt(c.pos())) continue;
                 // Do not remove a replacement block placed by someone else.
                 if (l.getBlockState(c.pos()).is(state(c.palette()).getBlock())) {
-                    // Close menus first; never delete items that guests have deposited.
+                    // Close menus first, then discard all unclaimed chest contents.
                     if (c.palette()==CHEST && l.getBlockEntity(c.pos()) instanceof net.minecraft.world.Container container) {
                         for(ServerPlayer guest:l.players()) {
                             if(guest.containerMenu!=guest.inventoryMenu && guest.distanceToSqr(c.pos().getX()+0.5,c.pos().getY()+0.5,c.pos().getZ()+0.5)<64) guest.closeContainer();
                         }
-                        // Drop all remaining items normally when the chest is removed.
+                        container.clearContent();
+                        container.setChanged();
                     }
                     l.setBlock(c.pos(), original(c.air()), 3);
                 }
@@ -249,7 +250,7 @@ public class Egguh extends Superpower {
         nextFeedback=0;
         active=true; triggerActivated();
         grantBlessing(p);
-        message(p,"Egguh! Blessing: "+blessing+(container.isEmpty()?" | Gift cooling down":" | Gift ready"));
+        message(p,"Egguh! Blessing: "+blessing+(container.isEmpty()?" | Gift cooling down":" | Gift ready - take items before despawn!"));
         return true;
     }
     private static final String[] COLORS = {"white","orange","magenta","light_blue","yellow","lime","pink","gray","light_gray","cyan","purple","blue","brown","green","red","black"};
@@ -328,18 +329,17 @@ public class Egguh extends Superpower {
         }
     }
     private void grantBlessing(ServerPlayer p) {
-        int roll=p.getRandom().nextInt(5);
+        int roll=p.getRandom().nextInt(4);
         var effect=switch(roll) {
             case 0 -> MobEffects.SPEED;
             case 1 -> MobEffects.HASTE;
-            case 2 -> MobEffects.STRENGTH;
-            case 3 -> MobEffects.NIGHT_VISION;
+            case 2 -> MobEffects.NIGHT_VISION;
             default -> MobEffects.FIRE_RESISTANCE;
         };
-        int seconds=(roll==1 || roll==2)?15:30;
+        int seconds=roll==1?15:30;
         blessing=switch(roll) {
-            case 0 -> "Speed II"; case 1 -> "Haste II"; case 2 -> "Strength I";
-            case 3 -> "Night Vision I"; default -> "Fire Resistance I";
+            case 0 -> "Speed II"; case 1 -> "Haste II";
+            case 2 -> "Night Vision I"; default -> "Fire Resistance I";
         };
         p.addEffect(new MobEffectInstance(effect,seconds*20,roll<=1?1:0,false,false,true));
         blessingEndsAt=System.currentTimeMillis()+seconds*1000L;
