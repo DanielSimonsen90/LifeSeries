@@ -34,8 +34,10 @@ import net.minecraft.network.codec.StreamCodec;
 
 public record DungeonMenuPayload(List<String> rows) implements CustomPacketPayload {
     public static final Type<DungeonMenuPayload> ID = new Type<>(IdentifierHelper.lifeseries("dungeon_menu"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, DungeonMenuPayload> CODEC =
-            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).map(DungeonMenuPayload::new, DungeonMenuPayload::rows);
+    public static final StreamCodec<RegistryFriendlyByteBuf, DungeonMenuPayload> CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), DungeonMenuPayload::rows,
+            DungeonMenuPayload::new
+    );
 
     @Override public Type<? extends CustomPacketPayload> type() { return ID; }
 }
