@@ -28,6 +28,8 @@ public final class SponsorGames extends Wildcard {
     private static final String TAG="lifeseries_sponsor_package";
     private static final Map<UUID,Package> packages=new HashMap<>();
     private final Map<UUID,Map<String,Integer>> history=new HashMap<>();
+    private final Map<UUID,Long> recipientReadyAt=new HashMap<>();
+    private long sessionTicks;
     private final Random random=new Random();
     private SponsorConfig config;
     private int nextDrop;
@@ -54,7 +56,7 @@ public final class SponsorGames extends Wildcard {
     @Override public Wildcards getType(){return Wildcards.SPONSOR_GAMES;}
     public static void ensureDefaults(){SponsorConfig.ensureDefaults();}
     @Override public void activate(){
-        history.clear();
+        history.clear();recipientReadyAt.clear();sessionTicks=0;
         try {config=SponsorConfig.load();}
         catch(Exception e){config=null;LifeSeries.LOGGER.error("Sponsor Games configuration invalid; drops disabled until next activation",e);
             PlayerUtils.broadcastMessageToAdmins(Component.literal("Sponsor Games config invalid; see server log."));}
@@ -62,7 +64,7 @@ public final class SponsorGames extends Wildcard {
         super.activate();
     }
     @Override public void deactivate(){
-        clearPackages();history.clear();config=null;super.deactivate();
+        clearPackages();history.clear();recipientReadyAt.clear();config=null;super.deactivate();
     }
     private void schedule(){
         var c=WildLifeConfig.get();
@@ -75,9 +77,11 @@ public final class SponsorGames extends Wildcard {
         return p.isAlive() && !p.isSpectator() && !p.isCreative() && !((IPlayer)p).ls$isWatcher() && lives!=null && lives>0;
     }
     @Override public void tickSessionOn(){
+        sessionTicks++;
         if(config==null || --nextDrop>0) return;
         schedule();
-        List<ServerPlayer> players=PlayerUtils.getAllPlayers().stream().filter(SponsorGames::eligible).toList();
+        List<ServerPlayer> players=PlayerUtils.getAllPlayers().stream().filter(SponsorGames::eligible)
+            .filter(p -> sessionTicks>=recipientReadyAt.getOrDefault(p.getUUID(),0L)).toList();
         if(players.isEmpty()) return;
         ServerPlayer p=players.get(random.nextInt(players.size()));
         Map<String,Integer> counts=history.computeIfAbsent(p.getUUID(),ignored -> new HashMap<>());
@@ -89,7 +93,10 @@ public final class SponsorGames extends Wildcard {
         var tier=config.tiers.get(Math.min(count,config.tiers.size()-1));
         var rewards=SponsorRewards.generate(config,sponsor,tier,p,((IPlayer)p).ls$getLives(),random,WildLifeConfig.get().SPONSOR_THEMED.get());
         if(rewards.isEmpty()) return;
-        if(deliver(p,sponsor,tier,rewards)) counts.put(sponsor.slug(),Math.min(count+1,config.tiers.size()));
+        if(deliver(p,sponsor,tier,rewards)) {
+            counts.put(sponsor.slug(),Math.min(count+1,config.tiers.size()));
+            recipientReadyAt.put(p.getUUID(),sessionTicks+20L*Math.max(600,WildLifeConfig.get().SPONSOR_RECIPIENT_COOLDOWN.get()));
+        }
     }
     private boolean deliver(ServerPlayer p,SponsorConfig.Sponsor sponsor,SponsorConfig.Tier tier,List<ItemStack> rewards){
         ServerLevel level=((IPlayer)p).ls$getServerLevel();
@@ -131,9 +138,8 @@ public final class SponsorGames extends Wildcard {
         int exclusive=Math.min(lifetime,Math.max(0,Math.min(3600,c.SPONSOR_EXCLUSIVE.get()))*20);
         Package drop=new Package(stand,p.getUUID(),title,landing,rewards,exclusive,lifetime,c.SPONSOR_PUBLIC.get());
         packages.put(stand.getUUID(),drop);
-        // Visual-only lightning, no damage/fire. Parachute is rendered with vanilla particles.
-        var lightning=LevelUtils.spawnEntity(EntityTypes.LIGHTNING_BOLT,level,landing);
-        if(lightning!=null) lightning.setVisualOnly(true);
+        // Sound only: no lightning entity, damage, fire or screen flash.
+        level.playSound(null,landing.getX()+.5,landing.getY(),landing.getZ()+.5,SoundEvents.LIGHTNING_BOLT_THUNDER,SoundSource.WEATHER,1f,1f);
         p.sendSystemMessage(Component.literal(sponsor.name()+" believes in you! Tier "+tier.tier()+" — "+tier.name()+" package incoming at "+landing.getX()+", "+landing.getY()+", "+landing.getZ()+"."));
         return true;
     }

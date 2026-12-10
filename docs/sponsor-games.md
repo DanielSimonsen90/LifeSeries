@@ -2,7 +2,10 @@
 
 Select Sponsor Games in the wildcard picker, or use `/wildcard choose sponsor_games`.
 Drops occur during the running session, every 30–60 seconds by default. A living
-player is selected uniformly. Half the time a previously encountered sponsor is
+player is selected uniformly from those not on recipient cooldown. Successful
+ deliveries start a per-player cooldown of at least 600 session seconds; death
+ and reconnecting do not reset it. If everyone is cooling down, the scheduled
+ drop is skipped. Half the time a previously encountered sponsor is
 selected, if available. Each (recipient UUID, normalized sponsor name) tracks its
 own belief level. Counts survive deaths and cap at the last configured tier; they
 reset when the wildcard is deactivated. A failed delivery does not advance belief.
@@ -30,13 +33,13 @@ The largest matching tag weight applies. A themed slot is guaranteed when possib
 another slot favors the current tier. Quantity scales to the configured cap and
 vanilla item stack size. Equipment/enchanted books remain unstackable.
 
-The Sponsor Games config group controls timing, loyalty, protection, lifetime,
+The Sponsor Games config group controls timing, recipient cooldown, loyalty, protection, lifetime,
 and the guaranteed themed slot.
 
 ## Delivery
 
 A vanilla chest item on an invisible invulnerable armor stand descends under a
-particle canopy, with visual-only lightning and a recipient message. It opens a
+particle canopy, with a thunder sound (no lightning entity or flash) and a recipient message. It opens a
 shared three-row inventory on interaction after landing. No actual chest block
 is placed, preventing hopper access and terrain replacement. Recipient-only
 access lasts 30 seconds; public access then lasts 90 seconds by default. Contents

@@ -665,6 +665,9 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Minimum Drop Interval").group("season.sponsors");
     public final ConfigurableValue<Integer> SPONSOR_MAX_INTERVAL = ConfigurableValue.register(this, "sponsor_max_interval", 60, ConfigTypes.SECONDS)
             .name("Maximum Drop Interval").group("season.sponsors");
+    public final ConfigurableValue<Integer> SPONSOR_RECIPIENT_COOLDOWN = ConfigurableValue.register(this, "sponsor_recipient_cooldown", 600, ConfigTypes.SECONDS)
+            .name("Recipient Cooldown").description("Minimum session seconds between packages for the same recipient (at least 600).")
+            .group("season.sponsors");
     public final ConfigurableValue<Double> SPONSOR_LOYALTY = ConfigurableValue.register(this, "sponsor_loyalty", 0.50, ConfigTypes.PERCENTAGE)
             .name("Sponsor Loyalty Chance").group("season.sponsors");
     public final ConfigurableValue<Integer> SPONSOR_EXCLUSIVE = ConfigurableValue.register(this, "sponsor_exclusive", 30, ConfigTypes.SECONDS)
