@@ -60,7 +60,7 @@ public abstract class LivingEntityMixin {
     private float gardenCatFallDamage(float amount, ServerLevel level, DamageSource source, float originalAmount) {
     //?}
         if (LifeSeries.isClientOrDisabled()) return amount;
-        return SpiritBlossom.modifyCatFallDamage((LivingEntity) (Object) this, source, amount);
+        return net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.modifyFallDamage((LivingEntity) (Object) this, source, SpiritBlossom.modifyCatFallDamage((LivingEntity) (Object) this, source, amount));
     }
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)

@@ -52,6 +52,12 @@ public class Egguh extends Superpower {
     private boolean lootWarning, generatedLoot;
     private String blessing = "";
     private long blessingEndsAt;
+    private int customBlessing=-1, blessingRank;
+    private ServerPlayer modifierPlayer;
+    private final Set<net.minecraft.world.entity.ai.attributes.AttributeInstance> modifiedAttributes=new HashSet<>();
+    private static final Identifier BLESSING_MODIFIER=Identifier.parse("lifeseries:egguh_blessing");
+    private net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> ownedEffectType;
+    private MobEffectInstance ownedEffect;
     private long announcedLoot;
     private String rarity;
     private final Set<UUID> approvedGuests = new HashSet<>();
@@ -342,8 +348,60 @@ public class Egguh extends Superpower {
             items.add(stack); count--;
         }
     }
+    private static final String[] BLESSING_NAMES={"Speed II","Night Vision I","Fire Resistance I","Water Breathing I","Haste II","Dolphin's Grace I","Absorption I","Depth Strider","Soul Speed","Frost Walker","Aqua Affinity","Swift Sneak","Feather Falling","Thorns","Knockback Resistance"};
+    private static final int[] UTILITY_BLESSINGS={0,1,2,3,7,8,9,10,11};
+    private static final int[] EXTRA_BLESSINGS={4,5,6,12,13,14};
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> enchantmentKey(int roll) {
+        return switch(roll) {
+            case 7 -> net.minecraft.world.item.enchantment.Enchantments.DEPTH_STRIDER;
+            case 8 -> net.minecraft.world.item.enchantment.Enchantments.SOUL_SPEED;
+            case 9 -> net.minecraft.world.item.enchantment.Enchantments.FROST_WALKER;
+            case 10 -> net.minecraft.world.item.enchantment.Enchantments.AQUA_AFFINITY;
+            case 11 -> net.minecraft.world.item.enchantment.Enchantments.SWIFT_SNEAK;
+            case 12 -> net.minecraft.world.item.enchantment.Enchantments.FEATHER_FALLING;
+            case 13 -> net.minecraft.world.item.enchantment.Enchantments.THORNS;
+            default -> null;
+        };
+    }
+    private static int allowedRank(int roll) {
+        int rank=switch(roll) {case 7,8,11 -> 3; case 9,13 -> 2; case 12 -> 4; default -> 1;};
+        var key=enchantmentKey(roll);
+        var blacklist=net.mat0u5.lifeseries.LifeSeries.blacklist;
+        if(key!=null && blacklist!=null) {
+            if(blacklist.getBannedEnchants().contains(key)) return 0;
+            for(var entry:blacklist.getClampedEnchants().entrySet()) if(entry.getValue().contains(key)) rank=Math.min(rank,entry.getKey());
+        }
+        return Math.max(0,rank);
+    }
+    private static int equippedRank(ServerPlayer p,int roll) {
+        var key=enchantmentKey(roll);
+        if(key==null) return 0;
+        var enchant=p.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(key);
+        int rank=0;
+        for(var slot:List.of(net.minecraft.world.entity.EquipmentSlot.HEAD,net.minecraft.world.entity.EquipmentSlot.CHEST,net.minecraft.world.entity.EquipmentSlot.LEGS,net.minecraft.world.entity.EquipmentSlot.FEET)) {
+            int value=net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(enchant,p.getItemBySlot(slot));
+            rank=roll==13?rank+value:Math.max(rank,value);
+        }
+        return rank;
+    }
     private void grantBlessing(ServerPlayer p, boolean fullPool, boolean loot) {
-        int roll=p.getRandom().nextInt(fullPool?7:4);
+        clearBlessing();
+        List<Integer> pool=new ArrayList<>();
+        for(int i:UTILITY_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
+        if(fullPool) for(int i:EXTRA_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
+        int roll=pool.get(p.getRandom().nextInt(pool.size()));
+        int seconds=(roll==4 || roll==13?15:30)+(loot?30:0);
+        blessing=BLESSING_NAMES[roll];
+        blessingEndsAt=SuperpowerCooldownService.deadline(seconds*1000L);
+        modifierPlayer=p;
+        if(roll>=7) {
+            customBlessing=roll;
+            blessingRank=allowedRank(roll);
+            if(roll==14) blessing+=" 50%";
+            else blessing+=" "+new String[]{"","I","II","III","IV"}[blessingRank];
+            refreshBlessing(p);
+            return;
+        }
         var effect=switch(roll) {
             case 0 -> MobEffects.SPEED;
             case 1 -> MobEffects.NIGHT_VISION;
@@ -353,18 +411,84 @@ public class Egguh extends Superpower {
             case 5 -> MobEffects.DOLPHINS_GRACE;
             default -> MobEffects.ABSORPTION;
         };
-        int seconds=(roll==4?15:30)+(loot?30:0);
-        blessing=switch(roll) {
-            case 0 -> "Speed II";
-            case 1 -> "Night Vision I";
-            case 2 -> "Fire Resistance I";
-            case 3 -> "Water Breathing I";
-            case 4 -> "Haste II";
-            case 5 -> "Dolphin's Grace I";
-            default -> "Absorption I";
-        };
+        // Do not remove independent effects when replacing a blessing.
+        boolean absent=!p.hasEffect(effect);
         p.addEffect(new MobEffectInstance(effect,seconds*20,(roll==0 || roll==4)?1:0,false,false,true));
-        blessingEndsAt=SuperpowerCooldownService.now()+seconds*1000L;
+        if(absent) { ownedEffectType=effect; ownedEffect=p.getEffect(effect); }
+    }
+    private void removeModifiers() {
+        for(var attribute:modifiedAttributes) attribute.removeModifier(BLESSING_MODIFIER);
+        modifiedAttributes.clear();
+    }
+    private void clearBlessing() {
+        removeModifiers();
+        if(modifierPlayer!=null && ownedEffectType!=null && ownedEffect!=null
+                && modifierPlayer.getEffect(ownedEffectType)==ownedEffect
+                && ownedEffect.getDuration() <= Math.max(0,(blessingEndsAt-SuperpowerCooldownService.now()+49)/50)+1) {
+            modifierPlayer.removeEffect(ownedEffectType);
+        }
+        ownedEffect=null; ownedEffectType=null; modifierPlayer=null;
+        customBlessing=-1; blessingRank=0; blessingEndsAt=0; blessing="";
+    }
+    private void ensureModifier(ServerPlayer p,net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> key,double target,boolean conditional) {
+        var attribute=p.getAttribute(key);
+        if(attribute==null) return;
+        var existing=attribute.getModifier(BLESSING_MODIFIER);
+        double current=attribute.getValue()-(existing==null?0:existing.amount());
+        double delta=conditional?Math.max(0,target-current):0;
+        if(existing!=null && Math.abs(existing.amount()-delta)<0.00001) return;
+        attribute.removeModifier(BLESSING_MODIFIER);
+        if(delta>0.00001) {
+            attribute.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(BLESSING_MODIFIER,delta,net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            modifiedAttributes.add(attribute);
+        }
+    }
+    private void refreshBlessing(ServerPlayer p) {
+        if(blessingEndsAt==0) return;
+        if(p!=modifierPlayer || !eligible(p) || SuperpowerCooldownService.now()>=blessingEndsAt) { clearBlessing(); return; }
+        if(customBlessing<7) return;
+        int rank=Math.min(blessingRank,allowedRank(customBlessing));
+        if(rank<=0) { clearBlessing(); return; }
+        int equipped=equippedRank(p,customBlessing);
+        switch(customBlessing) {
+            case 7 -> ensureModifier(p,net.minecraft.world.entity.ai.attributes.Attributes.WATER_MOVEMENT_EFFICIENCY,rank/3.0,equipped<rank);
+            case 8 -> {
+                var l=((IPlayer)p).ls$getServerLevel();
+                boolean soul=l.getBlockState(p.blockPosition().below()).is(net.minecraft.tags.BlockTags.SOUL_SPEED_BLOCKS);
+                ensureModifier(p,net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,0.1+0.03+0.0105*rank,soul && equipped<rank);
+                ensureModifier(p,net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_EFFICIENCY,1.0,soul && equipped<rank);
+            }
+            case 10 -> ensureModifier(p,net.minecraft.world.entity.ai.attributes.Attributes.SUBMERGED_MINING_SPEED,1.0,equipped<rank);
+            case 11 -> ensureModifier(p,net.minecraft.world.entity.ai.attributes.Attributes.SNEAKING_SPEED,0.3+0.15*rank,equipped<rank);
+            case 14 -> ensureModifier(p,net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE,0.5,true);
+        }
+    }
+    private static Egguh activeBlessing(ServerPlayer p,int roll) {
+        if(!(SuperpowersWildcard.getSuperpowerInstance(p) instanceof Egguh egg) || egg.customBlessing!=roll
+                || egg.modifierPlayer!=p || !egg.eligible(p) || SuperpowerCooldownService.now()>=egg.blessingEndsAt) return null;
+        return egg;
+    }
+    public static int frostWalkerRank(ServerPlayer p) {
+        Egguh egg=activeBlessing(p,9);
+        if(egg==null) return 0;
+        int rank=Math.min(egg.blessingRank,allowedRank(9));
+        return equippedRank(p,9)>=rank?0:rank;
+    }
+    public static float modifyFallDamage(LivingEntity entity,net.minecraft.world.damagesource.DamageSource source,float amount) {
+        if(!(entity instanceof ServerPlayer p) || !source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) return amount;
+        Egguh egg=activeBlessing(p,12);
+        if(egg==null) return amount;
+        // Only supply the missing Feather Falling levels; vanilla processes worn armor separately.
+        int extra=Math.max(0,Math.min(egg.blessingRank,allowedRank(12))-equippedRank(p,12));
+        return amount*(1.0f-0.12f*extra);
+    }
+    public static void retaliate(ServerPlayer p,net.minecraft.world.damagesource.DamageSource source,float amount) {
+        Egguh egg=activeBlessing(p,13);
+        if(egg==null || amount<=0 || source.type()==p.damageSources().thorns(p).type()
+                || !(source.getEntity() instanceof LivingEntity attacker) || attacker==p || !attacker.isAlive()) return;
+        int extra=Math.max(0,Math.min(egg.blessingRank,allowedRank(13))-equippedRank(p,13));
+        if(extra==0 || p.getRandom().nextFloat()>=0.15f*extra) return;
+        attacker.hurtServer(((IPlayer)p).ls$getServerLevel(),p.damageSources().thorns(p),1+p.getRandom().nextInt(4));
     }
     private long lootReadyAt(ServerPlayer p) { return SuperpowerCooldownService.getDeadline(p.getUUID(), Superpowers.EGGUH, "loot"); }
     private boolean tryRollLoot(ServerPlayer p, net.minecraft.world.Container container, long now) {
@@ -489,6 +613,7 @@ public class Egguh extends Superpower {
         ServerPlayer p=getPlayer();
         long now=SuperpowerCooldownService.now();
         if(center!=null && (!eligible(p) || p!=owner || p.level()!=level || now>=expiresAt)) deactivate();
+        refreshBlessing(p);
         if(!eligible(p)) return;
         long lootReady=lootReadyAt(p);
         if(lootReady>0 && now>=lootReady && announcedLoot!=lootReady) {
@@ -522,6 +647,10 @@ public class Egguh extends Superpower {
             PlayerUtils.displayMessageToPlayer(p,Component.literal("Egguh! | "+eggStatus+" | "+lootStatus+(now<blessingEndsAt?" | "+blessing+" "+((blessingEndsAt-now+999)/1000)+"s":"")),15);
             if(center!=null) level.sendParticles(ParticleTypes.HAPPY_VILLAGER,center.getX()+0.5,center.getY()+1,center.getZ()+0.5,5,1.5,0.5,1.5,0.01);
         }
+    }
+    @Override public void turnOff() {
+        clearBlessing();
+        super.turnOff();
     }
     @Override public void deactivate() {
         if(center!=null) {
