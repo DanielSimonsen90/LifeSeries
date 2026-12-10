@@ -105,6 +105,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
         PAYLOADS.put(PlayerDisguisePayload.ID, PlayerDisguisePayload::read);
         PAYLOADS.put(SidetitlePacket.ID, SidetitlePacket::read);
         PAYLOADS.put(VoteScreenPayload.ID, VoteScreenPayload::read);
+        PAYLOADS.put(DungeonMenuPayload.ID, DungeonMenuPayload::read);
         PAYLOADS.put(LifeSkinsTexturePayload.ID, LifeSkinsTexturePayload::read);
     }
     *///?} else {
@@ -114,6 +115,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             , new CustomPacketPayload.TypeAndCodec<>(PlayerDisguisePayload.ID, PlayerDisguisePayload.CODEC)
             , new CustomPacketPayload.TypeAndCodec<>(SidetitlePacket.ID, SidetitlePacket.CODEC)
             , new CustomPacketPayload.TypeAndCodec<>(VoteScreenPayload.ID, VoteScreenPayload.CODEC)
+            , new CustomPacketPayload.TypeAndCodec<>(DungeonMenuPayload.ID, DungeonMenuPayload.CODEC)
             , new CustomPacketPayload.TypeAndCodec<>(LifeSkinsTexturePayload.ID, LifeSkinsTexturePayload.CODEC)
     );
     //?}
@@ -179,7 +181,11 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
         });
         SimplePackets.SUPERPOWER_KEY.setServerReceive((player, payload) -> {
             if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
-                SuperpowersWildcard.pressedSuperpowerKey(player);
+                var power = SuperpowersWildcard.getSuperpowerInstance(player);
+                var result = SuperpowersWildcard.pressedSuperpowerKey(player);
+                if (power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster) {
+                    LifeSeries.LOGGER.info("[Dungeon Master] Key from {}: {}", player.getScoreboardName(), result);
+                }
             }
         });
         SimplePackets.TRANSCRIPT.setServerReceive((player, payload) -> {

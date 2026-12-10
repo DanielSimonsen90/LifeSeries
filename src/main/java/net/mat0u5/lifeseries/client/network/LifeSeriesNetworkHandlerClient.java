@@ -102,7 +102,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
                 }
             }
         });
-        SimplePackets.DUNGEON_MENU.setClientReceive(payload -> RenderUtils.setScreen(new net.mat0u5.lifeseries.client.gui.other.DungeonMasterScreen(payload.value())));
+        LifeSeries.LOGGER.info("[Dungeon Master] Dedicated menu receiver initialized");
         //String list payload
         SimplePackets.NICELIFE_LIVE_VOTING.setClientReceive(payload -> {
             LifeSeriesClient.liveVoting.clear();
@@ -411,6 +411,17 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         }
         else if (customPacketPayload instanceof TriviaQuestionPayload payload) {
             client.execute(() -> Trivia.receiveTrivia(payload));
+        }
+        else if (customPacketPayload instanceof DungeonMenuPayload payload) {
+            LifeSeries.LOGGER.info("[Dungeon Master] Received dedicated menu with {} rows", payload.rows().size());
+            client.execute(() -> {
+                try {
+                    RenderUtils.setScreen(new net.mat0u5.lifeseries.client.gui.other.DungeonMasterScreen(payload.rows()));
+                    LifeSeries.LOGGER.info("[Dungeon Master] Menu opened");
+                } catch (RuntimeException e) {
+                    LifeSeries.LOGGER.error("[Dungeon Master] Failed to open menu", e);
+                }
+            });
         }
         else if (customPacketPayload instanceof VoteScreenPayload payload) {
             client.execute(() -> handleVoteScreen(payload));
