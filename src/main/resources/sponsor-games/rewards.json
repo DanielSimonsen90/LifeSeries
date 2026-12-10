@@ -1,0 +1,1309 @@
+[
+  {
+    "item": "minecraft:oak_planks",
+    "tags": [
+      "building"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 12,
+      "max": 16,
+      "cap": 32
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:cobblestone",
+    "tags": [
+      "building"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 12,
+      "max": 16,
+      "cap": 32
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:torch",
+    "tags": [
+      "exploration",
+      "building"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 8,
+      "max": 16,
+      "cap": 32
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:glass",
+    "tags": [
+      "decoration",
+      "building"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 8,
+      "max": 12,
+      "cap": 24
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:pink_wool",
+    "tags": [
+      "decoration",
+      "building"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 8,
+      "max": 12,
+      "cap": 24
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:white_wool",
+    "tags": [
+      "decoration",
+      "building"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 8,
+      "max": 12,
+      "cap": 24
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:wheat_seeds",
+    "tags": [
+      "farming"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 8,
+      "cap": 16
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:bone_meal",
+    "tags": [
+      "farming"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 8,
+      "cap": 16
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:bread",
+    "tags": [
+      "food"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 6,
+      "cap": 12
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:baked_potato",
+    "tags": [
+      "food"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 6,
+      "cap": 12
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:cooked_beef",
+    "tags": [
+      "food",
+      "recovery"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 6,
+      "cap": 12
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:cooked_porkchop",
+    "tags": [
+      "food",
+      "recovery"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 6,
+      "cap": 12
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:cookie",
+    "tags": [
+      "food",
+      "unusual"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 8,
+      "cap": 16
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:shield",
+    "tags": [
+      "defense"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:stone_pickaxe",
+    "tags": [
+      "tools"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:stone_axe",
+    "tags": [
+      "tools"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:stone_sword",
+    "tags": [
+      "melee"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:leather_helmet",
+    "tags": [
+      "armor"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:leather_chestplate",
+    "tags": [
+      "armor"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:arrow",
+    "tags": [
+      "ranged"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 8,
+      "cap": 16
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:cobweb",
+    "tags": [
+      "traps",
+      "defense"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 2,
+      "cap": 4
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:snowball",
+    "tags": [
+      "ranged",
+      "unusual"
+    ],
+    "minimumTier": 1,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 4,
+      "max": 8,
+      "cap": 16
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_ingot",
+    "tags": [
+      "minerals",
+      "tools"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 3,
+      "max": 4,
+      "cap": 8
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:gold_ingot",
+    "tags": [
+      "minerals",
+      "trading"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 2,
+      "max": 4,
+      "cap": 8
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:emerald",
+    "tags": [
+      "trading",
+      "minerals"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 2,
+      "max": 4,
+      "cap": 8
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_pickaxe",
+    "tags": [
+      "tools"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_axe",
+    "tags": [
+      "tools",
+      "melee"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_sword",
+    "tags": [
+      "melee"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_helmet",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_chestplate",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_leggings",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:iron_boots",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:bow",
+    "tags": [
+      "ranged"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:crossbow",
+    "tags": [
+      "ranged"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:golden_carrot",
+    "tags": [
+      "food",
+      "recovery"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 4,
+      "max": 6,
+      "cap": 12
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:experience_bottle",
+    "tags": [
+      "experience",
+      "enchantments"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 3,
+      "max": 5,
+      "cap": 12
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:ender_pearl",
+    "tags": [
+      "mobility",
+      "defense"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 2,
+      "max": 3,
+      "cap": 4
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:wind_charge",
+    "tags": [
+      "mobility",
+      "ranged"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 4,
+      "max": 4,
+      "cap": 8
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:redstone",
+    "tags": [
+      "redstone",
+      "mechanisms"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 8,
+      "max": 12,
+      "cap": 24
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:piston",
+    "tags": [
+      "redstone",
+      "mechanisms",
+      "traps"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 2,
+      "max": 3,
+      "cap": 6
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:sticky_piston",
+    "tags": [
+      "redstone",
+      "mechanisms",
+      "traps"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 2,
+      "max": 3,
+      "cap": 6
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:observer",
+    "tags": [
+      "redstone",
+      "mechanisms"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 2,
+      "max": 3,
+      "cap": 6
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:minecart",
+    "tags": [
+      "mechanisms",
+      "mobility"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:rail",
+    "tags": [
+      "mechanisms",
+      "exploration"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 8,
+      "max": 12,
+      "cap": 24
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:clock",
+    "tags": [
+      "unusual",
+      "exploration"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:name_tag",
+    "tags": [
+      "animals",
+      "unusual"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:lead",
+    "tags": [
+      "animals"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 2,
+      "cap": 4
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:tnt",
+    "tags": [
+      "explosives",
+      "traps"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 2,
+      "max": 2,
+      "cap": 4
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:flint_and_steel",
+    "tags": [
+      "traps",
+      "explosives"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:golden_apple",
+    "tags": [
+      "recovery",
+      "defense",
+      "food"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 2
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:diamond",
+    "tags": [
+      "minerals"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 2,
+      "max": 2,
+      "cap": 4
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:diamond_pickaxe",
+    "tags": [
+      "tools"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.65
+  },
+  {
+    "item": "minecraft:obsidian",
+    "tags": [
+      "traps",
+      "defense"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 1,
+    "quantity": {
+      "min": 1,
+      "max": 2,
+      "cap": 4
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:end_crystal",
+    "tags": [
+      "explosives",
+      "traps"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 1,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 2
+    },
+    "weight": 0.4
+  },
+  {
+    "item": "minecraft:chorus_fruit",
+    "tags": [
+      "mobility",
+      "defense",
+      "unusual"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 2,
+      "max": 4,
+      "cap": 8
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:wolf_spawn_egg",
+    "tags": [
+      "animals",
+      "defense"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.5
+  },
+  {
+    "item": "minecraft:cat_spawn_egg",
+    "tags": [
+      "animals",
+      "unusual"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.5
+  },
+  {
+    "item": "minecraft:saddle",
+    "tags": [
+      "animals",
+      "mobility"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:dispenser",
+    "tags": [
+      "redstone",
+      "traps",
+      "mechanisms"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 2,
+      "cap": 4
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:lava_bucket",
+    "tags": [
+      "traps",
+      "explosives"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:water_bucket",
+    "tags": [
+      "defense",
+      "mobility"
+    ],
+    "minimumTier": 2,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1
+  },
+  {
+    "item": "minecraft:enchanted_book",
+    "tags": [
+      "enchantments",
+      "tools"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 3,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1,
+    "enchantments": [
+      "minecraft:efficiency",
+      "minecraft:unbreaking",
+      "minecraft:fortune"
+    ]
+  },
+  {
+    "item": "minecraft:enchanted_book",
+    "tags": [
+      "enchantments",
+      "defense"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1,
+    "enchantments": [
+      "minecraft:protection",
+      "minecraft:feather_falling",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:iron_chestplate",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1,
+    "enchantments": [
+      "minecraft:protection",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:iron_sword",
+    "tags": [
+      "melee"
+    ],
+    "minimumTier": 3,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 1,
+    "enchantments": [
+      "minecraft:sharpness",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:diamond_helmet",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.65
+  },
+  {
+    "item": "minecraft:diamond_chestplate",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.65
+  },
+  {
+    "item": "minecraft:diamond_leggings",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.65
+  },
+  {
+    "item": "minecraft:diamond_boots",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.65
+  },
+  {
+    "item": "minecraft:diamond_sword",
+    "tags": [
+      "melee"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.75
+  },
+  {
+    "item": "minecraft:diamond_axe",
+    "tags": [
+      "melee",
+      "tools"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.75
+  },
+  {
+    "item": "minecraft:bow",
+    "tags": [
+      "ranged"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.75,
+    "enchantments": [
+      "minecraft:power",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:enchanted_book",
+    "tags": [
+      "enchantments",
+      "recovery"
+    ],
+    "minimumTier": 4,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.7,
+    "enchantments": [
+      "minecraft:mending",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:netherite_scrap",
+    "tags": [
+      "minerals"
+    ],
+    "minimumTier": 5,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.5
+  },
+  {
+    "item": "minecraft:diamond_block",
+    "tags": [
+      "minerals"
+    ],
+    "minimumTier": 5,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.35
+  },
+  {
+    "item": "minecraft:trident",
+    "tags": [
+      "melee",
+      "ranged",
+      "mobility"
+    ],
+    "minimumTier": 5,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.5,
+    "enchantments": [
+      "minecraft:loyalty",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:diamond_chestplate",
+    "tags": [
+      "armor",
+      "defense"
+    ],
+    "minimumTier": 5,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.6,
+    "enchantments": [
+      "minecraft:protection",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:diamond_pickaxe",
+    "tags": [
+      "tools"
+    ],
+    "minimumTier": 5,
+    "minimumLives": 2,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.6,
+    "enchantments": [
+      "minecraft:efficiency",
+      "minecraft:fortune",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:diamond_sword",
+    "tags": [
+      "melee"
+    ],
+    "minimumTier": 5,
+    "minimumLives": 1,
+    "maximumLives": 2,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.6,
+    "enchantments": [
+      "minecraft:sharpness",
+      "minecraft:unbreaking"
+    ]
+  },
+  {
+    "item": "minecraft:enchanted_book",
+    "tags": [
+      "enchantments",
+      "mobility"
+    ],
+    "minimumTier": 5,
+    "minimumLives": 1,
+    "maximumLives": null,
+    "quantity": {
+      "min": 1,
+      "max": 1,
+      "cap": 1
+    },
+    "weight": 0.65,
+    "enchantments": [
+      "minecraft:mending",
+      "minecraft:unbreaking",
+      "minecraft:feather_falling"
+    ]
+  }
+]
