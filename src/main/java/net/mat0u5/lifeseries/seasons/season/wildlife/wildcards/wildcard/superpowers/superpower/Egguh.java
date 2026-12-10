@@ -52,7 +52,6 @@ public class Egguh extends Superpower {
     private boolean lootWarning, generatedLoot;
     private String blessing = "";
     private long blessingEndsAt;
-    private static final Map<UUID, Long> LOOT_READY_AT = new HashMap<>();
     private long announcedLoot;
     private String rarity;
     private final Set<UUID> approvedGuests = new HashSet<>();
@@ -66,7 +65,7 @@ public class Egguh extends Superpower {
     @Override public int getCooldownMillis() { return millis(WildLifeConfig.get().SUPERPOWER_COOLDOWN_EGGUH.get()); }
     private boolean eligible(ServerPlayer p) {
         return p != null && p.isAlive() && !p.isSpectator() && ((IPlayer)p).ls$isAlive() && !((IPlayer)p).ls$isWatcher()
-            && !(Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil);
+            && !(Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil);
     }
     private static String dim(ServerLevel level) { return level.dimension().toString(); }
     private static BlockState state(int palette) {
@@ -97,7 +96,7 @@ public class Egguh extends Superpower {
     private static boolean initialize(MinecraftServer s) {
         if (journalServer == s) return journalReady;
         journalServer = s;
-        JOURNAL.clear(); ACTIVE.clear(); SHELTERS.clear(); LOOT_READY_AT.clear();
+        JOURNAL.clear(); ACTIVE.clear(); SHELTERS.clear();
         try {
             if (Files.exists(file(s))) {
                 for (String line : Files.readAllLines(file(s))) {
@@ -175,12 +174,12 @@ public class Egguh extends Superpower {
             message(p, "Egguh is already open! Sneak + power to dismiss.");
             return KeyPressResult.ACTIVATED;
         }
-        if (System.currentTimeMillis() < cooldown) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
+        if (SuperpowerCooldownService.now() < cooldown) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
         return create(p) ? KeyPressResult.ACTIVATED : KeyPressResult.MISSING;
     }
     @Override public void activate() {
         ServerPlayer p = getPlayer();
-        if (eligible(p) && center == null && System.currentTimeMillis() >= cooldown) create(p);
+        if (eligible(p) && center == null && SuperpowerCooldownService.now() >= cooldown) create(p);
     }
     private boolean create(ServerPlayer p) {
         if (!p.onGround() || p.isPassenger() || !initialize(server)) { message(p,"Egguh needs solid ground and a working cleanup journal."); return false; }
@@ -247,7 +246,7 @@ public class Egguh extends Superpower {
         }
         if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
         rarity=null;
-        long now=System.currentTimeMillis();
+        long now=SuperpowerCooldownService.now();
         generatedLoot=tryRollLoot(p,container,now);
         recoveryEndsAt=now+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_DURATION.get());
         expiresAt=recoveryEndsAt+(generatedLoot?30000L:0L);
@@ -355,9 +354,9 @@ public class Egguh extends Superpower {
             default -> "Absorption I";
         };
         p.addEffect(new MobEffectInstance(effect,seconds*20,(roll==0 || roll==4)?1:0,false,false,true));
-        blessingEndsAt=System.currentTimeMillis()+seconds*1000L;
+        blessingEndsAt=SuperpowerCooldownService.now()+seconds*1000L;
     }
-    private long lootReadyAt(ServerPlayer p) { return LOOT_READY_AT.getOrDefault(p.getUUID(),0L); }
+    private long lootReadyAt(ServerPlayer p) { return SuperpowerCooldownService.getDeadline(p.getUUID(), Superpowers.EGGUH, "loot"); }
     private boolean tryRollLoot(ServerPlayer p, net.minecraft.world.Container container, long now) {
         if(now < lootReadyAt(p) || !container.isEmpty()) return false;
         int roll=p.getRandom().nextInt(100);
@@ -404,7 +403,7 @@ public class Egguh extends Superpower {
         Collections.shuffle(items,layoutRandom);
         for(int i=0;i<items.size();i++) container.setItem(slots.get(i),items.get(i));
         container.setChanged();
-        LOOT_READY_AT.put(p.getUUID(),now+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_LOOT_COOLDOWN.get()));
+        SuperpowerCooldownService.start(p.getUUID(), Superpowers.EGGUH, "loot", millis(WildLifeConfig.get().SUPERPOWER_EGGUH_LOOT_COOLDOWN.get()));
         message(p,rarity+" gift ready!");
         return true;
     }
@@ -416,7 +415,7 @@ public class Egguh extends Superpower {
         for(Egguh egg:SHELTERS.values()) {
             if(egg.level!=l || !pos.equals(egg.chest)) continue;
             if(!egg.inside(p) || !p.isAlive() || p.isSpectator() || !((IPlayer)p).ls$isAlive() || ((IPlayer)p).ls$isWatcher()) return InteractionResult.FAIL;
-            if(egg.owner==null || !egg.eligible(egg.owner) || System.currentTimeMillis()>=egg.expiresAt) return InteractionResult.FAIL;
+            if(egg.owner==null || !egg.eligible(egg.owner) || SuperpowerCooldownService.now()>=egg.expiresAt) return InteractionResult.FAIL;
             if(p==egg.owner || egg.approvedGuests.contains(p.getUUID())) return InteractionResult.PASS;
             egg.requestAccess(p);
             return InteractionResult.FAIL;
@@ -429,7 +428,7 @@ public class Egguh extends Superpower {
             message(guest,"Chest access was declined for this Egguh.");
             return;
         }
-        long now=System.currentTimeMillis();
+        long now=SuperpowerCooldownService.now();
         if(now<nextRequestAt.getOrDefault(id,0L)) return;
         nextRequestAt.put(id,now+5000);
         UUID token=pendingGuests.computeIfAbsent(id,ignored -> UUID.randomUUID());
@@ -443,7 +442,7 @@ public class Egguh extends Superpower {
     public static int respondToRequest(ServerPlayer player, String tokenText, boolean allow) {
         if(player==null) return 0;
         Egguh egg=SHELTERS.get(player.getUUID());
-        if(egg==null || egg.owner!=player || !egg.eligible(player) || System.currentTimeMillis()>=egg.expiresAt) {
+        if(egg==null || egg.owner!=player || !egg.eligible(player) || SuperpowerCooldownService.now()>=egg.expiresAt) {
             message(player,"No active Egguh request.");
             return 0;
         }
@@ -455,7 +454,7 @@ public class Egguh extends Superpower {
         }
         if(guestId==null) { message(player,"This Egguh request has expired."); return 0; }
         egg.pendingGuests.remove(guestId);
-        egg.nextRequestAt.put(guestId,System.currentTimeMillis()+5000);
+        egg.nextRequestAt.put(guestId,SuperpowerCooldownService.now()+5000);
         ServerPlayer guest=server.getPlayerList().getPlayer(guestId);
         if(allow && guest!=null && guest.isAlive() && !guest.isSpectator() && egg.inside(guest)) {
             egg.approvedGuests.add(guestId);
@@ -478,7 +477,7 @@ public class Egguh extends Superpower {
     }
     @Override public void tick() {
         ServerPlayer p=getPlayer();
-        long now=System.currentTimeMillis();
+        long now=SuperpowerCooldownService.now();
         if(center!=null && (!eligible(p) || p!=owner || p.level()!=level || now>=expiresAt)) deactivate();
         if(!eligible(p)) return;
         long lootReady=lootReadyAt(p);

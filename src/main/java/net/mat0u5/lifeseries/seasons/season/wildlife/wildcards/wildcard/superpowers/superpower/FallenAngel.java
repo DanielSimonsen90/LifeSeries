@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower;
 
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
@@ -56,12 +57,12 @@ public class FallenAngel extends Superpower {
     public KeyPressResult onKeyPressed() {
         ServerPlayer player = getPlayer();
         if (!eligible(player)) return KeyPressResult.DEAD;
-        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) {
+        if (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil) {
             return KeyPressResult.STOLEN;
         }
         tick();
         if (form != null) {
-            if (form == Form.DEMON && System.currentTimeMillis() >= nextDashAt && !player.isPassenger()) {
+            if (form == Form.DEMON && SuperpowerCooldownService.now() >= nextDashAt && !player.isPassenger()) {
                 dash(player);
                 return KeyPressResult.ACTIVATED;
             }
@@ -73,11 +74,11 @@ public class FallenAngel extends Superpower {
     @Override
     public void activate() {
         ServerPlayer player = getPlayer();
-        if (!eligible(player) || form != null || System.currentTimeMillis() < cooldown) return;
+        if (!eligible(player) || form != null || SuperpowerCooldownService.now() < cooldown) return;
         activationPlayer = player;
         activationLevel = ((IPlayer) player).ls$getServerLevel();
         form = player.getRandom().nextBoolean() ? Form.ANGEL : Form.DEMON;
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         int duration = millis(WildLifeConfig.get().SUPERPOWER_FALLEN_ANGEL_DURATION.get());
         expiresAt = now + duration;
         nextFeedbackAt = 0;
@@ -123,19 +124,19 @@ public class FallenAngel extends Superpower {
         Vec3 velocity = player.getLookAngle().scale(strength);
         player.setDeltaMovement(velocity);
         player.connection.send(new ClientboundSetEntityMotionPacket(player));
-        nextDashAt = System.currentTimeMillis()
+        nextDashAt = SuperpowerCooldownService.now()
                 + millis(WildLifeConfig.get().SUPERPOWER_FALLEN_ANGEL_DASH_COOLDOWN.get());
         activationLevel.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 0.9,
                 player.getZ(), 25, 0.35, 0.5, 0.35, 0.04);
         nextFeedbackAt = 0;
-        updateFeedback(player, System.currentTimeMillis());
+        updateFeedback(player, SuperpowerCooldownService.now());
     }
 
     @Override
     public void tick() {
         if (form == null) return;
         ServerPlayer player = getPlayer();
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         if (!eligible(player) || player != activationPlayer
                 || (Mimicry.DISABLE_OTHER_POWER.get() && now < stolenUntil)) {
             deactivate();

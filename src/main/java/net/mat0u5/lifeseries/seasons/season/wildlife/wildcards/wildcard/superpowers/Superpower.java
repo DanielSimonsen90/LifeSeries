@@ -45,28 +45,29 @@ public abstract class Superpower {
 
     /** Called centrally, independently of whether a subclass overrides tick(). */
     public void tickCooldownSound() {
-        long now=System.currentTimeMillis();
+        long now=SuperpowerCooldownService.now();
         if(cooldown>now) observedCooldown=cooldown;
         else if(cooldown>0 && cooldown==observedCooldown && announcedCooldown!=cooldown) {
             announcedCooldown=cooldown;
             playReadySound(false);
         }
         if(cooldown<=0) observedCooldown=0;
+        if (SuperpowerCooldownService.isSyncTick()) sendCooldownPacket();
     }
 
     protected void playReadySound(boolean secondary) {
         ServerPlayer player=getPlayer();
-        if(player==null || !player.isAlive() || player.isSpectator() || (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis()<stolenUntil)) return;
+        if(player==null || !player.isAlive() || player.isSpectator() || (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now()<stolenUntil)) return;
         ((net.mat0u5.lifeseries.utils.interfaces.IPlayer)player).ls$playNotifySound(
             secondary ? net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value() : net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
             net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, secondary ? 1.4f : 1.0f);
     }
 
     public KeyPressResult onKeyPressed() {
-        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) {
+        if (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil) {
             return KeyPressResult.STOLEN;
         }
-        if (System.currentTimeMillis() < cooldown) {
+        if (SuperpowerCooldownService.now() < cooldown) {
             sendCooldownPacket();
             return KeyPressResult.COOLDOWN;
         }
@@ -86,17 +87,18 @@ public abstract class Superpower {
 
     public void turnOff() {
         deactivate();
-        SimplePackets.SUPERPOWER_COOLDOWN.sendToClient(0L, getPlayer());
+        if (getPlayer() != null) SimplePackets.SUPERPOWER_COOLDOWN.sendToClient(0L, getPlayer());
     }
 
     public void cooldown(int millis) {
-        cooldown = System.currentTimeMillis() + millis;
+        cooldown = SuperpowerCooldownService.deadline(millis);
         observedCooldown = millis > 0 ? cooldown : 0;
         announcedCooldown = 0;
     }
 
     public void sendCooldownPacket() {
-        SimplePackets.SUPERPOWER_COOLDOWN.sendToClient(cooldown, getPlayer());
+        ServerPlayer player = getPlayer();
+        if (player != null) SimplePackets.SUPERPOWER_COOLDOWN.sendToClient(SuperpowerCooldownService.remaining(cooldown), player);
     }
     public void sendShowCooldownPacket() {
         SimplePackets.SUPERPOWER_SHOW_COOLDOWN.sendToClient(getPlayer());
