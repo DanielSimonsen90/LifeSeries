@@ -218,8 +218,8 @@ public class Egguh extends Superpower {
             if(z>0 && ((y<2 && Math.abs(x)<=1) || (y==2 && x==0))) continue;
             plan.put(pos, CREAM);
         }
-        BlockPos prize=origin.relative(front.getOpposite(),2);
-        plan.put(prize,CHEST);
+        BlockPos prize=SuperpowerCooldownService.now()>=lootReadyAt(p)?origin.relative(front.getOpposite(),2):null;
+        if(prize!=null) plan.put(prize,CHEST);
         plan.put(origin.relative(lateral,2),LIGHT);
         plan.put(origin.relative(lateral.getOpposite(),2),LIGHT);
         // Only generated blocks need empty space. Interior terrain and entities
@@ -260,10 +260,22 @@ public class Egguh extends Superpower {
             if(cell.palette()==CHEST) placed=placed.setValue(net.minecraft.world.level.block.ChestBlock.FACING,front);
             if(!l.setBlock(cell.pos(),placed,3)) { deactivate(); message(p,"Egguh placement failed."); return false; }
         }
-        if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
         rarity=null;
         long now=SuperpowerCooldownService.now();
-        generatedLoot=tryRollLoot(p,container,now);
+        generatedLoot=false;
+        if(prize!=null) {
+            if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
+            generatedLoot=tryRollLoot(p,container,now);
+            if(!generatedLoot) {
+                // All rewards may be blocked by server rules. Remove the empty chest
+                // without disturbing the rest of the sanctuary or its cleanup journal.
+                Cell chestCell=cells.stream().filter(c -> c.palette()==CHEST).findFirst().orElseThrow();
+                ACTIVE.remove(chestCell);
+                cells.remove(chestCell);
+                chest=null;
+                cleanup(server);
+            }
+        }
         recoveryEndsAt=now+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_DURATION.get());
         expiresAt=recoveryEndsAt+(generatedLoot?30000L:0L);
         lootWarning=false;
