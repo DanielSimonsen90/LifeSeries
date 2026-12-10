@@ -116,11 +116,13 @@ public class Events {
             e.printStackTrace();
         } finally {
             net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
+            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
             TaskScheduler.clearTasks();
         }
     }
 
     public static void onServerStarting(MinecraftServer server) {
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.startServer(server);
     }
 
     public static void onServerStart(MinecraftServer server) {
@@ -147,6 +149,7 @@ public class Events {
         //?} else {
         boolean gameFrozen = server.tickRateManager().isFrozen();
         //?}
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.tick(server, gameFrozen);
         TaskScheduler.onTick(gameFrozen);
         if (LifeSeries.currentSession != null) {
             LifeSeries.currentSession.tick(server);

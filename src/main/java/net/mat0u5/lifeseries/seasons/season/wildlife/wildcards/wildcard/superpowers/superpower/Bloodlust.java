@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower;
 
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
@@ -30,7 +31,7 @@ public class Bloodlust extends Superpower {
 
     public Bloodlust(ServerPlayer player) {
         super(player);
-        lastUpdate = System.currentTimeMillis();
+        lastUpdate = SuperpowerCooldownService.now();
     }
 
     @Override
@@ -47,7 +48,7 @@ public class Bloodlust extends Superpower {
         return player != null && player.isAlive() && !player.isSpectator()
                 && !player.isCreative() && ((IPlayer) player).ls$isAlive()
                 && !((IPlayer) player).ls$isWatcher()
-                && !(Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil);
+                && !(Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil);
     }
 
     private int tier() {
@@ -82,7 +83,7 @@ public class Bloodlust extends Superpower {
     @Override
     public void tick() {
         ServerPlayer player = getPlayer();
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         if (!eligible(player)) {
             if (active) deactivate();
             // Pause decay while offline, dead, spectating or temporarily disabled.
@@ -97,11 +98,11 @@ public class Bloodlust extends Superpower {
     @Override
     public KeyPressResult onKeyPressed() {
         ServerPlayer player = getPlayer();
-        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) return KeyPressResult.STOLEN;
+        if (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil) return KeyPressResult.STOLEN;
         if (!eligible(player)) return KeyPressResult.DEAD;
         tick();
         nextFeedback = 0;
-        refresh(player, System.currentTimeMillis(), false);
+        refresh(player, SuperpowerCooldownService.now(), false);
         return KeyPressResult.ACTIVATED;
     }
 
@@ -124,7 +125,7 @@ public class Bloodlust extends Superpower {
                     ? WildLifeConfig.get().SUPERPOWER_BLOODLUST_HOSTILE_GAIN.get()
                     : WildLifeConfig.get().SUPERPOWER_BLOODLUST_PASSIVE_GAIN.get();
         }
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         decay(now);
         // Cap passive farming to ten points per minute; hostile kills remain the main source.
         if (!playerKill && victim.getType().getCategory() != MobCategory.MONSTER) {
@@ -220,7 +221,7 @@ public class Bloodlust extends Superpower {
         blood = 50;
         passiveWindowStart = 0;
         passiveWindowGain = 0;
-        lastUpdate = System.currentTimeMillis();
+        lastUpdate = SuperpowerCooldownService.now();
     }
 
     @Override
@@ -229,7 +230,7 @@ public class Bloodlust extends Superpower {
         clearEffects(player);
         if (active && player != null) PlayerUtils.displayMessageToPlayer(player, Component.literal(""), 0);
         super.deactivate();
-        lastUpdate = System.currentTimeMillis();
+        lastUpdate = SuperpowerCooldownService.now();
         nextFeedback = 0;
     }
 }

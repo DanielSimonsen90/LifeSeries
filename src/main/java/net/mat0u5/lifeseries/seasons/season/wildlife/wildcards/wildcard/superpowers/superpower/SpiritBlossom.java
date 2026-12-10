@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower;
 
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
@@ -91,7 +92,7 @@ public class SpiritBlossom extends Superpower {
     }
 
     public void onDamage() {
-        lastDamageAt = System.currentTimeMillis();
+        lastDamageAt = SuperpowerCooldownService.now();
     }
 
     private Spirit select(ServerPlayer player, long now) {
@@ -114,14 +115,14 @@ public class SpiritBlossom extends Superpower {
     public KeyPressResult onKeyPressed() {
         ServerPlayer player = getPlayer();
         if (!eligible(player)) return KeyPressResult.DEAD;
-        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) return KeyPressResult.STOLEN;
+        if (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil) return KeyPressResult.STOLEN;
         tick();
         if (spirit != null) {
             nextFeedback = 0;
-            feedback(player, System.currentTimeMillis());
+            feedback(player, SuperpowerCooldownService.now());
             return KeyPressResult.ACTIVATED;
         }
-        if (System.currentTimeMillis() < cooldown) {
+        if (SuperpowerCooldownService.now() < cooldown) {
             sendCooldownPacket();
             return KeyPressResult.COOLDOWN;
         }
@@ -132,8 +133,8 @@ public class SpiritBlossom extends Superpower {
     @Override
     public void activate() {
         ServerPlayer player = getPlayer();
-        if (!eligible(player) || spirit != null || System.currentTimeMillis() < cooldown) return;
-        long now = System.currentTimeMillis();
+        if (!eligible(player) || spirit != null || SuperpowerCooldownService.now() < cooldown) return;
+        long now = SuperpowerCooldownService.now();
         spirit = select(player, now);
         activationPlayer = player;
         int duration = millis(WildLifeConfig.get().SUPERPOWER_SPIRIT_BLOSSOM_DURATION.get());
@@ -181,7 +182,7 @@ public class SpiritBlossom extends Superpower {
         if (!(entity instanceof ServerPlayer player) || !source.is(DamageTypes.FALL)
                 || !(net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard
                 .getSuperpowerInstance(player) instanceof SpiritBlossom blossom)) return amount;
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         if (blossom.spirit != Spirit.CAT || blossom.activationPlayer != player
                 || !blossom.eligible(player) || now >= blossom.expiresAt
                 || (Mimicry.DISABLE_OTHER_POWER.get() && now < blossom.stolenUntil)) return amount;
@@ -222,7 +223,7 @@ public class SpiritBlossom extends Superpower {
         if (!entity.entityTags().contains(BEEGS_TAG)) return false;
         //?}
         Long expiry = LIVE_BEEGS.get(entity.getUUID());
-        if (expiry == null || System.currentTimeMillis() >= expiry) {
+        if (expiry == null || SuperpowerCooldownService.now() >= expiry) {
             LIVE_BEEGS.remove(entity.getUUID());
             entity.discard();
             return true;
@@ -282,7 +283,7 @@ public class SpiritBlossom extends Superpower {
     @Override
     public void tick() {
         ServerPlayer player = getPlayer();
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         if (spirit != null) {
             if (!eligible(player) || player != activationPlayer
                     || (Mimicry.DISABLE_OTHER_POWER.get() && now < stolenUntil) || now >= expiresAt) {

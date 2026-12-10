@@ -39,7 +39,7 @@ public class LifeLink extends Superpower {
                 && ((IPlayer)p).ls$isAlive() && !((IPlayer)p).ls$isWatcher();
     }
     private boolean usable(ServerPlayer p) {
-        return eligible(p) && !(Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis()<stolenUntil);
+        return eligible(p) && !(Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now()<stolenUntil);
     }
     private ServerPlayer partner() { return partnerId==null?null:PlayerUtils.getPlayer(partnerId); }
     private static double range() { return Math.max(2,Math.min(64,WildLifeConfig.get().SUPERPOWER_LIFE_LINK_RANGE.get())); }
@@ -52,7 +52,7 @@ public class LifeLink extends Superpower {
             message(owner,"Look at a living player to form a Life Link."); return false;
         }
         if(other.getUUID().equals(partnerId)) { message(owner,"Already linked to "+partnerName); return false; }
-        long now=System.currentTimeMillis();
+        long now=SuperpowerCooldownService.now();
         if(now<nextChange) { message(owner,"Change partner in "+seconds(nextChange,now)+"s"); return false; }
         // A player can participate in only one link, preventing stacked healing and shields.
         for(LifeLink link:LINKS.values()) {
@@ -79,7 +79,7 @@ public class LifeLink extends Superpower {
         if(!eligible(owner)) return KeyPressResult.DEAD;
         if(!usable(owner)) return KeyPressResult.STOLEN;
         if(partnerId==null || owner.isShiftKeyDown()) return select(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
-        if(System.currentTimeMillis()<cooldown) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
+        if(SuperpowerCooldownService.now()<cooldown) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
         return dash(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
     }
     @Override public void activate() { onKeyPressed(); }
@@ -93,7 +93,7 @@ public class LifeLink extends Superpower {
         if(level.clip(new ClipContext(owner.getEyePosition(),other.getEyePosition(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,owner)).getType()!=HitResult.Type.MISS) {
             message(owner,"Your partner is obstructed."); return false;
         }
-        dashPlayer=owner; dashUntil=System.currentTimeMillis()+850;
+        dashPlayer=owner; dashUntil=SuperpowerCooldownService.now()+850;
         cooldown(getCooldownMillis()); sendCooldownPacket(); sendShowCooldownPacket();
         triggerActivated();
         updateDash(owner,other);
@@ -113,7 +113,7 @@ public class LifeLink extends Superpower {
     }
     @Override public void tick() {
         ServerPlayer owner=getPlayer(),other=partner();
-        long now=System.currentTimeMillis();
+        long now=SuperpowerCooldownService.now();
         if(partnerId==null) return;
         if(!usable(owner)) {
             wasConnected=false; wasHugging=false; wasBedCrouching=false; lastBedPress=0; dashUntil=0; dashPlayer=null;

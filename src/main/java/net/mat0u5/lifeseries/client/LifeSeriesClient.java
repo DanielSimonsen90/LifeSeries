@@ -32,10 +32,10 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     public static List<Wildcards> clientActiveWildcards = new ArrayList<>();
     public static boolean dungeonPhase = false;
     public static long TIME_DILATION_TIMESTAMP = 0;
-    public static long SUPERPOWER_COOLDOWN_TIMESTAMP = 0;
+    public static long SUPERPOWER_COOLDOWN_REMAINING_MS = 0;
     public static String SPIRIT_HUD_STATE = "";
     public static long SPIRIT_HUD_UPDATED_AT = 0;
-    public static long MIMICRY_COOLDOWN_TIMESTAMP = 0;
+    public static long MIMICRY_COOLDOWN_REMAINING_MS = 0;
     public static long CURSE_SLIDING = 0;
     public static boolean NICELIFE_SNOWY_NETHER = true;
     public static boolean NICELIFE_DISABLE_SNOW = false;
@@ -169,10 +169,10 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
         clientActiveWildcards = new ArrayList<>();
         dungeonPhase = false;
         TIME_DILATION_TIMESTAMP = 0;
-        SUPERPOWER_COOLDOWN_TIMESTAMP = 0;
+        SUPERPOWER_COOLDOWN_REMAINING_MS = 0;
         SPIRIT_HUD_STATE = "";
         SPIRIT_HUD_UPDATED_AT = 0;
-        MIMICRY_COOLDOWN_TIMESTAMP = 0;
+        MIMICRY_COOLDOWN_REMAINING_MS = 0;
         CURSE_SLIDING = 0;
         NICELIFE_SNOWY_NETHER = true;
         NICELIFE_DISABLE_SNOW = false;

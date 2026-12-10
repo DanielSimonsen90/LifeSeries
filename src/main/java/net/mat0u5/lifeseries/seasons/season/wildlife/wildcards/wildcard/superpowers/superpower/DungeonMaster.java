@@ -150,7 +150,7 @@ public class DungeonMaster extends Superpower {
     private boolean eligible(ServerPlayer player) {
         return player != null && player.isAlive() && !player.isSpectator()
                 && ((IPlayer)player).ls$isAlive() && !((IPlayer)player).ls$isWatcher()
-                && !(Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil);
+                && !(Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil);
     }
     private void message(String text) {
         ServerPlayer player = getPlayer();
@@ -159,7 +159,7 @@ public class DungeonMaster extends Superpower {
 
     @Override public KeyPressResult onKeyPressed() {
         ServerPlayer player = getPlayer();
-        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) return KeyPressResult.STOLEN;
+        if (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil) return KeyPressResult.STOLEN;
         if (!eligible(player)) return KeyPressResult.DEAD;
         tick();
         if (companion != null) {
@@ -175,7 +175,7 @@ public class DungeonMaster extends Superpower {
         ServerPlayer player = getPlayer();
         if (!eligible(player) || companion != null) return;
         List<String> rows = new ArrayList<>();
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         for (Summon summon : Summon.values()) {
             long seconds = Math.max(0, (readyAt.getOrDefault(summon, 0L) - now + 999)/1000);
             rows.add(summon.name()+"|"+summon.label+"|"+summon.description+"|"+(unlocked.contains(summon)?seconds:-1));
@@ -188,7 +188,7 @@ public class DungeonMaster extends Superpower {
         if (!eligible(player) || companion != null || id.length() > 32) return;
         Summon choice;
         try { choice = Summon.valueOf(id); } catch (IllegalArgumentException e) { return; }
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         if (!unlocked.contains(choice) || now < readyAt.getOrDefault(choice, 0L)) return;
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
         BlockPos feet = player.blockPosition();
@@ -268,7 +268,7 @@ public class DungeonMaster extends Superpower {
     public static boolean tickSummon(LivingEntity entity) {
         if (!(entity.level() instanceof ServerLevel) || !dungeonTagged(entity)) return false;
         DungeonMaster master = LIVE.get(entity.getUUID());
-        if (master == null || master.companion != entity || System.currentTimeMillis() >= master.expiresAt) {
+        if (master == null || master.companion != entity || SuperpowerCooldownService.now() >= master.expiresAt) {
             entity.discard();
             return true;
         }
@@ -278,7 +278,7 @@ public class DungeonMaster extends Superpower {
     public static boolean isSummon(Entity entity) { return dungeonTagged(entity); }
 
     private void useAbility(ServerPlayer player) {
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         if (now < nextAbility) { nextFeedback = 0; return; }
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
         switch (selected) {
@@ -335,7 +335,7 @@ public class DungeonMaster extends Superpower {
 
     @Override public void tick() {
         ServerPlayer player = getPlayer();
-        long now = System.currentTimeMillis();
+        long now = SuperpowerCooldownService.now();
         boolean summonReady = readyAt.entrySet().removeIf(entry -> entry.getValue() <= now);
         if (summonReady) playReadySound(false);
         if (flightUntil > 0) {
@@ -536,12 +536,12 @@ public class DungeonMaster extends Superpower {
 
     private void notice(String text) {
         abilityNotice = text;
-        noticeUntil = System.currentTimeMillis() + 2000;
+        noticeUntil = SuperpowerCooldownService.now() + 2000;
         nextFeedback = 0;
     }
 
     public boolean consumeSlimeLanding(ServerPlayer player) {
-        if (player == null || player.level() != slimeLevel || slimeLandingUntil <= System.currentTimeMillis()) return false;
+        if (player == null || player.level() != slimeLevel || slimeLandingUntil <= SuperpowerCooldownService.now()) return false;
         slimeLandingUntil = 0;
         slimeAirborne = false;
         slimeGroundedAt = 0;
@@ -601,7 +601,7 @@ public class DungeonMaster extends Superpower {
 
     public static boolean phasing(ServerPlayer player) {
         return SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master
-                && master.flightPlayer == player && master.flightUntil > System.currentTimeMillis()
+                && master.flightPlayer == player && master.flightUntil > SuperpowerCooldownService.now()
                 && master.eligible(player) && player.level() == master.phaseLevel;
     }
 
@@ -679,7 +679,7 @@ public class DungeonMaster extends Superpower {
             LIVE.remove(companion.getUUID());
             clearSummonColor();
             companion.discard();
-            readyAt.put(selected, System.currentTimeMillis() + getCooldownMillis());
+            readyAt.put(selected, SuperpowerCooldownService.now() + getCooldownMillis());
             companion = null;
             selected = null;
         }
