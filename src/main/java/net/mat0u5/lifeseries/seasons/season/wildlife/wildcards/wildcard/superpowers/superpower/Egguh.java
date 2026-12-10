@@ -48,7 +48,8 @@ public class Egguh extends Superpower {
     private BlockPos center, chest;
     private final List<Cell> cells = new ArrayList<>();
     private ServerPlayer owner;
-    private long expiresAt, nextFeedback;
+    private long expiresAt, recoveryEndsAt, nextFeedback;
+    private boolean lootWarning, generatedLoot;
     private String blessing = "";
     private long blessingEndsAt;
     private static final Map<UUID, Long> LOOT_READY_AT = new HashMap<>();
@@ -245,12 +246,16 @@ public class Egguh extends Superpower {
             if(!l.setBlock(cell.pos(),placed,3)) { deactivate(); message(p,"Egguh placement failed."); return false; }
         }
         if(!(l.getBlockEntity(prize) instanceof net.minecraft.world.Container container)) { deactivate(); message(p,"Mystery chest failed to generate."); return false; }
-        boolean generatedLoot=tryRollLoot(p,container,System.currentTimeMillis());
-        expiresAt=System.currentTimeMillis()+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_DURATION.get());
+        rarity=null;
+        long now=System.currentTimeMillis();
+        generatedLoot=tryRollLoot(p,container,now);
+        recoveryEndsAt=now+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_DURATION.get());
+        expiresAt=recoveryEndsAt+(generatedLoot?30000L:0L);
+        lootWarning=false;
         nextFeedback=0;
         active=true; triggerActivated();
-        grantBlessing(p,!generatedLoot || "Common".equals(rarity));
-        message(p,"Egguh! Blessing: "+blessing+(container.isEmpty()?" | Gift cooling down":" | Gift ready - take items before despawn!"));
+        grantBlessing(p,!generatedLoot || "Common".equals(rarity),generatedLoot);
+        message(p,"Egguh! Blessing: "+blessing+(generatedLoot?" | "+rarity+" gift ready!":" | Gift cooling down"));
         return true;
     }
     private static final String[] COLORS = {"white","orange","magenta","light_blue","yellow","lime","pink","gray","light_gray","cyan","purple","blue","brown","green","red","black"};
@@ -288,7 +293,7 @@ public class Egguh extends Superpower {
         new Reward("diamond",1,3),new Reward("golden_apple",1,2),new Reward("saddle",1,1),
         new Reward("amethyst_shard",4,8),new Reward("chorus_fruit",3,6),new Reward("enchanted_book",1,1)};
     private static final Reward[] LEGENDARY={
-        new Reward("netherite_scrap",1,1),new Reward("trident",1,1),new Reward("diamond_block",1,1),
+        new Reward("netherite_scrap",1,1),new Reward("trident",1,1),new Reward("diamond",2,3),
         new Reward("enchanted_book",1,1)};
     private static ItemStack enchantedGift(ServerPlayer p, boolean legendary) {
         //? if >= 1.21 {
@@ -319,16 +324,16 @@ public class Egguh extends Superpower {
     private static void addRewards(ServerPlayer p,List<ItemStack> items,Reward[] pool,int count,boolean legendary) {
         List<Reward> available=new ArrayList<>(Arrays.asList(pool));
         while(count>0 && !available.isEmpty()) {
-            Reward reward=available.remove(p.getRandom().nextInt(available.size()));
+            Reward reward=available.get(p.getRandom().nextInt(available.size()));
             Item item=allowedItem(reward.id());
-            if(item==null || items.stream().anyMatch(stack -> stack.is(item))) continue;
+            if(item==null) { available.remove(reward); continue; }
             ItemStack stack=reward.id().equals("enchanted_book")?enchantedGift(p,legendary):
                 new ItemStack(item,reward.min()+p.getRandom().nextInt(reward.max()-reward.min()+1));
-            if(stack.isEmpty()) continue;
+            if(stack.isEmpty()) { available.remove(reward); continue; }
             items.add(stack); count--;
         }
     }
-    private void grantBlessing(ServerPlayer p, boolean fullPool) {
+    private void grantBlessing(ServerPlayer p, boolean fullPool, boolean loot) {
         int roll=p.getRandom().nextInt(fullPool?7:4);
         var effect=switch(roll) {
             case 0 -> MobEffects.SPEED;
@@ -339,7 +344,7 @@ public class Egguh extends Superpower {
             case 5 -> MobEffects.DOLPHINS_GRACE;
             default -> MobEffects.ABSORPTION;
         };
-        int seconds=roll==4?15:30;
+        int seconds=(roll==4?15:30)+(loot?30:0);
         blessing=switch(roll) {
             case 0 -> "Speed II";
             case 1 -> "Night Vision I";
@@ -361,22 +366,21 @@ public class Egguh extends Superpower {
         if(roll<40) {
             rarity="Common";
             egg=randomItem(p,"egg","brown_egg","blue_egg"); pattern=randomItem(p,"flower_banner_pattern","field_masoned_banner_pattern","bordure_indented_banner_pattern");
-            addRewards(p,items,COMMON,3,false);
+            addRewards(p,items,COMMON,2,false);
         } else if(roll<70) {
             rarity="Rare";
             egg=randomItem(p,"brown_egg","blue_egg","egg"); pattern=randomItem(p,"globe_banner_pattern","flow_banner_pattern","guster_banner_pattern");
-            addRewards(p,items,RARE,2,false); addRewards(p,items,COMMON,1,false);
+            addRewards(p,items,RARE,2,false);
         } else if(roll<92) {
             rarity="Epic";
             egg=randomItem(p,"cow_spawn_egg","pig_spawn_egg","sheep_spawn_egg","chicken_spawn_egg","rabbit_spawn_egg");
             pattern=randomItem(p,"creeper_banner_pattern","skull_banner_pattern","piglin_banner_pattern");
-            addRewards(p,items,EPIC,2,false); addRewards(p,items,RARE,1,false); addRewards(p,items,COMMON,1,false);
+            addRewards(p,items,EPIC,3,false);
         } else {
             rarity="Legendary";
             egg=randomItem(p,"axolotl_spawn_egg","sniffer_spawn_egg","allay_spawn_egg","mooshroom_spawn_egg");
             pattern=randomItem(p,"mojang_banner_pattern");
-            addRewards(p,items,LEGENDARY,1,true); addRewards(p,items,EPIC,1,false);
-            addRewards(p,items,RARE,1,false); addRewards(p,items,COMMON,1,false);
+            addRewards(p,items,LEGENDARY,1,true); addRewards(p,items,EPIC,2,false);
         }
         // Fall back to other allowed egg/pattern types if a server bans a whole tier.
         if(egg==null) egg=randomItem(p,"egg","brown_egg","blue_egg");
@@ -386,7 +390,19 @@ public class Egguh extends Superpower {
         addItem(items,randomItem(p,Arrays.stream(COLORS).map(color -> color+"_dye").toArray(String[]::new)),1);
         addItem(items,pattern,1);
         if(items.isEmpty()) return false;
-        for(int i=0;i<items.size();i++) container.setItem(i,items.get(i));
+        // Scatter stacks across the entire chest, splitting some without changing totals.
+        List<Integer> slots=new ArrayList<>();
+        for(int i=0;i<container.getContainerSize();i++) slots.add(i);
+        java.util.Random layoutRandom=new java.util.Random(p.getRandom().nextLong());
+        for(int i=0, originalSize=items.size();i<originalSize && items.size()<slots.size();i++) {
+            ItemStack stack=items.get(i);
+            if(stack.getCount()>1 && layoutRandom.nextBoolean()) {
+                items.add(stack.split(1+layoutRandom.nextInt(stack.getCount()-1)));
+            }
+        }
+        Collections.shuffle(slots,layoutRandom);
+        Collections.shuffle(items,layoutRandom);
+        for(int i=0;i<items.size();i++) container.setItem(slots.get(i),items.get(i));
         container.setChanged();
         LOOT_READY_AT.put(p.getUUID(),now+millis(WildLifeConfig.get().SUPERPOWER_EGGUH_LOOT_COOLDOWN.get()));
         message(p,rarity+" gift ready!");
@@ -418,6 +434,7 @@ public class Egguh extends Superpower {
         nextRequestAt.put(id,now+5000);
         UUID token=pendingGuests.computeIfAbsent(id,ignored -> UUID.randomUUID());
         message(guest,"Ask "+owner.getScoreboardName()+" for permission to open the gift chest.");
+        ((IPlayer)owner).ls$playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.8f,1.3f);
         owner.sendSystemMessage(Component.literal(guest.getScoreboardName()+" wants to open your Egguh chest. ")
             .append(net.mat0u5.matlib.utils.other.ActionText.hereTextRunCommand("[Allow]", "/egguh approve "+token))
             .append(Component.literal(" "))
@@ -442,6 +459,7 @@ public class Egguh extends Superpower {
         ServerPlayer guest=server.getPlayerList().getPlayer(guestId);
         if(allow && guest!=null && guest.isAlive() && !guest.isSpectator() && egg.inside(guest)) {
             egg.approvedGuests.add(guestId);
+            ((IPlayer)guest).ls$playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.8f,1.3f);
             message(guest,player.getScoreboardName()+" approved your access. Open the chest again!");
             message(player,"Chest access granted to "+guest.getScoreboardName()+".");
             return 1;
@@ -468,11 +486,16 @@ public class Egguh extends Superpower {
             announcedLoot=lootReady;
             ((IPlayer)p).ls$playNotifySound(SoundEvents.ENDER_CHEST_OPEN,SoundSource.PLAYERS,0.8f,1.0f);
         }
-        if(center!=null) {
+        if(center!=null && generatedLoot && !lootWarning && expiresAt-now<=10000) {
+            lootWarning=true;
+            p.sendSystemMessage(Component.literal("Egguh disappears in 10 seconds! Collect your gifts."));
+            ((IPlayer)p).ls$playNotifySound(SoundEvents.ENDER_CHEST_OPEN,SoundSource.PLAYERS,0.8f,0.8f);
+        }
+        if(center!=null && now<recoveryEndsAt) {
             AABB area=new AABB(center).inflate(4,5,4);
             for(ServerPlayer guest:level.getEntitiesOfClass(ServerPlayer.class,area,e -> inside(e)&&e.isAlive()&&!e.isSpectator()&&((IPlayer)e).ls$isAlive()&&!((IPlayer)e).ls$isWatcher())) {
                 boolean isOwner=guest==owner;
-                guest.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,15,isOwner?1:0,false,false,true));
+                guest.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,(int)Math.min(15,Math.max(1,(recoveryEndsAt-now+49)/50)),isOwner?1:0,false,false,true));
                 if(guest.tickCount % (isOwner?30:60)==0) guest.heal(1);
                 if(guest.tickCount % (isOwner?40:80)==0) {
                     var food=guest.getFoodData();
@@ -484,7 +507,7 @@ public class Egguh extends Superpower {
         }
         if(now>=nextFeedback) {
             nextFeedback=now+500;
-            String eggStatus=center!=null ? "Active: "+Math.max(0,(expiresAt-now+999)/1000)+"s" : cooldown>now ? "Egg: "+((cooldown-now+999)/1000)+"s" : "Egg ready";
+            String eggStatus=center!=null ? (now<recoveryEndsAt?"Active: ":"Loot only: ")+Math.max(0,(expiresAt-now+999)/1000)+"s" : cooldown>now ? "Egg: "+((cooldown-now+999)/1000)+"s" : "Egg ready";
             lootReady=lootReadyAt(p);
             String lootStatus=lootReady>now ? "Loot: "+((lootReady-now+999)/1000)+"s" : "Loot ready";
             PlayerUtils.displayMessageToPlayer(p,Component.literal("Egguh! | "+eggStatus+" | "+lootStatus+(now<blessingEndsAt?" | "+blessing+" "+((blessingEndsAt-now+999)/1000)+"s":"")),15);
