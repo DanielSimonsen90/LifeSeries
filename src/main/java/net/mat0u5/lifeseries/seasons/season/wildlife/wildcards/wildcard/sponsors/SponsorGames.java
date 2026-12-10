@@ -120,7 +120,7 @@ public final class SponsorGames extends Wildcard {
         stand.addTag(TAG);
         stand.setInvisible(true);
         stand.setNoGravity(true);
-        stand.setInvulnerable(true);
+        stand.setPermanentlyInvulnerable(true);
         stand.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CHEST));
         Component title=Component.literal(sponsor.name()+" → "+p.getScoreboardName()+" | "+tier.name())
             .withStyle(style -> style.withColor(Integer.parseInt(tier.color().substring(1),16)));
@@ -137,7 +137,7 @@ public final class SponsorGames extends Wildcard {
         p.sendSystemMessage(Component.literal(sponsor.name()+" believes in you! Tier "+tier.tier()+" — "+tier.name()+" package incoming at "+landing.getX()+", "+landing.getY()+", "+landing.getZ()+"."));
         return true;
     }
-    public static boolean isPackage(Entity entity){return entity.getTags().contains(TAG);}
+    public static boolean isPackage(Entity entity){return entity.entityTags().contains(TAG);}
     public static InteractionResult interact(ServerPlayer player,Entity entity){
         if(!isPackage(entity)) return InteractionResult.PASS;
         Package drop=packages.get(entity.getUUID());
