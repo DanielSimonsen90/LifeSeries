@@ -181,8 +181,9 @@ public class Egguh extends Superpower {
         ServerPlayer p = getPlayer();
         if (eligible(p) && center == null && SuperpowerCooldownService.now() >= cooldown) create(p);
     }
-    private boolean create(ServerPlayer p) {
-        if (!p.onGround() || p.isPassenger() || !initialize(server)) { message(p,"Egguh needs solid ground and a working cleanup journal."); return false; }
+    private record Placement(ServerLevel level, BlockPos origin, Direction front, BlockPos prize, List<Cell> cells) {}
+    private Placement planPlacement(ServerPlayer p, boolean explain) {
+        if (!p.onGround() || p.isPassenger() || !initialize(server)) { if(explain) message(p,"Egguh needs solid ground and a working cleanup journal."); return null; }
         ServerLevel l = ((IPlayer)p).ls$getServerLevel();
         BlockPos origin = p.blockPosition();
         // Put the chest ahead of the caster and the entrance behind them.
@@ -221,18 +222,27 @@ public class Egguh extends Superpower {
         BlockPos support=origin.below();
         if(!l.hasChunkAt(support) || !l.getBlockState(support).isFaceSturdy(l,support,Direction.UP)
                 || !l.getFluidState(support).isEmpty()) {
-            message(p,"Egguh needs solid ground beneath you."); return false;
+            if(explain) message(p,"Egguh needs solid ground beneath you."); return null;
         }
         List<Cell> proposed=new ArrayList<>();
         for(var e:plan.entrySet()) {
             BlockPos pos=e.getKey();
             if(!l.hasChunkAt(pos) || !l.getWorldBorder().isWithinBounds(pos) || !l.getBlockState(pos).isAir()
                 || JOURNAL.stream().anyMatch(c -> c.dimension().equals(dim(l)) && c.pos().equals(pos))) {
-                message(p,"Egguh placement obstructed."); return false;
+                if(explain) message(p,"Egguh placement obstructed."); return null;
             }
             BlockState old=l.getBlockState(pos);
             proposed.add(new Cell(dim(l),pos,e.getValue(),old.is(Blocks.CAVE_AIR)?1:old.is(Blocks.VOID_AIR)?2:0));
         }
+        return new Placement(l,origin,front,prize,proposed);
+    }
+    private boolean create(ServerPlayer p) {
+        Placement placement=planPlacement(p,true);
+        if(placement==null) return false;
+        ServerLevel l=placement.level();
+        BlockPos origin=placement.origin(), prize=placement.prize();
+        Direction front=placement.front();
+        List<Cell> proposed=placement.cells();
         JOURNAL.addAll(proposed);
         if(!save(server)) { JOURNAL.removeAll(proposed); message(p,"Could not safely save Egguh."); return false; }
         ACTIVE.addAll(proposed);
@@ -506,7 +516,7 @@ public class Egguh extends Superpower {
         }
         if(now>=nextFeedback) {
             nextFeedback=now+500;
-            String eggStatus=center!=null ? (now<recoveryEndsAt?"Active: ":"Loot only: ")+Math.max(0,(expiresAt-now+999)/1000)+"s" : cooldown>now ? "Egg: "+((cooldown-now+999)/1000)+"s" : "Egg ready";
+            String eggStatus=center!=null ? (now<recoveryEndsAt?"Active: ":"Loot only: ")+Math.max(0,(expiresAt-now+999)/1000)+"s" : cooldown>now ? "Egg: "+((cooldown-now+999)/1000)+"s" : planPlacement(p,false)!=null ? "§aEgg ready§r" : "§cObstructed§r";
             lootReady=lootReadyAt(p);
             String lootStatus=lootReady>now ? "Loot: "+((lootReady-now+999)/1000)+"s" : "Loot ready";
             PlayerUtils.displayMessageToPlayer(p,Component.literal("Egguh! | "+eggStatus+" | "+lootStatus+(now<blessingEndsAt?" | "+blessing+" "+((blessingEndsAt-now+999)/1000)+"s":"")),15);
