@@ -115,6 +115,7 @@ public class Events {
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
+            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
             net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
             net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
             TaskScheduler.clearTasks();
@@ -136,6 +137,7 @@ public class Events {
     }
 
     public static void onServerTickEnd(MinecraftServer server) {
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverTick(server);
         net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverTick(server);
         skipNextTickReload = false;
         if (!LifeSeries.isLogicalSide()) return;
@@ -244,6 +246,7 @@ public class Events {
         try {
             if (!LifeSeries.isLogicalSide()) return InteractionResult.PASS;
             if (player instanceof ServerPlayer serverPlayer) {
+                if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.isPackage(entity)) return net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.interact(serverPlayer,entity);
                 currentSeason.onRightClickEntity(serverPlayer, level, hand, entity, hitResult);
             }
         } catch(Exception e) {
@@ -257,6 +260,7 @@ public class Events {
         try {
             if (!LifeSeries.isLogicalSide()) return InteractionResult.PASS;
             if (player instanceof ServerPlayer serverPlayer) {
+                if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.isPackage(entity)) return InteractionResult.FAIL;
                 currentSeason.onAttackEntity(serverPlayer, serverPlayer.level(), entity);
             }
         } catch(Exception e) {

@@ -1,0 +1,205 @@
+package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors;
+
+import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.*;
+import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
+import net.mat0u5.matlib.utils.world.LevelUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.*;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+
+import static net.mat0u5.matlib.MatLib.server;
+
+public final class SponsorGames extends Wildcard {
+    private static final String TAG="lifeseries_sponsor_package";
+    private static final Map<UUID,Package> packages=new HashMap<>();
+    private final Map<UUID,Map<String,Integer>> history=new HashMap<>();
+    private final Random random=new Random();
+    private SponsorConfig config;
+    private int nextDrop;
+    private static MinecraftServer lastServer;
+    private static final class Package {
+        final ArmorStand entity;
+        final UUID recipient;
+        final Component title;
+        final BlockPos landing;
+        final SimpleContainer inventory=new SimpleContainer(27);
+        final int exclusiveTicks, lifetimeTicks;
+        final boolean publicAccess;
+        int age,landedAge=-1;
+        Package(ArmorStand entity,UUID recipient,Component title,BlockPos landing,List<ItemStack> items,int exclusiveTicks,int lifetimeTicks,boolean publicAccess) {
+            this.entity=entity;this.recipient=recipient;this.title=title;this.landing=landing;
+            this.exclusiveTicks=exclusiveTicks;this.lifetimeTicks=lifetimeTicks;this.publicAccess=publicAccess;
+            for(int i=0;i<items.size();i++) inventory.setItem(i,items.get(i));
+        }
+        boolean canOpen(ServerPlayer p) {
+            return landedAge>=0 && age-landedAge<lifetimeTicks && eligible(p) &&
+                (recipient.equals(p.getUUID()) || (publicAccess && age-landedAge>=exclusiveTicks));
+        }
+    }
+    @Override public Wildcards getType(){return Wildcards.SPONSOR_GAMES;}
+    public static void ensureDefaults(){SponsorConfig.ensureDefaults();}
+    @Override public void activate(){
+        history.clear();
+        try {config=SponsorConfig.load();}
+        catch(Exception e){config=null;LifeSeries.LOGGER.error("Sponsor Games configuration invalid; drops disabled until next activation",e);
+            PlayerUtils.broadcastMessageToAdmins(Component.literal("Sponsor Games config invalid; see server log."));}
+        schedule();
+        super.activate();
+    }
+    @Override public void deactivate(){
+        clearPackages();history.clear();config=null;super.deactivate();
+    }
+    private void schedule(){
+        var c=WildLifeConfig.get();
+        int min=Math.max(1,Math.min(3600,c.SPONSOR_MIN_INTERVAL.get()));
+        int max=Math.max(min,Math.min(3600,c.SPONSOR_MAX_INTERVAL.get()));
+        nextDrop=20*(min+random.nextInt(max-min+1));
+    }
+    private static boolean eligible(ServerPlayer p){
+        Integer lives=((IPlayer)p).ls$getLives();
+        return p.isAlive() && !p.isSpectator() && !p.isCreative() && !((IPlayer)p).ls$isWatcher() && lives!=null && lives>0;
+    }
+    @Override public void tickSessionOn(){
+        if(config==null || --nextDrop>0) return;
+        schedule();
+        List<ServerPlayer> players=PlayerUtils.getAllPlayers().stream().filter(SponsorGames::eligible).toList();
+        if(players.isEmpty()) return;
+        ServerPlayer p=players.get(random.nextInt(players.size()));
+        Map<String,Integer> counts=history.computeIfAbsent(p.getUUID(),ignored -> new HashMap<>());
+        var known=config.sponsors.stream().filter(s -> counts.containsKey(s.slug())).toList();
+        double loyalty=Math.max(0,Math.min(1,WildLifeConfig.get().SPONSOR_LOYALTY.get()));
+        var pool=!known.isEmpty() && random.nextDouble()<loyalty?known:config.sponsors;
+        var sponsor=pool.get(random.nextInt(pool.size()));
+        int count=counts.getOrDefault(sponsor.slug(),0);
+        var tier=config.tiers.get(Math.min(count,config.tiers.size()-1));
+        var rewards=SponsorRewards.generate(config,sponsor,tier,p,((IPlayer)p).ls$getLives(),random,WildLifeConfig.get().SPONSOR_THEMED.get());
+        if(rewards.isEmpty()) return;
+        if(deliver(p,sponsor,tier,rewards)) counts.put(sponsor.slug(),Math.min(count+1,config.tiers.size()));
+    }
+    private boolean deliver(ServerPlayer p,SponsorConfig.Sponsor sponsor,SponsorConfig.Tier tier,List<ItemStack> rewards){
+        ServerLevel level=((IPlayer)p).ls$getServerLevel();
+        BlockPos landing=null;
+        int height=0;
+        // Search near the player, with a solid landing surface and an unobstructed descent.
+        // Never load chunks or replace terrain to make a drop.
+        for(int attempt=0;attempt<48 && landing==null;attempt++){
+            int dx=random.nextInt(13)-6,dz=random.nextInt(13)-6;
+            for(int dy=3;dy>=-4;dy--){
+                BlockPos pos=p.blockPosition().offset(dx,dy,dz);
+                if(!level.hasChunkAt(pos)||!level.getWorldBorder().isWithinBounds(pos)) continue;
+                if(!level.getBlockState(pos.below()).isFaceSturdy(level,pos.below(),net.minecraft.core.Direction.UP))continue;
+                int clearance=0;
+                for(int y=0;y<26;y++){
+                    BlockPos cell=pos.above(y);
+                    if(level.isOutsideBuildHeight(cell)||!level.getBlockState(cell).isAir())break;
+                    clearance++;
+                }
+                if(clearance<8)continue;
+                if(packages.values().stream().anyMatch(drop -> drop.entity.level()==level && drop.landing.equals(pos)))continue;
+                landing=pos;height=clearance-3;break;
+            }
+        }
+        if(landing==null) return false;
+        ArmorStand stand=LevelUtils.spawnEntity(EntityTypes.ARMOR_STAND,level,landing.above(height));
+        if(stand==null) return false;
+        stand.addTag(TAG);
+        stand.setInvisible(true);
+        stand.setNoGravity(true);
+        stand.setInvulnerable(true);
+        stand.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CHEST));
+        Component title=Component.literal(sponsor.name()+" → "+p.getScoreboardName()+" | "+tier.name())
+            .withStyle(style -> style.withColor(Integer.parseInt(tier.color().substring(1),16)));
+        stand.setCustomName(title);stand.setCustomNameVisible(true);
+        stand.setPos(landing.getX()+.5,landing.getY()+height,landing.getZ()+.5);
+        var c=WildLifeConfig.get();
+        int lifetime=Math.max(1,Math.min(3600,c.SPONSOR_LIFETIME.get()))*20;
+        int exclusive=Math.min(lifetime,Math.max(0,Math.min(3600,c.SPONSOR_EXCLUSIVE.get()))*20);
+        Package drop=new Package(stand,p.getUUID(),title,landing,rewards,exclusive,lifetime,c.SPONSOR_PUBLIC.get());
+        packages.put(stand.getUUID(),drop);
+        // Visual-only lightning, no damage/fire. Parachute is rendered with vanilla particles.
+        var lightning=LevelUtils.spawnEntity(EntityTypes.LIGHTNING_BOLT,level,landing);
+        if(lightning!=null) lightning.setVisualOnly(true);
+        p.sendSystemMessage(Component.literal(sponsor.name()+" believes in you! Tier "+tier.tier()+" — "+tier.name()+" package incoming at "+landing.getX()+", "+landing.getY()+", "+landing.getZ()+"."));
+        return true;
+    }
+    public static boolean isPackage(Entity entity){return entity.getTags().contains(TAG);}
+    public static InteractionResult interact(ServerPlayer player,Entity entity){
+        if(!isPackage(entity)) return InteractionResult.PASS;
+        Package drop=packages.get(entity.getUUID());
+        if(drop==null || !drop.canOpen(player)){
+            PlayerUtils.displayMessageToPlayer(player,Component.literal(drop!=null && drop.landedAge<0?"Wait for the package to land.":"This sponsor package is protected."),40);
+            return InteractionResult.FAIL;
+        }
+        player.openMenu(new SimpleMenuProvider((id,inventory,p)->ChestMenu.threeRows(id,inventory,drop.inventory),drop.title));
+        return InteractionResult.SUCCESS;
+    }
+    public static void serverTick(MinecraftServer s){
+        if(lastServer!=s){packages.clear();lastServer=s;}
+        for(Iterator<Package> it=packages.values().iterator();it.hasNext();){
+            Package drop=it.next();
+            ArmorStand entity=drop.entity;
+            if(entity.isRemoved() || !(entity.level() instanceof ServerLevel level) || !level.hasChunkAt(drop.landing)){
+                remove(drop);it.remove();continue;
+            }
+            drop.age++;
+            if(drop.landedAge<0){
+                double y=Math.max(drop.landing.getY()-1.15,entity.getY()-.14);
+                entity.setPos(entity.getX(),y,entity.getZ());
+                if(y<=drop.landing.getY()-1.15){
+                    drop.landedAge=drop.age;
+                    entity.setCustomName(drop.title);
+                    level.playSound(null,entity.getX(),entity.getY()+1.5,entity.getZ(),SoundEvents.ENDER_CHEST_OPEN,SoundSource.BLOCKS,1f,1f);
+                } else if(drop.age%3==0) parachute(level,entity);
+            } else if(drop.age-drop.landedAge>=drop.lifetimeTicks || drop.inventory.isEmpty()){
+                remove(drop);it.remove();
+            }
+        }
+        if(s.getTickCount()%100==0) for(ServerLevel level:s.getAllLevels()){
+            List<Entity> stale=new ArrayList<>();
+            for(Entity entity:level.getAllEntities()) if(isPackage(entity)&&!packages.containsKey(entity.getUUID())) stale.add(entity);
+            stale.forEach(Entity::discard);
+        }
+    }
+    private static void parachute(ServerLevel level,ArmorStand entity){
+        double x=entity.getX(),y=entity.getY()+3.6,z=entity.getZ();
+        // Canopy dome, rim, and four suspension lines attached to the chest.
+        for(int i=0;i<16;i++){
+            double angle=2*Math.PI*i/16;
+            for(int ring=1;ring<=3;ring++){
+                double r=ring*.55;
+                level.sendParticles(ParticleTypes.CLOUD,x+Math.cos(angle)*r,y+(.65*(1-r/1.65)),z+Math.sin(angle)*r,1,0,0,0,0);
+            }
+        }
+        for(int i=0;i<4;i++){
+            double angle=Math.PI*i/2;
+            for(int j=1;j<=4;j++){
+                double t=j/5.0;
+                level.sendParticles(ParticleTypes.END_ROD,x+Math.cos(angle)*1.65*t,y-1.6*(1-t),z+Math.sin(angle)*1.65*t,1,0,0,0,0);
+            }
+        }
+    }
+    private static void remove(Package drop){
+        // Close only menus using this inventory; discard contents rather than dropping loot.
+        if(server!=null) for(ServerPlayer p:PlayerUtils.getAllPlayers()){
+            if(p.containerMenu instanceof ChestMenu menu && menu.getContainer()==drop.inventory) p.closeContainer();
+        }
+        drop.inventory.clearContent();drop.entity.discard();
+    }
+    private static void clearPackages(){packages.values().forEach(SponsorGames::remove);packages.clear();}
+    public static void serverStop(MinecraftServer s){clearPackages();lastServer=null;}
+}
