@@ -17,7 +17,7 @@ final class SponsorConfig {
     }
     record Personality(String id, String name, Map<String,Double> preferences) {}
     record Quantity(int min,int max,int cap) {}
-    record Reward(String item,List<String> tags,int minimumTier,int minimumLives,Integer maximumLives,Quantity quantity,double weight,List<String> enchantments) {}
+    record Reward(String item,List<String> tags,int minimumTier,Integer maximumTier,int minimumLives,Integer maximumLives,Quantity quantity,double weight,List<String> enchantments) {}
     record Tier(int tier,String name,int minStacks,int maxStacks,double quantityMultiplier,String color) {}
     final List<Sponsor> sponsors;
     final Map<String,Personality> personalities;
@@ -46,6 +46,17 @@ final class SponsorConfig {
             if(result==null) throw new IOException("Expected an array in "+file);
             return result;
         }
+    }
+    // Older generated files lack maximumTier. Preserve the file and apply the new
+    // vanilla equipment defaults at runtime. Explicit maximumTier always wins.
+    private static Reward withLegacyCeiling(Reward r) {
+        if(r==null || r.item()==null || r.maximumTier()!=null) return r;
+        Integer max=null;
+        if(r.item().matches("minecraft:(leather_(helmet|chestplate|leggings|boots)|stone_(sword|pickaxe|axe|shovel|hoe))")) max=1;
+        else if(r.item().matches("minecraft:iron_(helmet|chestplate|leggings|boots|sword|pickaxe|axe|shovel|hoe)"))
+            max=r.enchantments()!=null && !r.enchantments().isEmpty()?4:3;
+        if(max==null || max<r.minimumTier()) return r;
+        return new Reward(r.item(),r.tags(),r.minimumTier(),max,r.minimumLives(),r.maximumLives(),r.quantity(),r.weight(),r.enchantments());
     }
     static SponsorConfig load() throws IOException {
         ensureDefaults();
@@ -77,10 +88,11 @@ final class SponsorConfig {
         }
         tiers.sort(Comparator.comparingInt(Tier::tier));
         List<Reward> rewards=new ArrayList<>();
-        for(Reward r:read("rewards.json",new TypeToken<List<Reward>>(){})) {
+        for(Reward entry:read("rewards.json",new TypeToken<List<Reward>>(){})) {
+            Reward r=withLegacyCeiling(entry);
             Quantity q=r==null?null:r.quantity();
             if(r==null || r.item()==null || !r.item().matches("[a-z0-9_.-]+:[a-z0-9_/.-]+") || r.tags()==null || r.tags().stream().anyMatch(t -> t==null || t.isBlank()) ||
-                    r.minimumTier()<1 || r.minimumLives()<1 || (r.maximumLives()!=null && r.maximumLives()<r.minimumLives()) ||
+                    r.minimumTier()<1 || (r.maximumTier()!=null && r.maximumTier()<r.minimumTier()) || r.minimumLives()<1 || (r.maximumLives()!=null && r.maximumLives()<r.minimumLives()) ||
                     q==null || q.min()<1 || q.max()<q.min() || q.cap()<q.min() || q.max()>4096 || q.cap()>4096 ||
                     !Double.isFinite(r.weight()) || r.weight()<=0 || r.weight()>1000 ||
                     (r.enchantments()!=null && r.enchantments().stream().anyMatch(e -> e==null || !e.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+")))) {

@@ -28,6 +28,7 @@ public final class SponsorGames extends Wildcard {
     private static final String TAG="lifeseries_sponsor_package";
     private static final Map<UUID,Package> packages=new HashMap<>();
     private final Map<UUID,Map<String,Integer>> history=new HashMap<>();
+    private final Map<UUID,Map<String,Map<EquipmentSlot,SponsorRewards.ArmorGift>>> armorHistory=new HashMap<>();
     private final Map<UUID,Long> recipientReadyAt=new HashMap<>();
     private long sessionTicks;
     private final Random random=new Random();
@@ -56,7 +57,7 @@ public final class SponsorGames extends Wildcard {
     @Override public Wildcards getType(){return Wildcards.SPONSOR_GAMES;}
     public static void ensureDefaults(){SponsorConfig.ensureDefaults();}
     @Override public void activate(){
-        history.clear();recipientReadyAt.clear();sessionTicks=0;
+        history.clear();armorHistory.clear();recipientReadyAt.clear();sessionTicks=0;
         try {config=SponsorConfig.load();}
         catch(Exception e){config=null;LifeSeries.LOGGER.error("Sponsor Games configuration invalid; drops disabled until next activation",e);
             PlayerUtils.broadcastMessageToAdmins(Component.literal("Sponsor Games config invalid; see server log."));}
@@ -64,7 +65,7 @@ public final class SponsorGames extends Wildcard {
         super.activate();
     }
     @Override public void deactivate(){
-        clearPackages();history.clear();recipientReadyAt.clear();config=null;super.deactivate();
+        clearPackages();history.clear();armorHistory.clear();recipientReadyAt.clear();config=null;super.deactivate();
     }
     private void schedule(){
         var c=WildLifeConfig.get();
@@ -91,10 +92,16 @@ public final class SponsorGames extends Wildcard {
         var sponsor=pool.get(random.nextInt(pool.size()));
         int count=counts.getOrDefault(sponsor.slug(),0);
         var tier=config.tiers.get(Math.min(count,config.tiers.size()-1));
-        var rewards=SponsorRewards.generate(config,sponsor,tier,p,((IPlayer)p).ls$getLives(),random,WildLifeConfig.get().SPONSOR_THEMED.get());
+        var giftedArmor=armorHistory.computeIfAbsent(p.getUUID(),ignored -> new HashMap<>())
+            .computeIfAbsent(sponsor.slug(),ignored -> new EnumMap<>(EquipmentSlot.class));
+        var rewards=SponsorRewards.generate(config,sponsor,tier,p,((IPlayer)p).ls$getLives(),random,WildLifeConfig.get().SPONSOR_THEMED.get(),giftedArmor);
         if(rewards.isEmpty()) return;
         if(deliver(p,sponsor,tier,rewards)) {
             counts.put(sponsor.slug(),Math.min(count+1,config.tiers.size()));
+            for(ItemStack reward:rewards) {
+                var armor=SponsorRewards.armorGift(reward);
+                if(armor!=null) giftedArmor.put(armor.slot(),armor);
+            }
             recipientReadyAt.put(p.getUUID(),sessionTicks+20L*Math.max(600,WildLifeConfig.get().SPONSOR_RECIPIENT_COOLDOWN.get()));
         }
     }

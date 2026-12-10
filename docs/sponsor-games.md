@@ -21,7 +21,7 @@ Malformed files disable drops rather than overwrite custom configuration.
 * sponsors.json: name, personality reference (no explicit sponsor ID).
 * personalities.json: reusable ID, display name, arbitrary tag-to-weight map.
 * rewards.json: registry item ID (including modded items), arbitrary tags, minimum
-  tier, minimum and optional maximum lives, base quantity range and cap, weight,
+  tier, optional maximumTier, minimum and optional maximum lives, base quantity range and cap, weight,
   optional enchantment registry IDs. Multiple entries for one item are supported,
   but a single drop cannot select the same item twice. Blacklists are enforced,
   including enchantment bans and clamped levels. Default Wild Life bans end
@@ -57,3 +57,23 @@ A tagged orphan entity is removed when loaded.
 - Verify landing and remote client interaction, exclusive/public access, expiry,
   open menu closure and no drops on cleanup. Check underground and near borders.
 - Verify deactivation, session end, restart cleanup and callback interaction.
+
+## Armour progression
+
+Each sponsor remembers the best armour delivered to each recipient in each of the
+four equipment slots. Identical and inferior armour are excluded, and a package
+contains at most one piece for each slot. History updates on successful delivery,
+not on opening, and survives deaths and reconnects within the active wildcard.
+Material rank takes precedence for vanilla armour; defense, toughness and actual
+permitted enchantment level totals break ties. Modded armour uses defense and
+toughness. Equal-level alternate enchantments are not upgrades. Non-armour
+wearables are excluded from this tracking. Other items may repeat across drops.
+
+Legacy reward files without maximumTier are not overwritten: known vanilla leather
+and stone equipment defaults to tier I only, plain iron to tiers II–III and
+ enchanted iron through IV (unless a custom minimum exceeds the ceiling).
+Explicit maximumTier overrides these defaults. A current-tier reward is prioritized
+before the themed slot; both are selected when available and compatible.
+
+Manual checks: repeated sponsor chestplate rolls, material and enchant upgrades,
+separate slots/sponsors, death/rejoin, old custom reward files, no armour downgrade.

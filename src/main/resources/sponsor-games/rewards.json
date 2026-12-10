@@ -229,7 +229,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 1
   },
   {
     "item": "minecraft:stone_axe",
@@ -244,7 +245,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 1
   },
   {
     "item": "minecraft:stone_sword",
@@ -259,7 +261,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 1
   },
   {
     "item": "minecraft:leather_helmet",
@@ -274,7 +277,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 1
   },
   {
     "item": "minecraft:leather_chestplate",
@@ -289,7 +293,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 1
   },
   {
     "item": "minecraft:arrow",
@@ -399,7 +404,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 3
   },
   {
     "item": "minecraft:iron_axe",
@@ -415,7 +421,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 3
   },
   {
     "item": "minecraft:iron_sword",
@@ -430,7 +437,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 3
   },
   {
     "item": "minecraft:iron_helmet",
@@ -446,7 +454,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 3
   },
   {
     "item": "minecraft:iron_chestplate",
@@ -462,7 +471,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 3
   },
   {
     "item": "minecraft:iron_leggings",
@@ -478,7 +488,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 3
   },
   {
     "item": "minecraft:iron_boots",
@@ -494,7 +505,8 @@
       "max": 1,
       "cap": 1
     },
-    "weight": 1
+    "weight": 1,
+    "maximumTier": 3
   },
   {
     "item": "minecraft:bow",
@@ -1020,7 +1032,8 @@
     "enchantments": [
       "minecraft:protection",
       "minecraft:unbreaking"
-    ]
+    ],
+    "maximumTier": 4
   },
   {
     "item": "minecraft:iron_sword",
@@ -1039,7 +1052,8 @@
     "enchantments": [
       "minecraft:sharpness",
       "minecraft:unbreaking"
-    ]
+    ],
+    "maximumTier": 4
   },
   {
     "item": "minecraft:diamond_helmet",
