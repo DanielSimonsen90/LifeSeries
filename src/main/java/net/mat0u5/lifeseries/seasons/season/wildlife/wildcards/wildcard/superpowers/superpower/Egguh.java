@@ -613,15 +613,15 @@ public class Egguh extends Superpower {
         }
         if(guestId==null) { message(player,"This Egguh request has expired."); return 0; }
         ServerPlayer guest=server.getPlayerList().getPlayer(guestId);
-        if(allow && (guest==null || !guest.isAlive() || guest.isSpectator() || !egg.inside(guest))) {
-            message(player,"That guest is no longer inside your Egguh. You can approve when they return.");
+        if(allow && (guest==null || !guest.isAlive() || guest.isSpectator())) {
+            message(player,"That guest is currently unavailable. You can approve when they are available again.");
             return 0;
         }
         egg.pendingGuests.remove(guestId);
         if(allow) {
             egg.approvedGuests.add(guestId);
             ((IPlayer)guest).ls$playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.8f,1.3f);
-            message(guest,player.getScoreboardName()+" approved your access. Open the chest again!");
+            message(guest,player.getScoreboardName()+" approved your access. You can now open the Egguh chest!");
             message(player,"Chest access granted to "+guest.getScoreboardName()+".");
             return 1;
         }
