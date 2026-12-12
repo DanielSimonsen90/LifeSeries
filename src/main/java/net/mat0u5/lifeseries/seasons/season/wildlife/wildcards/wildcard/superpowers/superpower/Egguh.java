@@ -574,16 +574,29 @@ public class Egguh extends Superpower {
             message(guest,"Chest access was declined for this Egguh.");
             return;
         }
+        if(pendingGuests.containsKey(id)) {
+            message(guest,"Waiting for "+owner.getScoreboardName()+" to approve your chest request.");
+            return;
+        }
         long now=SuperpowerCooldownService.now();
         if(now<nextRequestAt.getOrDefault(id,0L)) return;
         nextRequestAt.put(id,now+5000);
-        UUID token=pendingGuests.computeIfAbsent(id,ignored -> UUID.randomUUID());
-        message(guest,"Ask "+owner.getScoreboardName()+" for permission to open the gift chest.");
+        UUID token=UUID.randomUUID();
+        pendingGuests.put(id,token);
+        message(guest,"Chest access requested from "+owner.getScoreboardName()+". Waiting for approval.");
         ((IPlayer)owner).ls$playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.8f,1.3f);
         owner.sendSystemMessage(Component.literal(guest.getScoreboardName()+" wants to open your Egguh chest. ")
-            .append(net.mat0u5.matlib.utils.other.ActionText.hereTextRunCommand("[Allow]", "/egguh approve "+token))
+            .append(permissionAction("[Approve]", "/egguh approve "+token, net.minecraft.ChatFormatting.GREEN))
             .append(Component.literal(" "))
-            .append(net.mat0u5.matlib.utils.other.ActionText.hereTextRunCommand("[Deny]", "/egguh deny "+token)));
+            .append(permissionAction("[Deny]", "/egguh deny "+token, net.minecraft.ChatFormatting.RED)));
+    }
+    private static Component permissionAction(String label, String command, net.minecraft.ChatFormatting color) {
+        return Component.literal(label).withStyle(style -> style.withColor(color).withUnderlined(true)
+            //? if >= 1.21.5 {
+            .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(command)));
+            //?} else {
+            /*.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command)));
+            *///?}
     }
     public static int respondToRequest(ServerPlayer player, String tokenText, boolean allow) {
         if(player==null) return 0;
@@ -599,17 +612,19 @@ public class Egguh extends Superpower {
             if(entry.getValue().equals(token)) { guestId=entry.getKey(); break; }
         }
         if(guestId==null) { message(player,"This Egguh request has expired."); return 0; }
-        egg.pendingGuests.remove(guestId);
-        egg.nextRequestAt.put(guestId,SuperpowerCooldownService.now()+5000);
         ServerPlayer guest=server.getPlayerList().getPlayer(guestId);
-        if(allow && guest!=null && guest.isAlive() && !guest.isSpectator() && egg.inside(guest)) {
+        if(allow && (guest==null || !guest.isAlive() || guest.isSpectator())) {
+            message(player,"That guest is currently unavailable. You can approve when they are available again.");
+            return 0;
+        }
+        egg.pendingGuests.remove(guestId);
+        if(allow) {
             egg.approvedGuests.add(guestId);
             ((IPlayer)guest).ls$playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.8f,1.3f);
-            message(guest,player.getScoreboardName()+" approved your access. Open the chest again!");
+            message(guest,player.getScoreboardName()+" approved your access. You can now open the Egguh chest!");
             message(player,"Chest access granted to "+guest.getScoreboardName()+".");
             return 1;
         }
-        if(allow) { message(player,"That guest is no longer inside your Egguh."); return 0; }
         egg.deniedGuests.add(guestId);
         if(guest!=null) message(guest,"Your chest request was declined for this Egguh.");
         message(player,"Chest access declined.");
