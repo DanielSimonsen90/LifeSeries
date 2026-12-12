@@ -1,0 +1,164 @@
+[
+  {
+    "id": "architect",
+    "name": "The Architect",
+    "preferences": {
+      "building": 3,
+      "decoration": 2,
+      "armor": 2
+    }
+  },
+  {
+    "id": "mysterious",
+    "name": "The Mysterious",
+    "preferences": {
+      "food": 2,
+      "unusual": 3,
+      "exploration": 2
+    }
+  },
+  {
+    "id": "engineer",
+    "name": "The Engineer",
+    "preferences": {
+      "redstone": 3,
+      "tools": 2,
+      "traps": 2
+    }
+  },
+  {
+    "id": "warrior",
+    "name": "The Warrior",
+    "preferences": {
+      "melee": 3,
+      "armor": 3,
+      "ranged": 2
+    }
+  },
+  {
+    "id": "entrepreneur",
+    "name": "The Entrepreneur",
+    "preferences": {
+      "trading": 3,
+      "food": 2,
+      "ranged": 2
+    }
+  },
+  {
+    "id": "troublemaker",
+    "name": "The Troublemaker",
+    "preferences": {
+      "explosives": 3,
+      "traps": 3,
+      "redstone": 2
+    }
+  },
+  {
+    "id": "technician",
+    "name": "The Technician",
+    "preferences": {
+      "redstone": 3,
+      "minerals": 2,
+      "tools": 2
+    }
+  },
+  {
+    "id": "tactician",
+    "name": "The Tactician",
+    "preferences": {
+      "mobility": 3,
+      "ranged": 2,
+      "traps": 2
+    }
+  },
+  {
+    "id": "collector",
+    "name": "The Collector",
+    "preferences": {
+      "animals": 3,
+      "decoration": 3,
+      "unusual": 2
+    }
+  },
+  {
+    "id": "inventor",
+    "name": "The Inventor",
+    "preferences": {
+      "redstone": 3,
+      "tools": 2,
+      "mechanisms": 3
+    }
+  },
+  {
+    "id": "survivor",
+    "name": "The Survivor",
+    "preferences": {
+      "food": 3,
+      "animals": 2,
+      "defense": 3
+    }
+  },
+  {
+    "id": "king",
+    "name": "The King",
+    "preferences": {
+      "trading": 3,
+      "armor": 2,
+      "melee": 2
+    }
+  },
+  {
+    "id": "strategist",
+    "name": "The Strategist",
+    "preferences": {
+      "defense": 3,
+      "mobility": 2,
+      "minerals": 2
+    }
+  },
+  {
+    "id": "supporter",
+    "name": "The Supporter",
+    "preferences": {
+      "food": 3,
+      "recovery": 3,
+      "defense": 2.5
+    }
+  },
+  {
+    "id": "berserker",
+    "name": "The Berserker",
+    "preferences": {
+      "melee": 3,
+      "explosives": 3,
+      "armor": 2
+    }
+  },
+  {
+    "id": "underdog",
+    "name": "The Underdog",
+    "preferences": {
+      "defense": 3,
+      "food": 2,
+      "mobility": 3
+    }
+  },
+  {
+    "id": "machinist",
+    "name": "The Machinist",
+    "preferences": {
+      "redstone": 3,
+      "traps": 3,
+      "mechanisms": 2
+    }
+  },
+  {
+    "id": "artist",
+    "name": "The Artist",
+    "preferences": {
+      "decoration": 3,
+      "armor": 2,
+      "traps": 2
+    }
+  }
+]

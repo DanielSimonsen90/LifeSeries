@@ -81,6 +81,8 @@ public class WildLifeConfig extends SeasonConfig {
             .group("season.mobswap").groupHeader(true);
     public final ConfigHeader GROUP_SUPERPOWERS = ConfigHeader.register(this, "group_superpowers", "Superpowers")
             .group("season.superpowers").groupHeader(true);
+    public final ConfigHeader GROUP_SPONSORS = ConfigHeader.register(this, "group_sponsors", "Sponsor Games")
+            .group("season.sponsors").groupHeader(true);
     public final ConfigHeader GROUP_CALLBACK = ConfigHeader.register(this, "group_callback", "Callback")
             .group("season.callback").groupHeader(true);
 
@@ -659,6 +661,24 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Controls in what intervals will the wildcards get activated (it speeds up throughout the session). Changing this mid-session might have unexpected consequences.")
             .group("season.callback");
 
+    public final ConfigurableValue<Integer> SPONSOR_MIN_INTERVAL = ConfigurableValue.register(this, "sponsor_min_interval", 30, ConfigTypes.SECONDS)
+            .name("Minimum Drop Interval").group("season.sponsors");
+    public final ConfigurableValue<Integer> SPONSOR_MAX_INTERVAL = ConfigurableValue.register(this, "sponsor_max_interval", 60, ConfigTypes.SECONDS)
+            .name("Maximum Drop Interval").group("season.sponsors");
+    public final ConfigurableValue<Integer> SPONSOR_RECIPIENT_COOLDOWN = ConfigurableValue.register(this, "sponsor_recipient_cooldown", 600, ConfigTypes.SECONDS)
+            .name("Recipient Cooldown").description("Minimum session seconds between packages for the same recipient (at least 600).")
+            .group("season.sponsors");
+    public final ConfigurableValue<Double> SPONSOR_LOYALTY = ConfigurableValue.register(this, "sponsor_loyalty", 0.50, ConfigTypes.PERCENTAGE)
+            .name("Sponsor Loyalty Chance").group("season.sponsors");
+    public final ConfigurableValue<Integer> SPONSOR_EXCLUSIVE = ConfigurableValue.register(this, "sponsor_exclusive", 30, ConfigTypes.SECONDS)
+            .name("Recipient Exclusive Access").group("season.sponsors");
+    public final ConfigurableValue<Integer> SPONSOR_LIFETIME = ConfigurableValue.register(this, "sponsor_lifetime", 120, ConfigTypes.SECONDS)
+            .name("Package Lifetime").group("season.sponsors");
+    public final ConfigurableValue<Boolean> SPONSOR_PUBLIC = ConfigurableValue.register(this, "sponsor_public", true)
+            .name("Public Access After Protection").group("season.sponsors");
+    public final ConfigurableValue<Boolean> SPONSOR_THEMED = ConfigurableValue.register(this, "sponsor_themed", true)
+            .name("Guarantee Themed Reward").group("season.sponsors");
+
     public WildLifeConfig() {
         super(Seasons.WILD_LIFE);
         removeEntry(NO_SEASON_SPECIFIC);
@@ -706,6 +726,7 @@ public class WildLifeConfig extends SeasonConfig {
         SPAWNER_RECIPE.defaultValue(true);
         TAB_LIST_SHOW_LIVES.defaultValue(true);
 
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.ensureDefaults();
         new TriviaQuestionManager("./config/lifeseries/wildlife","easy-trivia.json");
         new TriviaQuestionManager("./config/lifeseries/wildlife","normal-trivia.json");
         new TriviaQuestionManager("./config/lifeseries/wildlife","hard-trivia.json");

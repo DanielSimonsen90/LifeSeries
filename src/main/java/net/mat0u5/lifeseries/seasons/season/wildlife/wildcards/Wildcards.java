@@ -19,7 +19,8 @@ public enum Wildcards {
     MOB_SWAP,
     SUPERPOWERS,
     CALLBACK,
-    EMPTY;
+    EMPTY,
+    SPONSOR_GAMES;
 
 
     public Wildcard getInstance() {
@@ -34,6 +35,7 @@ public enum Wildcards {
         if (this == SUPERPOWERS) return new SuperpowersWildcard();
         if (this == CALLBACK) return new Callback();
         if (this == EMPTY) return new EmptyWildcard();
+        if (this == SPONSOR_GAMES) return new net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames();
         return null;
     }
 
