@@ -56,7 +56,7 @@ public class SuperpowersWildcard extends Wildcard {
 
     public static void onTick() {
         Necromancy.tickManuallyRessurectedPlayers();
-        playerSuperpowers.values().forEach(power -> { power.tick(); power.tickCooldownSound(); });
+        playerSuperpowers.values().forEach(power -> { power.tick(); power.tickCooldownSound(); power.tickGuideReminder(); });
     }
 
     public static void resetSuperpower(ServerPlayer player) {
