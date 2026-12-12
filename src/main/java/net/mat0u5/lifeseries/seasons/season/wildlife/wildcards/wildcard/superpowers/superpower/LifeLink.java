@@ -195,7 +195,12 @@ public class LifeLink extends Superpower {
                 int count=Math.min(24,Math.max(3,(int)a.distanceTo(b)*2));
                 for(int i=1;i<count;i++) {
                     Vec3 v=a.lerp(b,i/(double)count);
-                    level.sendParticles(ParticleTypes.HAPPY_VILLAGER,v.x,v.y,v.z,1,0,0,0,0);
+                    // The link is a private visual aid for its holder, not a public trail.
+                    level.sendParticles(owner, ParticleTypes.HAPPY_VILLAGER, true,
+                            //? if >= 1.21.5 {
+                            false,
+                            //?}
+                            v.x,v.y,v.z,1,0,0,0,0);
                 }
             }
         }

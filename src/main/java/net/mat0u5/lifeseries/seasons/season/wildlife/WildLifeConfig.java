@@ -290,6 +290,15 @@ public class WildLifeConfig extends SeasonConfig {
             .description("Disables the theme music that plays when this wildcard is activated.")
             .group("season.superpowers");
 
+    public final ConfigurableValue<Boolean> SUPERPOWER_GUIDES_ENABLED = ConfigurableValue.register(this, "superpower_guides_enabled", true)
+            .name("Enable Garden Power Guides")
+            .description("Allows players to claim a written guide for their own assigned Garden superpower.")
+            .group("season.superpowers");
+    public final ConfigurableValue<Integer> SUPERPOWER_GUIDES_DELAY = ConfigurableValue.register(this, "superpower_guides_delay", 1200, ConfigTypes.SECONDS)
+            .name("Garden Power Guide Delay")
+            .description("Gameplay seconds after a power is assigned before its guide can be claimed. Zero allows immediate access.")
+            .group("season.superpowers");
+
     // Animal Disguise
     public final ConfigHeader SUPERPOWER_ANIMAL_DISGUISE = ConfigHeader.register(this, "superpower_animal_disguise", "Animal Disguise")
             .group("season.superpowers.animal_disguise").groupHeader(true);

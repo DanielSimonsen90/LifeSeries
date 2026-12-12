@@ -6,6 +6,9 @@ import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.lifeseries.utils.world.DatapackIntegration;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -26,10 +29,13 @@ public abstract class Superpower {
     public long stolenUntil = 0;
     public long cooldown = 0;
     private final UUID playerUUID;
+    private final long assignedAt;
     private long observedCooldown;
     private long announcedCooldown;
+    private boolean guideReadyAnnounced;
     public Superpower(ServerPlayer player) {
         playerUUID = player.getUUID();
+        assignedAt = SuperpowerCooldownService.now();
         SessionTranscript.newSuperpower(player, getSuperpower());
     }
 
@@ -37,6 +43,8 @@ public abstract class Superpower {
     public ServerPlayer getPlayer() {
         return PlayerUtils.getPlayer(playerUUID);
     }
+
+    public long getAssignedAt() { return assignedAt; }
 
     public abstract Superpowers getSuperpower();
     public abstract int getCooldownMillis();
@@ -53,6 +61,21 @@ public abstract class Superpower {
         }
         if(cooldown<=0) observedCooldown=0;
         if (SuperpowerCooldownService.isSyncTick()) sendCooldownPacket();
+    }
+
+    /** Notify once when the assigned guide becomes available. */
+    public void tickGuideReminder() {
+        if (guideReadyAnnounced || !getSuperpower().isGardenPower()) return;
+        ServerPlayer player = getPlayer();
+        WildLifeConfig config = WildLifeConfig.get();
+        if (!SuperpowerGuides.canNotify(player, this, config)) return;
+        if (SuperpowerGuides.remainingMillis(this, config) > 0) return;
+        guideReadyAnnounced = true;
+        player.sendSystemMessage(Component.literal("Your superpower guide is ready! ")
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                .append(Component.literal("Click ").withStyle(ChatFormatting.GOLD))
+                .append(net.mat0u5.matlib.utils.other.ActionText.hereTextRunCommand("/superpower guide", "/superpower guide"))
+                .append(Component.literal(" to claim it.").withStyle(ChatFormatting.GOLD)));
     }
 
     protected void playReadySound(boolean secondary) {
