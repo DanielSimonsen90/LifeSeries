@@ -6,6 +6,9 @@ import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.lifeseries.utils.world.DatapackIntegration;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -29,6 +32,8 @@ public abstract class Superpower {
     private final long assignedAt;
     private long observedCooldown;
     private long announcedCooldown;
+    private long lastGuideReminder = -1;
+    private boolean guideReadyAnnounced;
     public Superpower(ServerPlayer player) {
         playerUUID = player.getUUID();
         assignedAt = SuperpowerCooldownService.now();
@@ -57,6 +62,37 @@ public abstract class Superpower {
         }
         if(cooldown<=0) observedCooldown=0;
         if (SuperpowerCooldownService.isSyncTick()) sendCooldownPacket();
+    }
+
+    /** Chat countdown avoids overwriting the power's own actionbar/HUD. */
+    public void tickGuideReminder() {
+        if (!getSuperpower().isGardenPower()) return;
+        ServerPlayer player = getPlayer();
+        WildLifeConfig config = WildLifeConfig.get();
+        if (!SuperpowerGuides.canNotify(player, this, config)) return;
+        long remaining = SuperpowerGuides.remainingMillis(this, config);
+        if (remaining == 0) {
+            if (!guideReadyAnnounced) {
+                guideReadyAnnounced = true;
+                player.sendSystemMessage(Component.literal("Your superpower guide is ready! ")
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                        .append(Component.literal("Use /superpower guide to claim it.").withStyle(ChatFormatting.GOLD)));
+            }
+            return;
+        }
+        if (guideReadyAnnounced) {
+            guideReadyAnnounced = false;
+            lastGuideReminder = -1;
+        }
+        long seconds = (remaining + 999L) / 1000L;
+        // Initial countdown, then five-minute milestones and the final minute.
+        long milestone = seconds > 60 ? (seconds + 299L) / 300L : 0L;
+        if (lastGuideReminder == milestone) return;
+        lastGuideReminder = milestone;
+        player.sendSystemMessage(Component.literal("Superpower guide: ")
+                .withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(SuperpowerGuides.countdown(remaining)).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
+                .append(Component.literal(" until /superpower guide is available.").withStyle(ChatFormatting.GRAY)));
     }
 
     protected void playReadySound(boolean secondary) {
