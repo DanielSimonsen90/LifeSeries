@@ -38,11 +38,9 @@ public final class SuperpowerGuides {
         if (power == null || !power.getSuperpower().isGardenPower()) {
             return fail(player, "You do not have an assigned Garden superpower.");
         }
-        long wait = Math.max(0L, config.SUPERPOWER_GUIDES_DELAY.get()) * 1000L;
-        long remaining = Math.max(0L, wait - Math.max(0L, SuperpowerCooldownService.now() - power.getAssignedAt()));
+        long remaining = remainingMillis(power, config);
         if (remaining > 0) {
-            long seconds = (remaining + 999L) / 1000L;
-            return fail(player, "Your guide unlocks in " + (seconds / 60) + "m " + (seconds % 60) + "s. Try experimenting first!");
+            return fail(player, "Your guide unlocks in " + countdown(remaining) + ". Try experimenting first!");
         }
         Guide guide = describe(power.getSuperpower(), config);
         if (guide == null) return fail(player, "No guide is available for this power.");
@@ -50,6 +48,23 @@ public final class SuperpowerGuides {
         if (!player.getInventory().add(book)) return fail(player, "Make room in your inventory and try again.");
         player.sendSystemMessage(Component.literal("Received your " + guide.title() + " guide."));
         return 1;
+    }
+
+    static long remainingMillis(Superpower power, WildLifeConfig config) {
+        long wait = Math.max(0L, config.SUPERPOWER_GUIDES_DELAY.get()) * 1000L;
+        return Math.max(0L, wait - Math.max(0L, SuperpowerCooldownService.now() - power.getAssignedAt()));
+    }
+
+    static String countdown(long remaining) {
+        long seconds = (remaining + 999L) / 1000L;
+        return (seconds / 60) + "m " + (seconds % 60) + "s";
+    }
+
+    static boolean canNotify(ServerPlayer player, Superpower power, WildLifeConfig config) {
+        return player != null && power.getSuperpower().isGardenPower()
+                && config.SUPERPOWER_GUIDES_ENABLED.get()
+                && player.isAlive() && !player.isSpectator()
+                && ((IPlayer) player).ls$isAlive() && !((IPlayer) player).ls$isWatcher();
     }
 
     private static int fail(ServerPlayer player, String message) {
@@ -100,7 +115,15 @@ public final class SuperpowerGuides {
         if (split < 0) split = page.length();
         String heading = page.substring(0, split);
         ChatFormatting accent = heading.equals("Angel") ? ChatFormatting.GOLD : heading.equals("Demon") ? ChatFormatting.DARK_RED : color;
-        result.add(new Run(heading, accent, true));
+        switch (heading) {
+            case "Fallen Angel" -> titleRuns(result, "Fallen ", ChatFormatting.DARK_RED, "Angel", ChatFormatting.WHITE);
+            case "Bloodlust" -> titleRuns(result, "Blood", ChatFormatting.DARK_RED, "lust", ChatFormatting.RED);
+            case "Spirit Blossom" -> titleRuns(result, "Spirit ", ChatFormatting.GRAY, "Blossom", ChatFormatting.LIGHT_PURPLE);
+            case "Dungeon Master" -> titleRuns(result, "Dungeon ", ChatFormatting.DARK_GRAY, "Master", ChatFormatting.DARK_PURPLE);
+            case "Life Link" -> titleRuns(result, "Life ", ChatFormatting.DARK_GREEN, "Link", ChatFormatting.GREEN);
+            case "Egguh Sanctuary" -> titleRuns(result, "Egguh ", ChatFormatting.DARK_PURPLE, "Sanctuary", ChatFormatting.LIGHT_PURPLE);
+            default -> result.add(new Run(heading, accent, true));
+        }
         String body = page.substring(split);
         if (body.startsWith("\n\nFor ")) {
             int end = body.indexOf("\n\n", 2);
@@ -118,6 +141,11 @@ public final class SuperpowerGuides {
         }
         if (start < body.length()) result.add(new Run(body.substring(start), ChatFormatting.BLACK, false));
         return result;
+    }
+
+    private static void titleRuns(List<Run> runs, String first, ChatFormatting firstColor, String second, ChatFormatting secondColor) {
+        runs.add(new Run(first, firstColor, true));
+        runs.add(new Run(second, secondColor, true));
     }
 
     private static Component formatPage(String page, ChatFormatting color) {
@@ -147,13 +175,13 @@ public final class SuperpowerGuides {
 
     private static Guide describe(Superpowers power, WildLifeConfig c) {
         return switch (power) {
-            case CHECKPOINT -> guide("Checkpoint", ChatFormatting.DARK_AQUA, "Danhosaur", "For the explorer and strategist who always likes having a way back.",
+            case CHECKPOINT -> guide("Checkpoint", ChatFormatting.GOLD, "Danhosaur", "For the explorer and strategist who always likes having a way back.",
                     chapter("How To Use", "Press your Superpower key on safe, solid ground to save your position. Press again to return before the checkpoint expires."),
                     chapter("Your HUD", "While saved, you gain Speed I. Your HUD shows the time left, distance, direction and saved coordinates. Use it to find your way back."),
                     chapter("Power Settings", "Duration: " + time(c.SUPERPOWER_CHECKPOINT_DURATION.get()) + "\nRange: " + Math.max(1, c.SUPERPOWER_CHECKPOINT_RANGE.get()) + " blocks\nCooldown: " + time(c.SUPERPOWER_COOLDOWN_CHECKPOINT.get()) + "\n\nCooldown starts when the checkpoint ends."),
                     chapter("Recall Rules", "Recall needs a safe, loaded destination in the same dimension. Being mounted or out of range prevents recall. Changing dimension invalidates the checkpoint."),
                     chapter("Restoring Vitals", c.SUPERPOWER_CHECKPOINT_RESTORE_VITALS.get() ? "Recall restores your saved health, hunger and saturation. It also clears your fall distance. Your inventory is not rewound." : "Recall clears your fall distance, but health, hunger, saturation and inventory are not rewound."));
-            case FALLEN_ANGEL -> guide("Fallen Angel", ChatFormatting.DARK_PURPLE, "Angel95Demon", "For your chaotic adventures and the angel and demon duality behind your name.",
+            case FALLEN_ANGEL -> guide("Fallen Angel", ChatFormatting.DARK_RED, "Angel95Demon", "For your chaotic adventures and the angel and demon duality behind your name.",
                     chapter("How To Use", "Press your Superpower key to randomly become an Angel or Demon. Each activation chooses a new form."),
                     chapter("Angel", "• Jump Boost II\n• Slow Falling\n• Heal yourself and nearby eligible players on activation\n\nHealing: " + hearts(c.SUPERPOWER_FALLEN_ANGEL_HEAL.get()) + "\nRadius: " + Math.max(0, c.SUPERPOWER_FALLEN_ANGEL_HEAL_RADIUS.get()) + " blocks"),
                     chapter("Demon", "• Creative-style flight\n• Night Vision\n• Press power again to dash where you look\n\nDash cooldown: " + time(c.SUPERPOWER_FALLEN_ANGEL_DASH_COOLDOWN.get())),
@@ -166,14 +194,14 @@ public final class SuperpowerGuides {
                     chapter("High Blood", "Bloodthirsty: 60-79%\n• Strength I\n• Speed I, Resistance I\n\nFrenzy: 80-100%\n• Strength II\n• Speed I, Resistance I"),
                     chapter("Frenzy And Reset", "While already in Frenzy, a hostile or justified player kill heals up to " + hearts(c.SUPERPOWER_BLOODLUST_FRENZY_HEAL.get()) + ". The meter resets to 50% on death. It pauses while offline or ineligible."),
                     chapter("Decay Settings", "Base decay: " + number(c.SUPERPOWER_BLOODLUST_DECAY.get()) + "% per minute.\nDecay curve: " + number(c.SUPERPOWER_BLOODLUST_DECAY_CURVE.get()) + "\n\nThe higher the meter above 50%, the faster the extra decay."));
-            case SPIRIT_BLOSSOM -> guide("Spirit Blossom", ChatFormatting.LIGHT_PURPLE, "Blossem_", "For your love of dragons, cute creatures and collecting. A little tribute to Beegs.",
+            case SPIRIT_BLOSSOM -> guide("Spirit Blossom", ChatFormatting.LIGHT_PURPLE, "Blossem_", "For your love of gacha, collecting characters and discovering their abilities. A tribute to Beegs.",
                     chapter("How To Use", "Press your Superpower key to call the spirit suited to your current situation. The HUD previews which spirit is available."),
                     chapter("Dragon And Cat", "Dragon: burning or in lava. Extinguishes you, grants Fire Resistance and Speed II.\n\nCat: falling more than 2 blocks. Night Vision, Speed I and Feather Falling IV-like protection."),
                     chapter("Axolotl And Beegs", "Axolotl: in water. Refills air, grants Water Breathing and Dolphin's Grace.\n\nBeegs: recently damaged. Summons Beegs, grants Resistance I and heals up to " + hearts(c.SUPERPOWER_SPIRIT_BLOSSOM_BEEGS_HEAL.get()) + "."),
                     chapter("Phantom And Fox", "Phantom: underground, at least 8 blocks below the local surface. Night Vision and brief Invisibility.\n\nFox: otherwise. Speed II and Jump Boost II."),
                     chapter("Spirit Priority", "Spirits are selected in the order listed: Dragon, Cat, Axolotl, Beegs, Phantom, Fox. Beegs requires damage within " + time(c.SUPERPOWER_SPIRIT_BLOSSOM_DAMAGE_WINDOW.get()) + ". You cannot hurt your own Beegs."),
                     chapter("Power Settings", "Duration: " + time(c.SUPERPOWER_SPIRIT_BLOSSOM_DURATION.get()) + "\nCooldown: " + time(c.SUPERPOWER_COOLDOWN_SPIRIT_BLOSSOM.get()) + "\n\nCooldown begins when your spirit ends. Phantom invisibility lasts at most 6 seconds."));
-            case DUNGEON_MASTER -> guide("Dungeon Master", ChatFormatting.DARK_GREEN, "FairyDragon1", "For your love of fantasy and your knack for organizing and helping the group.",
+            case DUNGEON_MASTER -> guide("Dungeon Master", ChatFormatting.DARK_PURPLE, "FairyDragon1", "For your love of fantasy, planning ahead and taking a proactive approach.",
                     chapter("Unlocking Summons", "Defeat supported mobs to unlock their summon. Press your Superpower key to open the summon menu. Choose an unlocked mob that is ready."),
                     chapter("Your Companion", "Only one summon at a time. Your companion follows you and may attack threats. Press the power key again for its ability. Sneak + power key to dismiss."),
                     chapter("Combat Summons", "• Blaze: ranged fire\n• Creeper: explosive retaliation\n• Skeleton: ranged attack\n• Zombie: melee bodyguard\n\nThese summons act automatically."),
@@ -188,7 +216,7 @@ public final class SuperpowerGuides {
                     chapter("Emergency Guard", "If either of you drops to 3 hearts or less, your remaining health may be redistributed evenly. This does not create health or guarantee survival from fatal hits."),
                     chapter("Bedtime", "When either partner sleeps, the other stands on their bed and repeatedly crouches. This accelerates the night in the Overworld and can heal you both."),
                     chapter("Power Settings", "Link range: " + Math.max(2, Math.min(64, c.SUPERPOWER_LIFE_LINK_RANGE.get())) + " blocks\nDash cooldown: " + time(c.SUPERPOWER_COOLDOWN_LIFE_LINK.get()) + "\nPartner change: " + time(c.SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get()) + "\nGuard cooldown: " + time(c.SUPERPOWER_LIFE_LINK_GUARD_COOLDOWN.get()) + "\n\nStay in the same dimension."));
-            case EGGUH -> guide("Egguh Sanctuary", ChatFormatting.LIGHT_PURPLE, "SmolClementine", "For the cozy homes you build, the care you show others and our egguh joke.",
+            case EGGUH -> guide("Egguh Sanctuary", ChatFormatting.LIGHT_PURPLE, "SmolClementine", "For the sense of belonging you create, your caring nature and our egguh joke.",
                     chapter("Summoning", "Press power on solid ground with clear space. Your egguh appears facing you. Green HUD means placement is ready.\n\nSneak + power to dismiss."),
                     chapter("Sanctuary Effects", "Guests:\n• Resistance I\n• Healing\n• Food recovery\n\nYou:\n• Resistance II\n• Faster recovery\n\nNot invulnerability!"),
                     chapter("Gift Chest", "A gift chest appears only if loot is ready. Guests can request access by interacting with it. Approve or deny using the chat buttons. Denied guests cannot retry for this egguh."),
