@@ -110,7 +110,7 @@ public final class SuperpowerGuides {
     private static String time(int seconds) { return Math.max(1, seconds) + "s"; }
     private static String hearts(double hp) { return number(Math.max(0.0, hp) / 2.0) + " hearts"; }
 
-    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s)?|(?:IV|III|II)(?![A-Za-z]))");
+    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?m)(?<=^|• )[A-Za-z][A-Za-z0-9 /'’()-]*:|(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s)?|(?:IV|III|II)(?![A-Za-z]))");
     private record Run(String text, ChatFormatting color, boolean bold) {}
 
     private static List<Run> runs(String page, ChatFormatting color) {
@@ -211,7 +211,7 @@ public final class SuperpowerGuides {
                     chapter("Spirit Priority", "Spirits are selected in the order listed: Dragon, Cat, Axolotl, Beegs, Phantom, Fox. Beegs requires damage within " + time(c.SUPERPOWER_SPIRIT_BLOSSOM_DAMAGE_WINDOW.get()) + ". You cannot hurt your own Beegs."),
                     chapter("Power Settings", "Duration: " + time(c.SUPERPOWER_SPIRIT_BLOSSOM_DURATION.get()) + "\nCooldown: " + time(c.SUPERPOWER_COOLDOWN_SPIRIT_BLOSSOM.get()) + "\n\nCooldown begins when your spirit ends. Phantom invisibility lasts at most 6 seconds."));
             case DUNGEON_MASTER -> guide("Dungeon Master", ChatFormatting.DARK_PURPLE, holder, "For fantasy, planning ahead and taking a proactive approach.",
-                    chapter("Introduction", "Build a collection of summonable mobs by defeating them. Each companion offers its own combat, travel or support abilities."),
+                    chapter("Introduction", "Build a collection of summonable mobs by defeating them. Each has unique abilities, but you can summon only one companion at a time."),
                     chapter("Unlocking Summons", "Defeat supported mobs to unlock their summon. Press your Superpower key to open the summon menu. Choose an unlocked mob that is ready."),
                     chapter("Your Companion", "Only one summon at a time. Your companion follows you and may attack threats. Press the power key again for its ability. Sneak + power key to dismiss."),
                     chapter("Combat Summons", "• Blaze: ranged fire\n• Creeper: explosive retaliation\n• Skeleton: ranged attack\n• Zombie: melee bodyguard\n\nThese summons act automatically."),
@@ -227,9 +227,9 @@ public final class SuperpowerGuides {
                     chapter("Emergency Guard", "If either of you drops to 3 hearts or less, your remaining health may be redistributed evenly. This does not create health or guarantee survival from fatal hits."),
                     chapter("Bedtime", "When either partner sleeps, the other stands on their bed and repeatedly crouches. This accelerates the night in the Overworld and can heal you both."),
                     chapter("Power Settings", "Link range: " + Math.max(2, Math.min(64, c.SUPERPOWER_LIFE_LINK_RANGE.get())) + " blocks\nDash cooldown: " + time(c.SUPERPOWER_COOLDOWN_LIFE_LINK.get()) + "\nPartner change: " + time(c.SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get()) + "\nGuard cooldown: " + time(c.SUPERPOWER_LIFE_LINK_GUARD_COOLDOWN.get()) + "\n\nStay in the same dimension."));
-            case EGGUH -> guide("Egguh Sanctuary", ChatFormatting.LIGHT_PURPLE, holder, "For creating a sense of belonging, caring for others and our egguh joke.",
+            case EGGUH -> guide("Egguh Sanctuary", ChatFormatting.LIGHT_PURPLE, holder, "For creating a safe space, caring for others and our egguh joke.",
                     chapter("Introduction", "Create a temporary egguh where you and your guests can recover. It can also offer gifts and grant you a random blessing."),
-                    chapter("Summoning", "Press power on solid ground with clear space. Your egguh appears facing you. Green HUD means placement is ready.\n\nSneak + power to dismiss."),
+                    chapter("Summoning", "Press power on solid ground with clear space. Your egguh appears facing you. Green HUD means placement is ready.\n\nUptime: " + time(c.SUPERPOWER_EGGUH_DURATION.get()) + "\nGift chest: +30s\nSneak + power to dismiss."),
                     chapter("Sanctuary Effects", "Guests:\n• Resistance I\n• Half a heart every 3s\n• 1 food and saturation every 4s"),
                     chapter("Holder Recovery", "You:\n• Resistance II\n• Half a heart every 1.5s\n• 1 food and saturation every 2s"),
                     chapter("Gift Chest", "When loot is ready, a chest appears as a gift for you or your guests. You decide who can open it. Guests request access by interacting with the chest."),
