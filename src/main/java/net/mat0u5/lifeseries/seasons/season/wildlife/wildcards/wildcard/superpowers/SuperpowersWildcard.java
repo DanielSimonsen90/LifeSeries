@@ -236,6 +236,12 @@ public class SuperpowersWildcard extends Wildcard {
         return Superpowers.NULL;
     }
 
+    /** Returns the actual assignment, not a temporarily mimicked power. */
+    @Nullable
+    public static Superpower getAssignedSuperpowerInstance(ServerPlayer player) {
+        return playerSuperpowers.get(player.getUUID());
+    }
+
     @Nullable
     public static Superpower getSuperpowerInstance(ServerPlayer player) {
         if (!playerSuperpowers.containsKey(player.getUUID())) return null;

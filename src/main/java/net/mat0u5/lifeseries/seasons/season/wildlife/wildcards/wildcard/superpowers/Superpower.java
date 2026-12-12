@@ -26,10 +26,12 @@ public abstract class Superpower {
     public long stolenUntil = 0;
     public long cooldown = 0;
     private final UUID playerUUID;
+    private final long assignedAt;
     private long observedCooldown;
     private long announcedCooldown;
     public Superpower(ServerPlayer player) {
         playerUUID = player.getUUID();
+        assignedAt = SuperpowerCooldownService.now();
         SessionTranscript.newSuperpower(player, getSuperpower());
     }
 
@@ -37,6 +39,8 @@ public abstract class Superpower {
     public ServerPlayer getPlayer() {
         return PlayerUtils.getPlayer(playerUUID);
     }
+
+    public long getAssignedAt() { return assignedAt; }
 
     public abstract Superpowers getSuperpower();
     public abstract int getCooldownMillis();
