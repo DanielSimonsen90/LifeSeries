@@ -73,7 +73,9 @@ public abstract class Superpower {
         guideReadyAnnounced = true;
         player.sendSystemMessage(Component.literal("Your superpower guide is ready! ")
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
-                .append(Component.literal("Use /superpower guide to claim it.").withStyle(ChatFormatting.GOLD)));
+                .append(Component.literal("Click ").withStyle(ChatFormatting.GOLD))
+                .append(net.mat0u5.matlib.utils.other.ActionText.hereTextRunCommand("/superpower guide", "/superpower guide"))
+                .append(Component.literal(" to claim it.").withStyle(ChatFormatting.GOLD)));
     }
 
     protected void playReadySound(boolean secondary) {
