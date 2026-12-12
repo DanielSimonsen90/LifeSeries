@@ -110,7 +110,7 @@ public final class SuperpowerGuides {
     private static String time(int seconds) { return Math.max(1, seconds) + "s"; }
     private static String hearts(double hp) { return number(Math.max(0.0, hp) / 2.0) + " hearts"; }
 
-    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?m)(?<=^|• )[A-Za-z][A-Za-z0-9 /'’()-]*:|(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s)?|(?:IV|III|II)(?![A-Za-z]))");
+    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?m)(?<=^|• )(Duration|Range|Cooldown|Healing|Radius|Dash cooldown|Form duration|Hostile|Passive|Player|Starved|Hungry|Satisfied|Bloodthirsty|Frenzy|Base decay|Decay curve|Dragon|Cat|Axolotl|Beegs|Phantom|Fox|Blaze|Creeper|Skeleton|Zombie|Spider|Enderman|Slime|Witch|Shulker|Vex|Summon duration|Per-mob cooldown|Most active summon abilities|Link range|Partner change|Guard cooldown|Uptime|Gift chest|Guests|You|Sanctuary recovery|Egguh cooldown|Loot cooldown):|(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s)?|(?:IV|III|II)(?![A-Za-z]))");
     private record Run(String text, ChatFormatting color, boolean bold) {}
 
     private static List<Run> runs(String page, ChatFormatting color) {
@@ -118,7 +118,7 @@ public final class SuperpowerGuides {
         int split = page.indexOf('\n');
         if (split < 0) split = page.length();
         String heading = page.substring(0, split);
-        ChatFormatting accent = heading.equals("Angel") ? ChatFormatting.GOLD : heading.equals("Demon") ? ChatFormatting.DARK_RED : color;
+        ChatFormatting accent = heading.equals("Angel") ? ChatFormatting.LIGHT_PURPLE : heading.equals("Demon") ? ChatFormatting.DARK_RED : color;
         switch (heading) {
             case "Fallen Angel" -> titleRuns(result, "Fallen ", ChatFormatting.DARK_RED, "Angel", ChatFormatting.WHITE);
             case "Bloodlust" -> titleRuns(result, "Blood", ChatFormatting.DARK_RED, "lust", ChatFormatting.RED);
@@ -140,7 +140,7 @@ public final class SuperpowerGuides {
         int start = 0;
         while (matcher.find()) {
             if (matcher.start() > start) result.add(new Run(body.substring(start, matcher.start()), ChatFormatting.BLACK, false));
-            result.add(new Run(matcher.group(), accent, true));
+            result.add(new Run(matcher.group(), matcher.group(1) != null ? ChatFormatting.BLACK : accent, true));
             start = matcher.end();
         }
         if (start < body.length()) result.add(new Run(body.substring(start), ChatFormatting.BLACK, false));
@@ -215,8 +215,8 @@ public final class SuperpowerGuides {
                     chapter("Unlocking Summons", "Defeat supported mobs to unlock their summon. Press your Superpower key to open the summon menu. Choose an unlocked mob that is ready."),
                     chapter("Your Companion", "Only one summon at a time. Your companion follows you and may attack threats. Press the power key again for its ability. Sneak + power key to dismiss."),
                     chapter("Combat Summons", "• Blaze: ranged fire\n• Creeper: explosive retaliation\n• Skeleton: ranged attack\n• Zombie: melee bodyguard\n\nThese summons act automatically."),
-                    chapter("Travel Summons", "Spider: press power near it to mount or dismount; ride up walls.\n\nEnderman: press power to teleport or swap using the teleportation ability."),
-                    chapter("Support Summons", "Slime: launch upward with landing protection.\n\nWitch: heal 2 hearts and slow enemies.\n\nShulker: 5s Resistance I; levitates enemies."),
+                    chapter("Travel Summons", "• Spider: press power nearby to mount or dismount; ride up walls.\n\n• Enderman: press power to teleport or swap."),
+                    chapter("Support Summons", "• Slime: launch with landing protection.\n\n• Witch: heal 2 hearts and slow enemies.\n\n• Shulker: 5s Resistance I; levitates enemies."),
                     chapter("Vex", "Vex: temporary flight and phasing for up to 8s, limited by summon duration. Phasing has safety restrictions; do not rely on it as unlimited flight."),
                     chapter("Power Settings", "Summon duration: " + time(c.SUPERPOWER_DUNGEON_MASTER_DURATION.get()) + "\nPer-mob cooldown: " + time(c.SUPERPOWER_COOLDOWN_DUNGEON_MASTER.get()) + "\nMost active summon abilities: 10s cooldown.\n\nUnlocked mobs persist in this world."));
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, holder, "For a gentle, supportive playstyle and looking after a partner.",
