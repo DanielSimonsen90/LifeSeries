@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower;
 
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
@@ -49,11 +50,11 @@ public class Checkpoint extends Superpower {
     public KeyPressResult onKeyPressed() {
         ServerPlayer player = getPlayer();
         if (!eligible(player)) return KeyPressResult.DEAD;
-        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) {
+        if (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil) {
             return KeyPressResult.STOLEN;
         }
         tick();
-        if (System.currentTimeMillis() < cooldown) {
+        if (SuperpowerCooldownService.now() < cooldown) {
             sendCooldownPacket();
             return KeyPressResult.COOLDOWN;
         }
@@ -68,7 +69,7 @@ public class Checkpoint extends Superpower {
     @Override
     public void activate() {
         ServerPlayer player = getPlayer();
-        if (eligible(player) && snapshot == null && System.currentTimeMillis() >= cooldown) save(player);
+        if (eligible(player) && snapshot == null && SuperpowerCooldownService.now() >= cooldown) save(player);
     }
 
     private boolean eligible(ServerPlayer player) {
@@ -85,13 +86,13 @@ public class Checkpoint extends Superpower {
         snapshot = new Snapshot(level, player.position(), player.getYRot(), player.getXRot(),
                 player.getHealth(), player.getFoodData().getFoodLevel(),
                 player.getFoodData().getSaturationLevel(),
-                System.currentTimeMillis() + secondsToMillis(WildLifeConfig.get().SUPERPOWER_CHECKPOINT_DURATION.get()));
+                SuperpowerCooldownService.now() + secondsToMillis(WildLifeConfig.get().SUPERPOWER_CHECKPOINT_DURATION.get()));
         active = true;
         refreshSpeed(player);
         particles(level, snapshot.position());
         nextFeedbackAt = 0;
         feedbackPausedUntil = 0;
-        updateFeedback(player, System.currentTimeMillis());
+        updateFeedback(player, SuperpowerCooldownService.now());
         triggerActivated();
         return true;
     }
@@ -105,12 +106,12 @@ public class Checkpoint extends Superpower {
         }
         int range = Math.max(1, WildLifeConfig.get().SUPERPOWER_CHECKPOINT_RANGE.get());
         if (player.position().distanceToSqr(saved.position()) > (double) range * range) {
-            feedbackPausedUntil = System.currentTimeMillis() + 2000;
+            feedbackPausedUntil = SuperpowerCooldownService.now() + 2000;
             message(player, "Checkpoint is out of range.");
             return false;
         }
         if (player.isPassenger() || !safeDestination(player, level, saved.position())) {
-            feedbackPausedUntil = System.currentTimeMillis() + 2000;
+            feedbackPausedUntil = SuperpowerCooldownService.now() + 2000;
             message(player, "Checkpoint is obstructed, unsafe or unloaded.");
             return false;
         }
@@ -156,14 +157,14 @@ public class Checkpoint extends Superpower {
         if (snapshot == null) return;
         ServerPlayer player = getPlayer();
         if (!eligible(player) || ((IPlayer) player).ls$getServerLevel() != snapshot.level()
-                || System.currentTimeMillis() >= snapshot.expiresAt()
-                || (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil)) {
+                || SuperpowerCooldownService.now() >= snapshot.expiresAt()
+                || (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil)) {
             deactivate();
             if (eligible(player)) message(player, "Checkpoint expired or invalidated.");
             return;
         }
         refreshSpeed(player);
-        updateFeedback(player, System.currentTimeMillis());
+        updateFeedback(player, SuperpowerCooldownService.now());
     }
 
     private void refreshSpeed(ServerPlayer player) {

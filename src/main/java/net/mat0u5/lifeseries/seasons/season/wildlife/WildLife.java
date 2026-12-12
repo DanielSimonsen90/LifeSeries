@@ -339,6 +339,7 @@ public class WildLife extends Season {
     public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
         if (LifeSeries.isClientOrDisabled()) return;
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.retaliate(player, source, amount);
         if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerDamaged(source);
         if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof SpiritBlossom blossom) {
             blossom.onDamage();

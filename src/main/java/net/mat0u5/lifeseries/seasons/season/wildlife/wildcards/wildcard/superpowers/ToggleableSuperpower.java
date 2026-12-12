@@ -11,10 +11,10 @@ public abstract class ToggleableSuperpower extends Superpower {
 
     @Override
     public KeyPressResult onKeyPressed() {
-        if (Mimicry.DISABLE_OTHER_POWER.get() && System.currentTimeMillis() < stolenUntil) {
+        if (Mimicry.DISABLE_OTHER_POWER.get() && SuperpowerCooldownService.now() < stolenUntil) {
             return KeyPressResult.STOLEN;
         }
-        if (System.currentTimeMillis() < cooldown) {
+        if (SuperpowerCooldownService.now() < cooldown) {
             sendCooldownPacket();
             return KeyPressResult.COOLDOWN;
         }

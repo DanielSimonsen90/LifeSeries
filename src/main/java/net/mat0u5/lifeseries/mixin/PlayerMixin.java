@@ -132,12 +132,14 @@ public abstract class PlayerMixin implements IPlayerUsername {
         LivingEntity entity = (LivingEntity) (Object) this;
         if (!(entity instanceof ServerPlayer player) || LifeSeries.modDisabled()) return;
         if (!player.onGround()) return;
-        if (!SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPERSPEED)) return;
+        int frostRank = SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPERSPEED) ? Superspeed.FROST_WALKER_LEVEL.get() : 0;
+        frostRank = Math.max(frostRank, net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.frostWalkerRank(player));
+        if (frostRank <= 0) return;
 
         //? if <= 1.20.5 {
         //FrostWalkerEnchantment.onEntityMoved(entity, entity.level(), entity.blockPosition(), Superspeed.FROST_WALKER_LEVEL.get());
         //?} else {
-        ls$frostWalker.apply(((IPlayer) player).ls$getServerLevel(), Superspeed.FROST_WALKER_LEVEL.get(), null, player, player.position());
+        ls$frostWalker.apply(((IPlayer) player).ls$getServerLevel(), frostRank, null, player, player.position());
         //?}
     }
 

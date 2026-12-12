@@ -339,12 +339,12 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
 
         //Long payloads
-        SimplePackets.SUPERPOWER_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP = payload.number());
+        SimplePackets.SUPERPOWER_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.SUPERPOWER_COOLDOWN_REMAINING_MS = payload.number());
         SimplePackets.SHOW_VIGNETTE.setClientReceive(payload -> {
             if (VersionControl.isDevVersion()) LifeSeries.LOGGER.info("[PACKET_CLIENT] Showing vignette for {}", payload.number());
             VignetteRenderer.showVignetteFor(0.35f, payload.number());
         });
-        SimplePackets.MIMICRY_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP = payload.number());
+        SimplePackets.MIMICRY_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.MIMICRY_COOLDOWN_REMAINING_MS = payload.number());
         SimplePackets.TIME_DILATION.setClientReceive(payload -> LifeSeriesClient.TIME_DILATION_TIMESTAMP = payload.number());
         SimplePackets.SESSION_TIMER.setClientReceive(payload -> {
             LifeSeriesClient.sessionTime = payload.number();

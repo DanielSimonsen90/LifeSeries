@@ -56,7 +56,7 @@ public class SuperpowersWildcard extends Wildcard {
 
     public static void onTick() {
         Necromancy.tickManuallyRessurectedPlayers();
-        playerSuperpowers.values().forEach(power -> { power.tick(); power.tickCooldownSound(); });
+        playerSuperpowers.values().forEach(power -> { power.tick(); power.tickCooldownSound(); power.tickGuideReminder(); });
     }
 
     public static void resetSuperpower(ServerPlayer player) {
@@ -234,6 +234,12 @@ public class SuperpowersWildcard extends Wildcard {
             return power.getSuperpower();
         }
         return Superpowers.NULL;
+    }
+
+    /** Returns the actual assignment, not a temporarily mimicked power. */
+    @Nullable
+    public static Superpower getAssignedSuperpowerInstance(ServerPlayer player) {
+        return playerSuperpowers.get(player.getUUID());
     }
 
     @Nullable

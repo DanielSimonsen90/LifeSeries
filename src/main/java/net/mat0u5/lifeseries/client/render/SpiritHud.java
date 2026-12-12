@@ -45,7 +45,7 @@ public final class SpiritHud {
 
     public static int render(Minecraft client, GuiGraphicsExtractor context, int y) {
         if (client.player == null || !LifeSeries.isSeason(Seasons.WILD_LIFE)) return 0;
-        if (System.currentTimeMillis() - LifeSeriesClient.SPIRIT_HUD_UPDATED_AT > 3000) return 0;
+        // The server explicitly clears this state when the power is removed; do not expire it while paused.
         String[] parts = LifeSeriesClient.SPIRIT_HUD_STATE.split("\\|", -1);
         if (parts.length != 3) return 0;
         Art art = art(parts[0]);

@@ -219,10 +219,8 @@ public class TextHud {
     public static int renderSuperpowerCooldown(Minecraft client, GuiGraphicsExtractor context, int y) {
         if (ClientKeybinds.superpower != null && ClientKeybinds.superpower.isDown()) lastPressedSuperpowerKey = System.currentTimeMillis();
 
-        if (LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP == 0) return 0;
-        long currentMillis = System.currentTimeMillis();
-        if (currentMillis >= LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP) return 0;
-        long millisLeft = roundTime(LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP) - currentMillis;
+        long millisLeft = LifeSeriesClient.SUPERPOWER_COOLDOWN_REMAINING_MS;
+        if (millisLeft <= 0) return 0;
         if (millisLeft > 10000000) return 0;
 
         long pressedAgo = System.currentTimeMillis() - lastPressedSuperpowerKey;
@@ -235,10 +233,8 @@ public class TextHud {
     }
 
     public static int renderMimicryTimer(Minecraft client, GuiGraphicsExtractor context, int y) {
-        if (LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP == 0) return 0;
-        long currentMillis = System.currentTimeMillis();
-        if (currentMillis >= LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP) return 0;
-        long millisLeft = roundTime(LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP) - currentMillis;
+        long millisLeft = LifeSeriesClient.MIMICRY_COOLDOWN_REMAINING_MS;
+        if (millisLeft <= 0) return 0;
         if (millisLeft > 10000000) return 0;
 
         Component timerText = TextUtils.formatLoosely("§7Mimic power cooldown: §f{}", Time.millis(millisLeft).format());
