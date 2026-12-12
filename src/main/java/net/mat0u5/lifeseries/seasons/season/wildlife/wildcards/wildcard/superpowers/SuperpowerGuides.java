@@ -91,7 +91,7 @@ public final class SuperpowerGuides {
     private static String time(int seconds) { return Math.max(1, seconds) + "s"; }
     private static String hearts(double hp) { return number(Math.max(0.0, hp) / 2.0) + " hearts"; }
 
-    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s)?|(?:IV|III|II|I)(?![A-Za-z]))");
+    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s)?|(?:IV|III|II)(?![A-Za-z]))");
     private record Run(String text, ChatFormatting color, boolean bold) {}
 
     private static List<Run> runs(String page, ChatFormatting color) {
@@ -102,6 +102,13 @@ public final class SuperpowerGuides {
         ChatFormatting accent = heading.equals("Angel") ? ChatFormatting.GOLD : heading.equals("Demon") ? ChatFormatting.DARK_RED : color;
         result.add(new Run(heading, accent, true));
         String body = page.substring(split);
+        if (body.startsWith("\n\nFor ")) {
+            int end = body.indexOf("\n\n", 2);
+            if (end > 0) {
+                result.add(new Run(body.substring(0, end), accent, true));
+                body = body.substring(end);
+            }
+        }
         java.util.regex.Matcher matcher = EMPHASIS.matcher(body);
         int start = 0;
         while (matcher.find()) {
@@ -155,23 +162,23 @@ public final class SuperpowerGuides {
                     chapter("The Blood Meter", "A passive blood meter starts at 50%. Credited kills fill it. It drains over time, increasingly quickly above 50%. Press your key to refresh the HUD."),
                     chapter("Kill Rewards", "Hostile: +" + number(c.SUPERPOWER_BLOODLUST_HOSTILE_GAIN.get()) + "%\nPassive: +" + number(c.SUPERPOWER_BLOODLUST_PASSIVE_GAIN.get()) + "%\nPlayer: +" + number(c.SUPERPOWER_BLOODLUST_PLAYER_GAIN.get()) + "%\n\nOnly justified player kills count (not green-on-green violence)."),
                     chapter("Kill Restrictions", "Passive mobs grant at most 10% per minute. Tamed pets and Garden summons do not count."),
-                    chapter("Low Blood", "Starved: 0-19%\nWeakness, Slowness, Hunger.\n\nHUNGRY: 20-39%\nWeakness.\n\nSATISFIED: 40-59%\nNo extra effects."),
-                    chapter("High Blood", "Bloodthirsty: 60-79%\nStrength I, Speed I, Resistance I.\n\nFRENZY: 80-100%\nStrength II, Speed I, Resistance I."),
-                    chapter("Frenzy And Reset", "While already in Frenzy, a hostile or player kill heals up to " + hearts(c.SUPERPOWER_BLOODLUST_FRENZY_HEAL.get()) + ". The meter resets to 50% on death. It pauses while offline or ineligible."),
+                    chapter("Low Blood", "Starved: 0-19%\n• Weakness, Slowness, Hunger\n\nHungry: 20-39%\n• Weakness\n\nSatisfied: 40-59%\n• No extra effects"),
+                    chapter("High Blood", "Bloodthirsty: 60-79%\n• Strength I\n• Speed I, Resistance I\n\nFrenzy: 80-100%\n• Strength II\n• Speed I, Resistance I"),
+                    chapter("Frenzy And Reset", "While already in Frenzy, a hostile or justified player kill heals up to " + hearts(c.SUPERPOWER_BLOODLUST_FRENZY_HEAL.get()) + ". The meter resets to 50% on death. It pauses while offline or ineligible."),
                     chapter("Decay Settings", "Base decay: " + number(c.SUPERPOWER_BLOODLUST_DECAY.get()) + "% per minute.\nDecay curve: " + number(c.SUPERPOWER_BLOODLUST_DECAY_CURVE.get()) + "\n\nThe higher the meter above 50%, the faster the extra decay."));
-            case SPIRIT_BLOSSOM -> guide("Spirit Blossom", ChatFormatting.LIGHT_PURPLE, "Blossem_", "For your love of dragons, cute creatures and collecting. Beegs is here with you, too.",
+            case SPIRIT_BLOSSOM -> guide("Spirit Blossom", ChatFormatting.LIGHT_PURPLE, "Blossem_", "For your love of dragons, cute creatures and collecting. A little tribute to Beegs.",
                     chapter("How To Use", "Press your Superpower key to call the spirit suited to your current situation. The HUD previews which spirit is available."),
-                    chapter("Dragon And Cat", "Dragon: burning or in lava. Extinguishes you, grants Fire Resistance and Speed II.\n\nCAT: falling more than 2 blocks. Night Vision, Speed I and Feather Falling IV-like protection."),
-                    chapter("Axolotl And Beegs", "Axolotl: in water. Refills air, grants Water Breathing and Dolphin's Grace.\n\nBEEGS: recently damaged. Summons Beegs, grants Resistance I and heals up to " + hearts(c.SUPERPOWER_SPIRIT_BLOSSOM_BEEGS_HEAL.get()) + "."),
-                    chapter("Phantom And Fox", "Phantom: underground, at least 8 blocks below the local surface. Night Vision and brief Invisibility.\n\nFOX: otherwise. Speed II and Jump Boost II."),
+                    chapter("Dragon And Cat", "Dragon: burning or in lava. Extinguishes you, grants Fire Resistance and Speed II.\n\nCat: falling more than 2 blocks. Night Vision, Speed I and Feather Falling IV-like protection."),
+                    chapter("Axolotl And Beegs", "Axolotl: in water. Refills air, grants Water Breathing and Dolphin's Grace.\n\nBeegs: recently damaged. Summons Beegs, grants Resistance I and heals up to " + hearts(c.SUPERPOWER_SPIRIT_BLOSSOM_BEEGS_HEAL.get()) + "."),
+                    chapter("Phantom And Fox", "Phantom: underground, at least 8 blocks below the local surface. Night Vision and brief Invisibility.\n\nFox: otherwise. Speed II and Jump Boost II."),
                     chapter("Spirit Priority", "Spirits are selected in the order listed: Dragon, Cat, Axolotl, Beegs, Phantom, Fox. Beegs requires damage within " + time(c.SUPERPOWER_SPIRIT_BLOSSOM_DAMAGE_WINDOW.get()) + ". You cannot hurt your own Beegs."),
                     chapter("Power Settings", "Duration: " + time(c.SUPERPOWER_SPIRIT_BLOSSOM_DURATION.get()) + "\nCooldown: " + time(c.SUPERPOWER_COOLDOWN_SPIRIT_BLOSSOM.get()) + "\n\nCooldown begins when your spirit ends. Phantom invisibility lasts at most 6 seconds."));
             case DUNGEON_MASTER -> guide("Dungeon Master", ChatFormatting.DARK_GREEN, "FairyDragon1", "For your love of fantasy and your knack for organizing and helping the group.",
                     chapter("Unlocking Summons", "Defeat supported mobs to unlock their summon. Press your Superpower key to open the summon menu. Choose an unlocked mob that is ready."),
                     chapter("Your Companion", "Only one summon at a time. Your companion follows you and may attack threats. Press the power key again for its ability. Sneak + power key to dismiss."),
-                    chapter("Combat Summons", "Blaze: ranged fire.\nCREEPER: explosive retaliation.\nSKELETON: ranged attack.\nZOMBIE: melee bodyguard.\n\nThese summons act automatically."),
-                    chapter("Travel Summons", "Spider: press power near it to mount or dismount; ride up walls.\n\nENDERMAN: press power to teleport or swap using the teleportation ability."),
-                    chapter("Support Summons", "Slime: launch upward with landing protection.\n\nWITCH: heal 2 hearts and slow enemies.\n\nSHULKER: 5s Resistance I; levitates enemies."),
+                    chapter("Combat Summons", "• Blaze: ranged fire\n• Creeper: explosive retaliation\n• Skeleton: ranged attack\n• Zombie: melee bodyguard\n\nThese summons act automatically."),
+                    chapter("Travel Summons", "Spider: press power near it to mount or dismount; ride up walls.\n\nEnderman: press power to teleport or swap using the teleportation ability."),
+                    chapter("Support Summons", "Slime: launch upward with landing protection.\n\nWitch: heal 2 hearts and slow enemies.\n\nShulker: 5s Resistance I; levitates enemies."),
                     chapter("Vex", "Vex: temporary flight and phasing for up to 8s, limited by summon duration. Phasing has safety restrictions; do not rely on it as unlimited flight."),
                     chapter("Power Settings", "Summon duration: " + time(c.SUPERPOWER_DUNGEON_MASTER_DURATION.get()) + "\nPer-mob cooldown: " + time(c.SUPERPOWER_COOLDOWN_DUNGEON_MASTER.get()) + "\nMost active summon abilities: 10s cooldown.\n\nUnlocked mobs persist in this world."));
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, "mizbattt", "For your gentle, supportive playstyle and the way you look after your partner.",
@@ -185,7 +192,7 @@ public final class SuperpowerGuides {
                     chapter("Summoning", "Press power on solid ground with clear space. Your egguh appears facing you. Green HUD means placement is ready.\n\nSneak + power to dismiss."),
                     chapter("Sanctuary Effects", "Guests:\n• Resistance I\n• Healing\n• Food recovery\n\nYou:\n• Resistance II\n• Faster recovery\n\nNot invulnerability!"),
                     chapter("Gift Chest", "A gift chest appears only if loot is ready. Guests can request access by interacting with it. Approve or deny using the chat buttons. Denied guests cannot retry for this egguh."),
-                    chapter("Power Settings", "Sanctuary recovery: " + time(c.SUPERPOWER_EGGUH_DURATION.get()) + "\nEgg cooldown: " + time(c.SUPERPOWER_COOLDOWN_EGGUH.get()) + "\nLoot cooldown: " + time(c.SUPERPOWER_EGGUH_LOOT_COOLDOWN.get()) + "\n\nGift egguh remain 30s longer for collection."),
+                    chapter("Power Settings", "Sanctuary recovery: " + time(c.SUPERPOWER_EGGUH_DURATION.get()) + "\nEgguh cooldown: " + time(c.SUPERPOWER_COOLDOWN_EGGUH.get()) + "\nLoot cooldown: " + time(c.SUPERPOWER_EGGUH_LOOT_COOLDOWN.get()) + "\n\nGift egguhs remain 30s longer for collection."),
                     chapter("Utility Blessings", "Spawning an egguh grants a random blessing, such as:\n• Speed\n• Night Vision\n• Fire Resistance\n• Water Breathing"),
                     chapter("Other Blessings", "• Haste\n• Dolphin's Grace\n• Absorption\n• Feather Falling\n• Thorns\n• Knockback Resistance\n\nLoot rarity and enchantment restrictions affect the pool."),
                     chapter("Blessing Duration", "Blessings usually last 30s (Haste and Thorns 15s), with 30s extra when loot is generated. Watch the HUD and collect gifts before the egguh disappears."));
