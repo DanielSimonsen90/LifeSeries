@@ -58,8 +58,19 @@ public final class SuperpowerGuides {
             chapter("Survival","Restore 2 hearts and gain Resistance II for 10s. Alternatively, a fatal hit can leave you with 1 heart. Both use the same 90s cooldown."),
             chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner receives a chat message that the link ended, but not why."),
             chapter("A Choice of Heart","Your bond has carried you through this world. Protect your partner until the end, or embrace your own strength.\n\nWhen your name is red, the choice to betray your partner is yours."));
-        if(!player.getInventory().add(createBook(guide))) return fail(player,"Make room in your inventory and try again.");
-        link.markLastHeartClaimed(); return 1;
+        ItemStack book=createBook(guide);
+        ItemStack reference=book.copy();
+        if(!player.getInventory().add(book)) return fail(player,"Make room in your inventory and try again.");
+        link.markLastHeartClaimed(reference);
+        player.sendSystemMessage(Component.literal("Keep your guide or discreetly destroy it when finished. ")
+            .append(Component.literal("[Destroy Last Heart guide]").withStyle(style->style.withColor(ChatFormatting.RED).withUnderlined(true).withClickEvent(
+                //? if >= 1.21.5 {
+                new net.minecraft.network.chat.ClickEvent.RunCommand("/superpower lastheart destroy")
+                //?} else {
+                /*new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,"/superpower lastheart destroy")
+                *///?}
+            ))));
+        return 1;
     }
 
     static long remainingMillis(Superpower power, WildLifeConfig config) {
@@ -241,7 +252,7 @@ public final class SuperpowerGuides {
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, holder, "For a gentle, supportive playstyle and looking after a partner.",
                     chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close. Linked players cannot directly damage each other."),
                     chapter("Making A Bond", "Look at a living non-red player within 16 blocks and press your Superpower key to bond. Sneak + power while looking at a new non-red player to change partner. If your partner becomes red, the link automatically ends."),
-                    chapter("Respawn Reunion", "After either partner respawns, both have 10 seconds to press their Superpower key and teleport to the other. Each may teleport once, without spending their normal power cooldown."),
+                    chapter("Respawn Reunion", "After either partner respawns, both have 10 seconds to click the private chat invitation and teleport to the other. Each may teleport once, without spending their normal power cooldown."),
                     chapter("Partner Dash", "While bonded, press the power key normally to dash toward your partner. They must be nearby and unobstructed. A link does not stack with another link."),
                     chapter("Healing Hug", "Both crouch while touching to heal each other by half a heart per second. Looking directly at your partner grants them Resistance I."),
                     chapter("Emergency Guard", "If either of you drops to 3 hearts or less, your remaining health may be redistributed evenly. This does not create health or guarantee survival from fatal hits."),

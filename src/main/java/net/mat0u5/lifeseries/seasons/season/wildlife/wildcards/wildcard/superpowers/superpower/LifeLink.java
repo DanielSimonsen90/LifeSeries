@@ -23,11 +23,13 @@ public class LifeLink extends Superpower {
     private final UUID holderId;
     private boolean lastHeartUnlocked, lastHeartClaimed, lastHeartNotified;
     private long lastHeartBuffUntil;
+    private net.minecraft.world.item.ItemStack issuedLastHeartBook;
     private UUID partnerId;
     private String partnerName;
     private String formerRedPartner;
     private long nextChange, nextHeal, nextHud, nextEmergency;
     private long dashUntil, reunionUntil;
+    private UUID reunionToken;
     private final Set<UUID> reunionUsed=new HashSet<>();
     private boolean wasConnected;
     private boolean wasHugging;
@@ -68,15 +70,23 @@ public class LifeLink extends Superpower {
             if(!link.usable(owner) || !eligible(other) || link.partnerRed()) continue;
             link.reunionUntil=SuperpowerCooldownService.deadline(10000);
             link.reunionUsed.clear();
-            for(ServerPlayer p:List.of(owner,other)) p.sendSystemMessage(Component.literal("Life Link: press your Superpower key within 10 seconds to reunite with your partner.").withStyle(net.minecraft.ChatFormatting.GREEN));
+            link.reunionToken=UUID.randomUUID();
+            for(ServerPlayer p:List.of(owner,other)) p.sendSystemMessage(Component.literal("Life Link: you have 10 seconds to reunite. ")
+                .append(Component.literal("[Teleport to partner]").withStyle(style->style.withColor(net.minecraft.ChatFormatting.GREEN).withUnderlined(true).withClickEvent(
+                    //? if >= 1.21.5 {
+                    new net.minecraft.network.chat.ClickEvent.RunCommand("/superpower reunion "+link.reunionToken)
+                    //?} else {
+                    /*new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,"/superpower reunion "+link.reunionToken)
+                    *///?}
+                ))));
         }
     }
-    public static boolean tryReunion(ServerPlayer player) {
+    public static boolean tryReunion(ServerPlayer player,String token) {
         if(!eligible(player)) return false;
         for(LifeLink link:LINKS.values()) {
             UUID id=player.getUUID();
             if(!id.equals(link.holderId) && !id.equals(link.partnerId)) continue;
-            if(SuperpowerCooldownService.now()>=link.reunionUntil || link.reunionUsed.contains(id)) continue;
+            if(link.reunionToken==null || !link.reunionToken.toString().equals(token) || SuperpowerCooldownService.now()>=link.reunionUntil || link.reunionUsed.contains(id)) continue;
             ServerPlayer owner=link.getPlayer(),other=link.partner();
             if(!link.usable(owner) || !eligible(other) || link.partnerRed()) continue;
             ServerPlayer target=id.equals(link.holderId)?other:owner;
@@ -134,7 +144,26 @@ public class LifeLink extends Superpower {
         }
     }
     public boolean canClaimLastHeart() { return lastHeartUnlocked && !lastHeartClaimed && eligible(getPlayer()); }
-    public void markLastHeartClaimed() { lastHeartClaimed=true; }
+    public void markLastHeartClaimed(net.minecraft.world.item.ItemStack book) { lastHeartClaimed=true; issuedLastHeartBook=book.copy(); }
+    public boolean destroyLastHeartBook(ServerPlayer player) {
+        if(!lastHeartClaimed || issuedLastHeartBook==null || !holderId.equals(player.getUUID())) return false;
+        var inventory=player.getInventory();
+        for(int i=0;i<inventory.getContainerSize();i++) {
+            var stack=inventory.getItem(i);
+            //? if >= 1.20.5 {
+            boolean matches=net.minecraft.world.item.ItemStack.isSameItemSameComponents(stack,issuedLastHeartBook);
+            //?} else {
+            /*boolean matches=net.minecraft.world.item.ItemStack.isSameItemSameTags(stack,issuedLastHeartBook);
+            *///?}
+            if(!matches) continue;
+            stack.shrink(1);
+            inventory.setChanged();
+            player.containerMenu.broadcastChanges();
+            issuedLastHeartBook=null;
+            return true;
+        }
+        return false;
+    }
     private boolean lastHeartReady(ServerPlayer owner) {
         return net.mat0u5.lifeseries.garden.GardenEventService.wildlife() && lastHeartUnlocked && partnerId==null && usable(owner)
             && SuperpowerCooldownService.now()>=cooldown;
@@ -176,7 +205,7 @@ public class LifeLink extends Superpower {
         }
         ServerPlayer old=partner();
         if(old!=null) old.sendSystemMessage(Component.literal("Your Life Link has ended."));
-        reunionUntil=0; reunionUsed.clear();
+        reunionUntil=0; reunionToken=null; reunionUsed.clear();
         formerRedPartner=null;
         partnerId=other.getUUID(); partnerName=other.getScoreboardName();
         LINKS.put(owner.getUUID(),this);
@@ -397,7 +426,7 @@ public class LifeLink extends Superpower {
         ServerPlayer owner=getPlayer(),other=partner();
         LINKS.remove(holderId,this);
         if(partnerId!=null && other!=null) other.sendSystemMessage(Component.literal("Your Life Link has ended."));
-        reunionUntil=0; reunionUsed.clear();
+        reunionUntil=0; reunionToken=null; reunionUsed.clear();
         partnerId=null; partnerName=null; dashUntil=0; dashPlayer=null; wasConnected=false; wasHugging=false; wasBedCrouching=false; lastBedPress=0;
         super.deactivate();
     }

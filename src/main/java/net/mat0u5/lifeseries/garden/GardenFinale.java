@@ -24,9 +24,11 @@ public final class GardenFinale {
     private final Set<ServerLevel> portalSearchAttempted = new HashSet<>();
     private long overworldTicks=0, lastTick;
     private boolean announced;
+    private long remainingGrace;
     public GardenFinale(MinecraftServer server,long began,GardenEventConfig.Finale settings,Map<UUID, Location> locations) {
         this.server=server; this.began=began; this.lastTick=began; this.locations=locations;
         graceTicks=settings.evacuationMinutes*1200L;
+        remainingGrace=graceTicks;
         shrinkTicks=settings.shrinkDurationMinutes*1200L;
         minimum=settings.minimumSize;
         for(ServerLevel level:server.getAllLevels()) {
@@ -51,10 +53,12 @@ public final class GardenFinale {
         long delta=Math.max(0,elapsed-lastTick);
         lastTick=elapsed;
         observe();
+        remainingGrace=Math.max(0,began+graceTicks-elapsed);
         if(!away.isEmpty()) {
             //? if >= 1.21.9 {
             for(ServerLevel level:initial.keySet())
-                if(level.dimension()!=Level.OVERWORLD && elapsed>=began+graceTicks)
+                if(level.dimension()!=Level.OVERWORLD && elapsed>=began+graceTicks
+                    && away.values().stream().anyMatch(location->location.dimension().equals(level.dimension())))
                     shrink(level,elapsed-began-graceTicks);
             //?}
             return;
@@ -96,8 +100,14 @@ public final class GardenFinale {
         if(level.dimension()==Level.NETHER) {
             BlockPos portal=portals.get(level);
             if(portalSearchAttempted.add(level) || portal!=null && !level.getBlockState(portal).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
-                portal=findPortal(level,start);
-                if(portal!=null) portals.put(level,portal);
+                try {
+                    portal=findPortal(level,start);
+                    if(portal!=null) portals.put(level,portal);
+                } catch(Exception ex) {
+                    net.mat0u5.lifeseries.LifeSeries.LOGGER.warn("Garden portal lookup failed; continuing border shrink",ex);
+                    portal=null;
+                    portals.remove(level);
+                }
             }
             if(portal!=null) {
             double margin=target/2;
@@ -108,6 +118,19 @@ public final class GardenFinale {
         }
         double size=start.size()+(target-start.size())*fraction;
         if(Math.abs(border.getSize()-size)>0.00001) border.setSize(size);
+        // Explicitly refresh dimension border on clients in case native listeners miss changes.
+        //? if >= 1.21.9 {
+        if(ticks%20==0) for(var player:PlayerUtils.getAllPlayers()) {
+            if(((net.mat0u5.lifeseries.utils.interfaces.IPlayer)player).ls$getServerLevel()==level)
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket(border));
+        }
+        //?}
     }
-    public String status() { return !away.isEmpty()?"Evacuating dimensions ("+away.size()+" remaining)":"Overworld border shrinking"; }
+    public String status() {
+        if(away.isEmpty()) return "Overworld border shrinking";
+        StringBuilder text=new StringBuilder("Evacuating dimensions ("+away.size()+" remaining; grace "+(remainingGrace+19)/20+"s)");
+        for(ServerLevel level:initial.keySet()) if(level.dimension()!=Level.OVERWORLD)
+            text.append(" | ").append(level.dimension()).append(": ").append(Math.round(level.getWorldBorder().getSize())).append(" blocks");
+        return text.toString();
+    }
 }

@@ -229,8 +229,23 @@ public class WildLifeCommands extends CustomCommand {
         dispatcher.register(
             literal("superpower")
                 .requires(source -> PermissionManager.isAdmin(source) || (LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer() != null))
+                .then(literal("reunion").requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null)
+                    .then(argument("token", StringArgumentType.word()).executes(context -> {
+                        if(checkBanned(context.getSource())) return 0;
+                        ServerPlayer player=context.getSource().getPlayer();
+                        if(net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.tryReunion(player,StringArgumentType.getString(context,"token"))) return 1;
+                        player.sendSystemMessage(Component.literal("This reunion invitation is no longer available."));
+                        return 0;
+                    })))
                 .then(literal("lastheart").requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null)
-                    .executes(context -> checkBanned(context.getSource()) ? 0 : SuperpowerGuides.claimLastHeart(context.getSource().getPlayer())))
+                    .executes(context -> checkBanned(context.getSource()) ? 0 : SuperpowerGuides.claimLastHeart(context.getSource().getPlayer()))
+                    .then(literal("destroy").executes(context -> {
+                        if(checkBanned(context.getSource())) return 0;
+                        ServerPlayer player=context.getSource().getPlayer();
+                        boolean removed=SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.destroyLastHeartBook(player);
+                        player.sendSystemMessage(Component.literal(removed?"Your guide has been destroyed.":"Your guide was not found in your inventory."));
+                        return removed?1:0;
+                    })))
                 .then(literal("guide")
                     .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer() != null)
                     .executes(context -> checkBanned(context.getSource()) ? 0 : SuperpowerGuides.claim(context.getSource().getPlayer())))
