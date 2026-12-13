@@ -227,9 +227,20 @@ public class WildLifeTriviaHandler extends TriviaHandler {
 
     public void answeredCorrect() {
         super.answeredCorrect();
-        TaskScheduler.scheduleTask(145, this::spawnItemForPlayer);
-        TaskScheduler.scheduleTask(170, this::spawnItemForPlayer);
-        TaskScheduler.scheduleTask(198, this::spawnItemForPlayer);
+        List<String> rewardTiers = new ArrayList<>();
+        ServerPlayer boundPlayer=bot.serverData.getBoundPlayer();
+        if(boundPlayer!=null) {
+            int highest=Math.max(1,Math.min(3,difficulty));
+            int guaranteed=highest==1?3:1+boundPlayer.getRandom().nextInt(2);
+            for(int i=0;i<guaranteed;i++) rewardTiers.add(rewardTier(highest));
+            while(rewardTiers.size()<3) rewardTiers.add(rewardTier(1+boundPlayer.getRandom().nextInt(highest-1)));
+            Collections.shuffle(rewardTiers);
+            int[] delays={145,170,198};
+            for(int i=0;i<3;i++) {
+                String tier=rewardTiers.get(i);
+                TaskScheduler.scheduleTask(delays[i],()->spawnItemForPlayer(tier));
+            }
+        }
         TaskScheduler.scheduleTask(213, this::blessPlayer);
         TaskScheduler.scheduleTask(72, () -> {
             ModifiableSound.WILDLIFE_TRIVIA_CORRECT.playWithSource(PlayerUtils.getAllPlayers(), bot, SoundSource.NEUTRAL, 1f, 1);
@@ -428,7 +439,9 @@ public class WildLifeTriviaHandler extends TriviaHandler {
         player.sendSystemMessage(Component.empty());
     }
 
-    public void spawnItemForPlayer() {
+    public void spawnItemForPlayer() { spawnItemForPlayer(rewardTier(difficulty)); }
+
+    private void spawnItemForPlayer(String tier) {
         if (bot.level().isClientSide()) return;
         if (itemSpawner == null) return;
         if (bot.serverData.getBoundPlayer() == null) return;
@@ -444,21 +457,29 @@ public class WildLifeTriviaHandler extends TriviaHandler {
             vector = relativeTargetPos.normalize().scale(0.3).add(0,0.1,0);
         }
 
-        List<ItemStack> lootTableItems = ItemSpawner.getRandomItemsFromLootTable(server, (ServerLevel) bot.level(), bot.serverData.getBoundPlayer(), IdentifierHelper.of("lifeseriesdynamic", "trivia_reward_loottable_"+rewardTier()), false);
+        List<ItemStack> lootTableItems = ItemSpawner.getRandomItemsFromLootTable(server, (ServerLevel) bot.level(), bot.serverData.getBoundPlayer(), IdentifierHelper.of("lifeseriesdynamic", "trivia_reward_loottable_"+tier), false);
         if (!lootTableItems.isEmpty()) {
             for (ItemStack item : lootTableItems) {
-                ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel) bot.level(), pos, item, bot.serverData.getBoundPlayer(), vector);
+                spawnReward(item,pos,vector);
             }
         }
         else {
-            ItemSpawner fallback=tierSpawners.get(rewardTier());
+            ItemSpawner fallback=tierSpawners.get(tier);
             ItemStack randomItem = fallback==null?null:fallback.getRandomItem();
             if(randomItem==null) return;
-            ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel) bot.level(), pos, randomItem, bot.serverData.getBoundPlayer(), vector);
+            spawnReward(randomItem,pos,vector);
         }
     }
 
-    private String rewardTier() { return difficulty>=3?"hard":difficulty==2?"normal":"easy"; }
+    private void spawnReward(ItemStack item,Vec3 pos,Vec3 vector) {
+        ServerPlayer player=bot.serverData.getBoundPlayer();
+        if(player==null) return;
+        ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel)bot.level(),pos,item,player,vector);
+        //? if >= 1.21 {
+        if(item.is(Items.MACE)) ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel)bot.level(),pos,new ItemStack(Items.WIND_CHARGE,16),player,vector);
+        //?}
+    }
+    private static String rewardTier(int difficulty) { return difficulty>=3?"hard":difficulty==2?"normal":"easy"; }
     private static void addTierItem(ItemStack item,int weight) {
         itemSpawner.addItem(item,weight);
         String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
