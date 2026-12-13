@@ -232,7 +232,6 @@ public class TextHud {
 
         long pressedAgo = System.currentTimeMillis() - lastPressedSuperpowerKey;
         boolean keyPressed = pressedAgo < 500;
-        if (pressedAgo > 6000) return 0;
 
         Component timerText = TextUtils.formatLoosely("{}Superpower cooldown:§f {}", (keyPressed?"§c§n":"§7") , Time.millis(millisLeft).format());
 
