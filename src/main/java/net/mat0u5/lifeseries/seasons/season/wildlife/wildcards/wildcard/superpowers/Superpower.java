@@ -66,6 +66,7 @@ public abstract class Superpower {
     /** Notify once when the assigned guide becomes available. */
     public void tickGuideReminder() {
         if (guideReadyAnnounced || !getSuperpower().isGardenPower()) return;
+        if(this instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.assignedAsLastHeart()) return;
         ServerPlayer player = getPlayer();
         WildLifeConfig config = WildLifeConfig.get();
         if (!SuperpowerGuides.canNotify(player, this, config)) return;

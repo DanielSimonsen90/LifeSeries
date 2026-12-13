@@ -38,6 +38,7 @@ public final class SuperpowerGuides {
         if (power == null || !power.getSuperpower().isGardenPower()) {
             return fail(player, "You do not have an assigned Garden superpower.");
         }
+        if(power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.assignedAsLastHeart()) return claimLastHeart(player);
         long remaining = remainingMillis(power, config);
         if (remaining > 0) {
             return fail(player, "Your guide unlocks in " + countdown(remaining) + ". Try experimenting first!");
@@ -53,7 +54,11 @@ public final class SuperpowerGuides {
     public static int claimLastHeart(ServerPlayer player) {
         if(player==null || !(SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link)
             || !link.canClaimLastHeart()) return player==null?0:fail(player,"Guide unavailable.");
-        Guide guide=guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
+        Guide guide=link.assignedAsLastHeart()?guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength lies in your own heart.",
+            chapter("Introduction","You received Last Heart instead of Life Link. You fight independently, without a partner."),
+            chapter("Survival","If you are missing at least 2 hearts, press power to heal 2 hearts and gain Resistance II for 10s. A fatal hit can also leave you with 1 heart. Both share a 90s cooldown."),
+            chapter("Last Heart Dash","Press power to dash where you look. If healing is needed and ready, it takes priority. Otherwise, dash as usual. Dash and survival have separate cooldowns.")):
+            guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
             chapter("A New Choice","Look at a living player and press power to bond. While unlinked, press power while looking away from players to dash or heal."),
             chapter("Survival","If you are missing at least 2 hearts, press power to heal 2 hearts and gain Resistance II for 10s. A fatal hit can also leave you with 1 heart. Both share a 90s cooldown."),
             chapter("Last Heart Dash","While unlinked, press power to dash where you look. If healing is needed and ready, it takes priority. Otherwise, dash as usual. Dash and survival have separate cooldowns."),

@@ -21,6 +21,7 @@ public class LifeLink extends Superpower {
     // All state is scoped to the current assignment; only guard redistributes health.
     private static final Map<UUID, LifeLink> LINKS = new HashMap<>();
     private final UUID holderId;
+    private final boolean assignedAsLastHeart;
     private boolean lastHeartUnlocked, lastHeartClaimed, lastHeartNotified;
     private long lastHeartBuffUntil;
     private net.minecraft.world.item.ItemStack issuedLastHeartBook;
@@ -41,7 +42,13 @@ public class LifeLink extends Superpower {
     private ServerLevel soloDashLevel;
     private Vec3 soloDashDirection;
 
-    public LifeLink(ServerPlayer player) { super(player); holderId=player.getUUID(); }
+    public LifeLink(ServerPlayer player) {
+        super(player);
+        holderId=player.getUUID();
+        assignedAsLastHeart=net.mat0u5.lifeseries.garden.GardenEventService.wildlife() && ((IPlayer)player).ls$isOnLastLife(false);
+        lastHeartUnlocked=assignedAsLastHeart;
+    }
+    public boolean assignedAsLastHeart() { return assignedAsLastHeart; }
     @Override public Superpowers getSuperpower() { return Superpowers.LIFE_LINK; }
     private static int millis(int seconds) { return (int)Math.min(Integer.MAX_VALUE, Math.max(1L,seconds)*1000L); }
     @Override public int getCooldownMillis() { return millis(WildLifeConfig.get().SUPERPOWER_COOLDOWN_LIFE_LINK.get()); }
@@ -136,8 +143,8 @@ public class LifeLink extends Superpower {
         if(net.mat0u5.lifeseries.garden.GardenEventService.finale() && ((IPlayer)owner).ls$isOnLastLife(false)) lastHeartUnlocked=true;
         if(lastHeartUnlocked && !lastHeartNotified) {
             lastHeartNotified=true;
-            owner.sendSystemMessage(Component.literal("SECRET — Read discreetly").withStyle(net.minecraft.ChatFormatting.YELLOW,net.minecraft.ChatFormatting.BOLD));
-            owner.sendSystemMessage(Component.literal("An alternative to your Life Link has awakened. Quietly claim your guide when your partner isn't watching. ")
+            if(!assignedAsLastHeart) owner.sendSystemMessage(Component.literal("SECRET — Read discreetly").withStyle(net.minecraft.ChatFormatting.YELLOW,net.minecraft.ChatFormatting.BOLD));
+            owner.sendSystemMessage(Component.literal(assignedAsLastHeart?"You received Last Heart instead of Life Link. ":"An alternative to your Life Link has awakened. Quietly claim your guide when your partner isn't watching. ")
                 .append(Component.literal("[Claim Last Heart guide]").withStyle(style->style.withColor(net.minecraft.ChatFormatting.GOLD).withUnderlined(true).withClickEvent(
                     //? if >= 1.21.5 {
                     new net.minecraft.network.chat.ClickEvent.RunCommand("/superpower lastheart")
@@ -227,7 +234,7 @@ public class LifeLink extends Superpower {
         updateUnlock(owner);
         if(partnerId==null || owner.isShiftKeyDown()) {
             Entity aimed=PlayerUtils.getEntityLookingAt(owner,16);
-            if(aimed instanceof ServerPlayer) return select(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
+            if(!assignedAsLastHeart && aimed instanceof ServerPlayer) return select(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
             if(partnerId==null && lastHeartUnlocked) {
                 if(owner.getMaxHealth()-owner.getHealth()>=4.0f && lastHeartReady(owner)) return useLastHeart(owner);
                 return soloDash(owner);
