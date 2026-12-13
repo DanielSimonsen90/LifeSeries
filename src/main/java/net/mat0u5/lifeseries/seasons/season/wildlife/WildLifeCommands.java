@@ -61,13 +61,13 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public List<String> getNonAdminCommands() {
-        return List.of("snail", "egguh", "superpower");
+        return List.of("snail", "superpower");
     }
 
     @Override
     public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("egguh")
-                .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null)
+                .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null && SuperpowersWildcard.getAssignedSuperpowerInstance(source.getPlayer()) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh)
                 .then(literal("approve").then(argument("request", StringArgumentType.word())
                         .executes(context -> net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.respondToRequest(context.getSource().getPlayer(), StringArgumentType.getString(context,"request"), true))))
                 .then(literal("deny").then(argument("request", StringArgumentType.word())

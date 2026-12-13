@@ -399,6 +399,10 @@ public class BoogeymanCommand extends CustomCommand {
 
         sendCommandFeedback(source, ModifiableText.BOOGEYMAN_RANDOMIZE.get());
 
+        if(net.mat0u5.lifeseries.garden.GardenEventService.active()) {
+            try { return net.mat0u5.lifeseries.garden.GardenEventService.roll()?1:0; }
+            catch(Exception e) { source.sendFailure(Component.literal(e.getMessage())); return 0; }
+        }
         bm.resetBoogeymen();
         bm.prepareToChooseBoogeymen();
 

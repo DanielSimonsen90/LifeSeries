@@ -13,7 +13,6 @@ public final class GardenEventConfig {
     private static final Path FILE = Path.of("config", "lifeseries", "garden-event.json");
     public String eventName = "Garden Life";
     public Map<String, Player> players = new LinkedHashMap<>();
-    private Soulmates soulmates; // legacy input only; migrated into Double Life
     public Boogeyman boogeyman = new Boogeyman();
     public Map<String, Preset> sessions = defaults();
 
@@ -98,23 +97,44 @@ public final class GardenEventConfig {
         if(!Files.exists(FILE)) { GardenEventConfig c=new GardenEventConfig(); c.save(); return c; }
         GardenEventConfig c=GSON.fromJson(Files.readString(FILE),GardenEventConfig.class);
         if(c==null) throw new IllegalArgumentException("Empty event config");
-        c.migrate(); c.validate(); return c;
-    }
-    private void migrate() {
-        if(sessions==null) return;
-        Preset dl=sessions.get("doublelife"), wl=sessions.get("wildlife"), ll=sessions.get("lastlife");
-        if(dl!=null && dl.soulmates==null) dl.soulmates=soulmates==null?new Soulmates():soulmates;
-        soulmates=null;
-        if(dl!=null && dl.wildcards!=null && dl.wildcards.isEmpty()) dl.wildcards=null;
-        if(ll!=null && ll.wildcards!=null && ll.wildcards.isEmpty()) ll.wildcards=null;
-        if(wl!=null && wl.finale==null) { wl.finale=new Finale(); wl.finale.automatic=false; }
-        if(players!=null) for(Player p:players.values()) if(p!=null) {
-            if(p.superpower==null) p.superpower="random";
-            if(p.snailName==null) p.snailName="default";
-        }
+        c.validate(); return c;
     }
     public GardenEventConfig copy() { return GSON.fromJson(GSON.toJson(this),GardenEventConfig.class); }
-    public String overview() { return GSON.toJson(this); }
+    public String overview() {
+        List<String> lines=new ArrayList<>();
+        lines.add(eventName+" | "+players.size()+" registered players");
+        lines.add("Boogeyman: "+boogeyman.blacklistedPlayers.size()+" excluded, "+boogeyman.selectionCounts.size()+" history entries");
+        for(var e:sessions.entrySet()) {
+            Preset p=e.getValue();
+            lines.add(e.getKey()+": "+(p.startingLives!=null?p.startingLives:p.minimumLives+"-"+p.maximumLives)+" lives; boogeyman "+(p.boogeyman.enabled?p.boogeyman.activationMinute+"m":"off")+"; finale "+(p.finale.automatic?p.finale.activationMinute+"m":"manual"));
+        }
+        lines.add("Details: config info players | boogeyman | doublelife | lastlife | wildlife");
+        return String.join("\n",lines);
+    }
+    public String details(String section) {
+        if(section.equals("players")) return GSON.toJson(players);
+        if(section.equals("boogeyman")) return GSON.toJson(boogeyman);
+        if(sessions.containsKey(section)) return GSON.toJson(sessions.get(section));
+        throw new IllegalArgumentException("Unknown config section");
+    }
+    public static String changes(GardenEventConfig before,GardenEventConfig after) {
+        if(before==null) return "Configuration loaded.";
+        List<String> lines=new ArrayList<>();
+        diff("",GSON.toJsonTree(before),GSON.toJsonTree(after),lines);
+        return lines.isEmpty()?"No configuration changes.":"Configuration changes:\n"+String.join("\n",lines);
+    }
+    private static void diff(String path,com.google.gson.JsonElement before,com.google.gson.JsonElement after,List<String> lines) {
+        if(Objects.equals(before,after)) return;
+        if(before!=null && after!=null && before.isJsonObject() && after.isJsonObject()) {
+            Set<String> keys=new LinkedHashSet<>(before.getAsJsonObject().keySet());
+            keys.addAll(after.getAsJsonObject().keySet());
+            for(String key:keys) diff(path.isEmpty()?key:path+"."+key,before.getAsJsonObject().get(key),after.getAsJsonObject().get(key),lines);
+        } else if(before!=null && after!=null && before.isJsonArray() && after.isJsonArray() && before.getAsJsonArray().size()==after.getAsJsonArray().size()) {
+            for(int i=0;i<before.getAsJsonArray().size();i++) diff(path+"["+i+"]",before.getAsJsonArray().get(i),after.getAsJsonArray().get(i),lines);
+        } else {
+            lines.add(path+": "+(before==null?"(new)":before.toString())+" -> "+(after==null?"(removed)":after.toString()));
+        }
+    }
     public void save() throws IOException {
         validate(); Files.createDirectories(FILE.getParent());
         Path tmp=Files.createTempFile(FILE.getParent(),"garden-event-",".tmp");

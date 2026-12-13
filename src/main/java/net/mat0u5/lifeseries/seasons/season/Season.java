@@ -345,7 +345,7 @@ public abstract class Season {
     }
 
     public void sendSetSeasonPacket(ServerPlayer player) {
-        SimplePackets.SEASON_INFO.sendToClient(List.of(currentSeason.getSeason().getId(), currentSeason.getAdminCommands(), currentSeason.getNonAdminCommands()), player);
+        SimplePackets.SEASON_INFO.sendToClient(List.of(currentSeason.getSeason().getId(), PermissionManager.isAdmin(player)?currentSeason.getAdminCommands():"", currentSeason.getNonAdminCommands()), player);
     }
 
     public void reloadPlayers() {

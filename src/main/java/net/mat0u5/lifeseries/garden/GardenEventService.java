@@ -28,7 +28,7 @@ public final class GardenEventService {
     private static String series;
     private static GardenEventConfig config;
     private static GardenEventScheduler scheduler;
-    private static boolean initialRolled, finale, warned;
+    private static boolean initialRolled, finale, warned, rolling;
     private static long lastRoll;
     private static GardenFinale finaleController;
     private static final Map<UUID,String> participants=new HashMap<>();
@@ -45,13 +45,15 @@ public final class GardenEventService {
         if(config==null) config=GardenEventConfig.load();
         return config;
     }
-    public static void reload() throws Exception {
+    public static String reload() throws Exception {
         GardenEventConfig candidate=GardenEventConfig.load();
         if(active() && wildlife() && candidate.sessions.get(series).triviaQuestions!=null
                 && TriviaQuestionPacks.getFolder(candidate.sessions.get(series).triviaQuestions)==null)
             throw new IllegalArgumentException("Invalid trivia pack");
+        String changes=GardenEventConfig.changes(config,candidate);
         config=candidate;
         if(wildlife()) for(ServerPlayer p:PlayerUtils.getAllPlayers()) personalize(p);
+        return changes;
     }
     public static String addPlayers(Collection<ServerPlayer> players) throws Exception {
         GardenEventConfig candidate=config().copy();
@@ -84,14 +86,15 @@ public final class GardenEventService {
         if(p==null) throw new IllegalArgumentException("Unknown series");
         if(id.equals("wildlife") && p.triviaQuestions!=null && TriviaQuestionPacks.getFolder(p.triviaQuestions)==null)
             throw new IllegalArgumentException("Missing or incomplete trivia pack");
-        if(!LifeSeries.getSeason().getId().equals(id)) new LifeSeriesCommand().setSeasonFinal(source,id,"");
+        if(!LifeSeries.getSeason().getId().equals(id)) new LifeSeriesCommand().setSeasonFinal(source,id,"-noGui");
         if(!LifeSeries.getSeason().getId().equals(id)) throw new IllegalStateException("Season switch failed");
         ownerServer=server; session=currentSession; series=id; scheduler=new GardenEventScheduler();
-        initialRolled=false; finale=false; warned=false; participants.clear(); finaleController=null; lastRoll=-1; previous=Set.of();
+        initialRolled=false; rolling=false; finale=false; warned=false; participants.clear(); finaleController=null; lastRoll=-1; previous=Set.of();
         try {
             seasonConfig.BOOGEYMAN.set(p.boogeyman.enabled);
             seasonConfig.BOOGEYMAN_INFINITE.set(false);
-            seasonConfig.LIVES_RANDOMIZE.set(true);
+            seasonConfig.LIVES_RANDOMIZE.set(p.startingLives==null);
+            if(p.startingLives!=null) seasonConfig.DEFAULT_LIVES.set(p.startingLives);
             seasonConfig.LIVES_RANDOMIZE_MIN.set(p.startingLives!=null?p.startingLives:p.minimumLives);
             seasonConfig.LIVES_RANDOMIZE_MAX.set(p.startingLives!=null?p.startingLives:p.maximumLives);
             seasonConfig.LIVES_RANDOMIZE_CUSTOMAVG.set(false);
@@ -107,6 +110,11 @@ public final class GardenEventService {
                 if(p.triviaQuestions!=null) WildLifeConfig.get().WILDCARD_TRIVIA_QUESTION_PACK.set(p.triviaQuestions);
                 for(ServerPlayer player:PlayerUtils.getAllPlayers()) personalize(player);
             }
+            livesManager.reload();
+            for(ServerPlayer player:PlayerUtils.getAllFunctioningPlayers()) {
+                if(p.startingLives!=null) livesManager.setPlayerLives(player,p.startingLives);
+                else livesManager.resetPlayerLife(player);
+            }
             currentSession.setSessionLength(Time.infinite());
             if(!currentSession.sessionStart()) throw new IllegalStateException("Native session start failed");
         } catch(Exception e) { clear(); throw e; }
@@ -114,7 +122,7 @@ public final class GardenEventService {
     }
     public static void clear() {
         session=null; ownerServer=null; series=null; scheduler=null; config=null;
-        finale=false; previous=Set.of(); finaleController=null; participants.clear();
+        finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear();
         SuperpowersWildcard.preAssignedSuperpowers.clear();
     }
     public static void stop() { requireActive(); currentSession.sessionEnd(); clear(); }
@@ -237,6 +245,20 @@ public final class GardenEventService {
         return groups;
     }
     public static boolean roll() throws Exception {
+        requireActive();
+        if(rolling || !currentSession.statusStarted() || hasActiveRoll() || !preset().boogeyman.enabled || initialRolled && !finale) return false;
+        if(lastRoll>=0 && elapsed()-lastRoll<1200L*finaleSettings().rerollIntervalMinutes || groups().isEmpty()) return false;
+        rolling=true;
+        currentSeason.boogeymanManager.prepareGardenRoll();
+        return true;
+    }
+    public static boolean rolling() { return active() && rolling; }
+    public static boolean completeRoll() throws Exception {
+        if(!rolling()) return false;
+        rolling=false;
+        return selectRoll();
+    }
+    private static boolean selectRoll() throws Exception {
         requireActive();
         if(!currentSession.statusStarted() || hasActiveRoll() || !preset().boogeyman.enabled) return false;
         if(initialRolled && !finale) return false;
