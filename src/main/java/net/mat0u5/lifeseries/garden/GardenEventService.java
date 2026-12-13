@@ -152,7 +152,10 @@ public final class GardenEventService {
         }
     }
     public static void clear() {
-        if(active()) for(ServerPlayer player:PlayerUtils.getAllPlayers()) net.mat0u5.lifeseries.network.packets.simple.SimplePackets.EVACUATION_HUD.sendToClient("",player);
+        if(active()) for(ServerPlayer player:PlayerUtils.getAllPlayers()) {
+            net.mat0u5.lifeseries.network.packets.simple.SimplePackets.EVACUATION_HUD.sendToClient("",player);
+            net.mat0u5.lifeseries.network.packets.simple.SimplePackets.GARDEN_BOOGEYMAN_HUD.sendToClient("",player);
+        }
         session=null; ownerServer=null; series=null; scheduler=null; config=null;
         finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear(); locations.clear(); pendingWildcards.clear(); wildcardAnimation=false;
         SuperpowersWildcard.preAssignedSuperpowers.clear();
@@ -321,7 +324,7 @@ public final class GardenEventService {
                 curse.gardenWarned=true;
                 player.sendSystemMessage(Component.literal("Boogeyman curse: "+(seconds/60)+"m "+(seconds%60)+"s left! Fail to cure it and you become red.").withStyle(net.minecraft.ChatFormatting.RED));
             }
-            PlayerUtils.displayMessageToPlayer(player,Component.literal(String.format(Locale.ROOT,"Boogeyman curse: %d:%02d",seconds/60,seconds%60)).withStyle(net.minecraft.ChatFormatting.RED),25);
+
         }
     }
     private static boolean hasActiveRoll() {
@@ -407,7 +410,19 @@ public final class GardenEventService {
         try {
             long ticks=elapsed();
             trackParticipants();
-            if(ticks%20==0) for(var curse:new ArrayList<>(currentSeason.boogeymanManager.boogeymen)) tickCurse(curse);
+            if(ticks%20==0) {
+                for(var curse:new ArrayList<>(currentSeason.boogeymanManager.boogeymen)) tickCurse(curse);
+                for(ServerPlayer player:PlayerUtils.getAllPlayers()) {
+                    String state="";
+                    for(var curse:currentSeason.boogeymanManager.boogeymen) {
+                        if(!curse.uuid.equals(player.getUUID()) || curse.gardenDeadline<0 || curse.cured || curse.failed || curse.died) continue;
+                        long seconds=Math.max(0,(curse.gardenDeadline-ticks+19)/20);
+                        state=String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
+                        break;
+                    }
+                    net.mat0u5.lifeseries.network.packets.simple.SimplePackets.GARDEN_BOOGEYMAN_HUD.sendToClient(state,player);
+                }
+            }
             if(ticks>2400 && finishIfWinner()) return;
             if(wildlife()&&!finale) {
                 scheduler.tick(ticks,preset().wildcards,GardenEventService::queueWildcard);
