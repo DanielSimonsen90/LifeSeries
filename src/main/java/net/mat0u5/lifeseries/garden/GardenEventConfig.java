@@ -30,6 +30,7 @@ public final class GardenEventConfig {
     }
     public static final class Preset {
         public Integer startingLives;
+        public double lifeAssignmentMinute = 1.0;
         public Integer minimumLives;
         public Integer maximumLives;
         public String triviaQuestions;
@@ -80,7 +81,7 @@ public final class GardenEventConfig {
         for(String n:boogeyman.blacklistedPlayers) require(name(n),"Invalid blacklist entry");
         for(var e:boogeyman.selectionCounts.entrySet()) require(name(e.getKey()) && e.getValue()!=null && e.getValue()>=0,"Invalid selection count");
         for(String id:List.of("doublelife","lastlife","wildlife")) {
-            Preset p=sessions.get(id); require(p!=null && p.boogeyman!=null && p.boogeyman.activationMinute>=0 && p.boogeyman.curseDurationMinutes>0 && p.finale!=null && (!id.equals("wildlife") || p.wildcards!=null),"Invalid session preset");
+            Preset p=sessions.get(id); require(p!=null && p.boogeyman!=null && p.boogeyman.activationMinute>=0 && Double.isFinite(p.lifeAssignmentMinute) && p.lifeAssignmentMinute>=0 && p.boogeyman.curseDurationMinutes>0 && p.finale!=null && (!id.equals("wildlife") || p.wildcards!=null),"Invalid session preset");
             if(id.equals("lastlife")) require(p.minimumLives!=null && p.maximumLives!=null && p.minimumLives>=1 && p.maximumLives>=p.minimumLives,"Invalid life range");
             else require(p.startingLives!=null && p.startingLives>=1,"Invalid starting lives");
             int previous=-1; Set<Wildcards> seen=new HashSet<>();

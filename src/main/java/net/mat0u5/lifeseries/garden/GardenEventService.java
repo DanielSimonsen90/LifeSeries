@@ -36,6 +36,7 @@ public final class GardenEventService {
     private GardenEventService() {}
 
     public static boolean active() { return session != null && session == currentSession && ownerServer == server; }
+    public static Integer fixedStartingLives() { return active()?preset().startingLives:null; }
     public static boolean wildlife() { return active() && "wildlife".equals(series); }
     public static boolean finale() { return active() && finale; }
     private static GardenEventConfig.Preset preset() { return config.sessions.get(series); }
@@ -95,7 +96,8 @@ public final class GardenEventService {
             seasonConfig.BOOGEYMAN_INFINITE.set(false);
             seasonConfig.BOOGEYMAN_ADVANCED_DEATHS.set(false);
             seasonConfig.BOOGEYMAN_STEAL_LIFE.set(false);
-            seasonConfig.LIVES_RANDOMIZE.set(p.startingLives==null);
+            seasonConfig.LIVES_RANDOMIZE.set(true);
+            seasonConfig.LIVES_RANDOMIZE_MINUTE.set(p.lifeAssignmentMinute);
             if(p.startingLives!=null) seasonConfig.DEFAULT_LIVES.set(p.startingLives);
             seasonConfig.LIVES_RANDOMIZE_MIN.set(p.startingLives!=null?p.startingLives:p.minimumLives);
             seasonConfig.LIVES_RANDOMIZE_MAX.set(p.startingLives!=null?p.startingLives:p.maximumLives);
@@ -114,8 +116,7 @@ public final class GardenEventService {
             }
             livesManager.reload();
             for(ServerPlayer player:PlayerUtils.getAllFunctioningPlayers()) {
-                if(p.startingLives!=null) livesManager.setPlayerLives(player,p.startingLives);
-                else livesManager.resetPlayerLife(player);
+                livesManager.setPlayerLives(player,10);
             }
             currentSession.setSessionLength(Time.infinite());
             if(!currentSession.sessionStart()) throw new IllegalStateException("Native session start failed");
