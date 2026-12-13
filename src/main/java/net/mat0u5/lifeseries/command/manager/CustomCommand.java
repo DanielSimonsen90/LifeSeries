@@ -41,6 +41,7 @@ public abstract class CustomCommand extends Command {
 		cache = List.of(
 				new LifeSeriesCommand()
 				,new SessionCommand()
+                ,new GardenEventCommand()
 				,new LivesCommand()
 				,new ClaimKillCommand()
 				,new BoogeymanCommand()

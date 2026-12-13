@@ -145,6 +145,7 @@ public class Session {
     }
 
     public void sessionEnd() {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) net.mat0u5.lifeseries.garden.GardenEventService.clear();
         SessionTranscript.sessionEnd();
         if (status != SessionStatus.FINISHED && status != SessionStatus.NOT_STARTED) {
             SessionTranscript.onSessionEnd();
@@ -422,6 +423,7 @@ public class Session {
         }
         fullPassedTime = passedTime.copy();
         DatapackIntegration.setSessionTimePassed(getPassedTime());
+        net.mat0u5.lifeseries.garden.GardenEventService.tick();
 
         if (passedTime.isLargerThan(sessionLength)) {
             sessionEnd();

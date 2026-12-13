@@ -50,6 +50,7 @@ public class BoogeymanManager {
     public boolean boogeymanListChanged = false;
 
     public void addSessionActions() {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) return;
         if (!BOOGEYMAN_ENABLED.get()) return;
         currentSession.addSessionActionIfTime(
             new SessionAction.Invisible(Time.minutes(BOOGEYMAN_CHOOSE_MINUTE.get()-5), "Boogeyman 5 minute warning") {
@@ -480,6 +481,7 @@ public class BoogeymanManager {
     }
 
     public void onPlayerFinishJoining(ServerPlayer player) {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) return;
         if (!BOOGEYMAN_ENABLED.get()) return;
         if (!boogeymanChosen) return;
         if (rolledPlayers.contains(player.getUUID())) return;

@@ -185,6 +185,7 @@ public class WildLife extends Season {
     @Override
     public void addSessionActions() {
         super.addSessionActions();
+        if (net.mat0u5.lifeseries.garden.GardenEventService.wildlife()) return;
         currentSession.addSessionActionIfTime(
                 new SessionAction.Invisible(Time.minutes(WildcardManager.ACTIVATE_WILDCARD_MINUTE.get()-2), "Wildcard activate 2 minute warning") {
                     @Override

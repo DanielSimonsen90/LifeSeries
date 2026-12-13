@@ -96,6 +96,7 @@ public class WildcardManager {
     }
 
     public static void onPlayerFinishJoining(ServerPlayer player) {
+        net.mat0u5.lifeseries.garden.GardenEventService.personalize(player);
         if (isActiveWildcard(Wildcards.SUPERPOWERS) && !SuperpowersWildcard.hasPower(player) && ((IPlayer) player).ls$isAlive()) {
             SuperpowersWildcard.rollRandomSuperpowers(new ArrayList<>(List.of(player)));
         }
@@ -266,6 +267,7 @@ public class WildcardManager {
     }
 
     public static void onSessionStart() {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.wildlife()) return;
         if (currentSession.isFinale()) {
             chosenWildcard = Wildcards.CALLBACK;
         }

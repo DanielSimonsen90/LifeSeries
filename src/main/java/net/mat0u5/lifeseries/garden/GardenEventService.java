@@ -1,0 +1,244 @@
+package net.mat0u5.lifeseries.garden;
+
+import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.command.LifeSeriesCommand;
+import net.mat0u5.lifeseries.seasons.session.Session;
+import net.mat0u5.lifeseries.seasons.season.doublelife.*;
+import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.*;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.*;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionPacks;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
+import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
+import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
+import net.mat0u5.matlib.utils.other.Time;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import java.util.*;
+
+import static net.mat0u5.lifeseries.LifeSeries.*;
+import static net.mat0u5.matlib.MatLib.server;
+
+public final class GardenEventService {
+    private static Session session;
+    private static MinecraftServer ownerServer;
+    private static String series;
+    private static GardenEventConfig config;
+    private static GardenEventScheduler scheduler;
+    private static boolean initialRolled, finale, warned;
+    private static long lastRoll;
+    private static Set<UUID> previous = Set.of();
+    private GardenEventService() {}
+
+    public static boolean active() { return session != null && session == currentSession && ownerServer == server; }
+    public static boolean wildlife() { return active() && "wildlife".equals(series); }
+    public static boolean finale() { return active() && finale; }
+    private static GardenEventConfig.Preset preset() { return config.sessions.get(series); }
+    private static long elapsed() { return currentSession.getPassedTime().getTicks(); }
+    private static void reply(CommandSourceStack source, String text) { source.sendSuccess(()->Component.literal(text),false); }
+    public static GardenEventConfig config() throws Exception {
+        if(config==null) config=GardenEventConfig.load();
+        return config;
+    }
+    public static void reload() throws Exception {
+        GardenEventConfig candidate=GardenEventConfig.load();
+        if(active() && wildlife() && candidate.sessions.get(series).triviaQuestions!=null
+                && TriviaQuestionPacks.getFolder(candidate.sessions.get(series).triviaQuestions)==null)
+            throw new IllegalArgumentException("Invalid trivia pack");
+        config=candidate;
+        if(wildlife()) for(ServerPlayer p:PlayerUtils.getAllPlayers()) personalize(p);
+    }
+    public static void start(CommandSourceStack source,String id) throws Exception {
+        if(active() || currentSession.statusStarted() || currentSession.statusPaused())
+            throw new IllegalStateException("A session is already running");
+        reload();
+        GardenEventConfig.Preset p=config.sessions.get(id);
+        if(p==null) throw new IllegalArgumentException("Unknown series");
+        if(id.equals("wildlife") && p.triviaQuestions!=null && TriviaQuestionPacks.getFolder(p.triviaQuestions)==null)
+            throw new IllegalArgumentException("Missing or incomplete trivia pack");
+        if(!LifeSeries.getSeason().getId().equals(id)) new LifeSeriesCommand().setSeasonFinal(source,id,"");
+        if(!LifeSeries.getSeason().getId().equals(id)) throw new IllegalStateException("Season switch failed");
+        ownerServer=server; session=currentSession; series=id; scheduler=new GardenEventScheduler();
+        initialRolled=false; finale=false; warned=false; lastRoll=-1; previous=Set.of();
+        try {
+            seasonConfig.BOOGEYMAN.set(p.boogeyman.enabled);
+            seasonConfig.BOOGEYMAN_INFINITE.set(false);
+            seasonConfig.LIVES_RANDOMIZE.set(true);
+            seasonConfig.LIVES_RANDOMIZE_MIN.set(p.startingLives!=null?p.startingLives:p.minimumLives);
+            seasonConfig.LIVES_RANDOMIZE_MAX.set(p.startingLives!=null?p.startingLives:p.maximumLives);
+            seasonConfig.LIVES_RANDOMIZE_CUSTOMAVG.set(false);
+            //? if >= 1.20.3 {
+            seasonConfig.TICK_FREEZE_NOT_IN_SESSION.set(true);
+            //?}
+            if(currentSeason instanceof DoubleLife) {
+                DoubleLifeConfig.get().SOULBOUND_BOOGEYMAN.set(p.boogeyman.soulbound);
+                DoubleLifeConfig.get().SOULBOUND_LIVES.set(true);
+                DoubleLifeConfig.get().BREAKUP_LAST_PAIR_STANDING.set(false);
+            }
+            if(wildlife()) {
+                if(p.triviaQuestions!=null) WildLifeConfig.get().WILDCARD_TRIVIA_QUESTION_PACK.set(p.triviaQuestions);
+                for(ServerPlayer player:PlayerUtils.getAllPlayers()) personalize(player);
+            }
+            currentSession.setSessionLength(Time.infinite());
+            if(!currentSession.sessionStart()) throw new IllegalStateException("Native session start failed");
+        } catch(Exception e) { clear(); throw e; }
+        reply(source,"Garden session starting: "+id);
+    }
+    public static void clear() {
+        session=null; ownerServer=null; series=null; scheduler=null; config=null;
+        finale=false; previous=Set.of();
+    }
+    public static void stop() { requireActive(); currentSession.sessionEnd(); clear(); }
+    private static void requireActive() { if(!active()) throw new IllegalStateException("No active Garden session"); }
+    public static void pause() {
+        requireActive();
+        if(!currentSession.statusStarted()) throw new IllegalStateException("Session not running");
+        currentSession.queuePause(currentSession.getPassedTime(),Time.hours(10000));
+    }
+    public static void resume() {
+        requireActive();
+        if(!currentSession.statusPaused()) throw new IllegalStateException("Session not paused");
+        currentSession.discardAllQueuedPauses();
+        if(currentSession.statusPaused()) currentSession.sessionPause();
+    }
+    public static String status() {
+        if(!active()) return "No active Garden session";
+        return series+" | "+(currentSession.statusPaused()?"paused":currentSession.statusStarted()?"running":"starting")
+                +" | "+elapsed()/20+"s | finale="+finale+" | phases="+scheduler.activated();
+    }
+    public static void next() {
+        requireActive();
+        if(!wildlife() || !currentSession.statusStarted() || finale) throw new IllegalStateException("No available wildcard phase");
+        if(!scheduler.next(elapsed(),preset().wildcards,GardenEventService::activateWildcard))
+            throw new IllegalStateException("No remaining wildcard phases");
+    }
+    public static void personalize(ServerPlayer player) {
+        if(!wildlife()) return;
+        var p=config.player(player.getScoreboardName());
+        if(p==null) return;
+        if(p.superpower!=null && !SuperpowersWildcard.hasPower(player))
+            SuperpowersWildcard.preAssignedSuperpowers.put(player.getUUID(),Superpowers.valueOf(p.superpower.toUpperCase(Locale.ROOT)));
+        if(p.snailName!=null) Snails.snailNames.put(player.getUUID(),p.snailName);
+    }
+    public static boolean deniedPair(ServerPlayer a,ServerPlayer b) {
+        if(!active()) return false;
+        for(var pair:config.soulmates.deniedPairs)
+            if(pair.get(0).equalsIgnoreCase(a.getScoreboardName()) && pair.get(1).equalsIgnoreCase(b.getScoreboardName())
+                || pair.get(1).equalsIgnoreCase(a.getScoreboardName()) && pair.get(0).equalsIgnoreCase(b.getScoreboardName())) return true;
+        return false;
+    }
+    private static void activateWildcard(String id) {
+        if(finale && id.equals("size_shifting")) return;
+        Wildcards type=Wildcards.valueOf(id.toUpperCase(Locale.ROOT));
+        if(WildcardManager.isActiveWildcard(type)) return;
+        if(type==Wildcards.SUPERPOWERS) for(ServerPlayer p:PlayerUtils.getAllPlayers()) personalize(p);
+        Wildcard wildcard=type.getInstance();
+        if(wildcard==null) throw new IllegalStateException("Unsupported wildcard");
+        WildcardManager.activeWildcards.put(type,wildcard);
+        wildcard.activate();
+        LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+    }
+    public static void beginFinale() {
+        requireActive();
+        if(!currentSession.statusStarted()) throw new IllegalStateException("Session not running");
+        if(finale) return;
+        if(wildlife()) {
+            for(var phase:preset().wildcards) for(String id:phase.activate)
+                if(!id.equalsIgnoreCase("size_shifting")) activateWildcard(id.toLowerCase(Locale.ROOT));
+            Wildcard size=WildcardManager.activeWildcards.remove(Wildcards.SIZE_SHIFTING);
+            if(size!=null) size.deactivate();
+        }
+        finale=true;
+        PlayerUtils.broadcastMessage(Component.literal("The finale has begun!"));
+        LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+    }
+    private static boolean isDenied(ServerPlayer p) {
+        return config.boogeyman.blacklistedPlayers.stream().anyMatch(n->n.equalsIgnoreCase(p.getScoreboardName()));
+    }
+    private static int count(ServerPlayer p) {
+        return config.boogeyman.selectionCounts.entrySet().stream().filter(e->e.getKey().equalsIgnoreCase(p.getScoreboardName())).map(Map.Entry::getValue).findFirst().orElse(0);
+    }
+    private static boolean hasActiveRoll() {
+        return currentSeason.boogeymanManager.boogeymen.stream().anyMatch(x->!x.cured&&!x.failed&&!x.died);
+    }
+    private static List<List<UUID>> groups() {
+        List<ServerPlayer> alive=new ArrayList<>(livesManager.getNonRedPlayers());
+        alive.removeIf(p->!((IPlayer)p).ls$isAlive()||isDenied(p));
+        List<List<UUID>> groups=new ArrayList<>();
+        for(ServerPlayer p:alive) {
+            if(currentSeason instanceof DoubleLife dl && DoubleLife.SOULBOUND_BOOGEYMAN.get()) {
+                ServerPlayer other=dl.getSoulmate(p);
+                if(other==null || !alive.contains(other)) continue;
+                groups.add(List.of(p.getUUID(),other.getUUID()));
+            } else groups.add(List.of(p.getUUID()));
+        }
+        return groups;
+    }
+    public static boolean roll() throws Exception {
+        requireActive();
+        if(!currentSession.statusStarted() || hasActiveRoll() || !preset().boogeyman.enabled) return false;
+        if(initialRolled && !finale) return false;
+        if(lastRoll>=0 && elapsed()-lastRoll<1200L*finaleSettings().rerollIntervalMinutes) return false;
+        var candidates=groups();
+        Map<UUID,Integer> counts=new HashMap<>();
+        for(ServerPlayer p:PlayerUtils.getAllPlayers()) counts.put(p.getUUID(),count(p));
+        var selected=GardenBoogeymanSelection.choose(candidates,Set.of(),counts,previous,new Random());
+        if(selected.isEmpty()) return false;
+        var manager=currentSeason.boogeymanManager;
+        List<ServerPlayer> winners=new ArrayList<>(), others=new ArrayList<>();
+        for(ServerPlayer p:livesManager.getAlivePlayers()) {
+            if(selected.get().contains(p.getUUID())) winners.add(p); else others.add(p);
+        }
+        if(winners.size()!=selected.get().size()) return false;
+        manager.resetBoogeymen();
+        manager.handleBoogeymanLists(others,winners);
+        Set<UUID> actual=new HashSet<>();
+        for(var chosen:manager.boogeymen) {
+            if(!actual.add(chosen.uuid)) continue;
+            String name=GardenEventConfig.normalize(chosen.name);
+            int old=config.boogeyman.selectionCounts.entrySet().stream().filter(e->e.getKey().equalsIgnoreCase(name)).map(Map.Entry::getValue).findFirst().orElse(0);
+            config.boogeyman.selectionCounts.keySet().removeIf(k->k.equalsIgnoreCase(name));
+            config.boogeyman.selectionCounts.put(name,old+1);
+        }
+        if(actual.isEmpty()) return false;
+        initialRolled=true; lastRoll=elapsed(); previous=Set.copyOf(actual);
+        config.save();
+        return true;
+    }
+    private static GardenEventConfig.Finale finaleSettings() {
+        return preset().finale==null?new GardenEventConfig.Finale():preset().finale;
+    }
+    public static void deny(String name,boolean deny) throws Exception {
+        GardenEventConfig c=config();
+        c.boogeyman.blacklistedPlayers.removeIf(n->n.equalsIgnoreCase(name));
+        if(deny)c.boogeyman.blacklistedPlayers.add(name);
+        c.save();
+    }
+    public static void reset() throws Exception {
+        GardenEventConfig c=config(); c.boogeyman.blacklistedPlayers.clear(); c.boogeyman.selectionCounts.clear(); c.save(); previous=Set.of();
+    }
+    public static String list() throws Exception {
+        GardenEventConfig c=config();
+        return "Excluded: "+c.boogeyman.blacklistedPlayers+" | Counts: "+c.boogeyman.selectionCounts
+            +(active()?" | Eligible groups: "+groups().stream().map(g->g.stream().map(PlayerUtils::getPlayer).filter(Objects::nonNull).map(ServerPlayer::getScoreboardName).toList()).toList():"");
+    }
+    public static void tick() {
+        if(!active() || !currentSession.statusStarted()) return;
+        try {
+            long ticks=elapsed();
+            if(wildlife()&&!finale) scheduler.tick(ticks,preset().wildcards,GardenEventService::activateWildcard);
+            if(!initialRolled && preset().boogeyman.enabled && ticks>=preset().boogeyman.activationMinute*1200L && ticks%20==0) roll();
+            if(preset().finale!=null && !finale) {
+                long start=preset().finale.activationMinute*1200L;
+                if(!warned && ticks>=start-6000) { warned=true; PlayerUtils.broadcastMessage(Component.literal("The finale approaches in five minutes!")); }
+                if(ticks>=start) beginFinale();
+            }
+            if(finale && ticks%20==0 && !hasActiveRoll()) roll();
+        } catch(Exception e) {
+            LifeSeries.LOGGER.error("Garden event tick failed",e);
+        }
+    }
+}
