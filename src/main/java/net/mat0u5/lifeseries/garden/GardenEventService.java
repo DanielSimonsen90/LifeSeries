@@ -93,6 +93,8 @@ public final class GardenEventService {
         try {
             seasonConfig.BOOGEYMAN.set(p.boogeyman.enabled);
             seasonConfig.BOOGEYMAN_INFINITE.set(false);
+            seasonConfig.BOOGEYMAN_ADVANCED_DEATHS.set(false);
+            seasonConfig.BOOGEYMAN_STEAL_LIFE.set(false);
             seasonConfig.LIVES_RANDOMIZE.set(p.startingLives==null);
             if(p.startingLives!=null) seasonConfig.DEFAULT_LIVES.set(p.startingLives);
             seasonConfig.LIVES_RANDOMIZE_MIN.set(p.startingLives!=null?p.startingLives:p.minimumLives);
@@ -228,6 +230,33 @@ public final class GardenEventService {
     private static int count(ServerPlayer p) {
         return config.boogeyman.selectionCounts.entrySet().stream().filter(e->e.getKey().equalsIgnoreCase(p.getScoreboardName())).map(Map.Entry::getValue).findFirst().orElse(0);
     }
+    public static long curseDeadline() {
+        return active()?elapsed()+1200L*(finale?finaleSettings().curseDurationMinutes:preset().boogeyman.curseDurationMinutes):-1;
+    }
+    public static void tickCurse(net.mat0u5.lifeseries.seasons.boogeyman.Boogeyman curse) {
+        if(!active() || !currentSession.statusStarted() || curse.gardenDeadline<0 || curse.cured || curse.failed || curse.died) return;
+        long remaining=curse.gardenDeadline-elapsed();
+        ServerPlayer player=curse.getPlayer();
+        if(remaining<=0) {
+            var manager=currentSeason.boogeymanManager;
+            if(player!=null) manager.playerFailBoogeyman(player,true);
+            else {
+                curse.failed=true;
+                Integer lives=livesManager.getScoreLives(curse.name);
+                if(lives!=null && lives>1) livesManager.setScore(curse.name,1);
+                PlayerUtils.broadcastMessage(Component.literal(curse.name+" failed the Boogeyman curse."));
+            }
+            return;
+        }
+        if(player!=null) {
+            long seconds=(remaining+19)/20;
+            if(seconds<=300 && !curse.gardenWarned) {
+                curse.gardenWarned=true;
+                player.sendSystemMessage(Component.literal("Boogeyman curse: "+(seconds/60)+"m "+(seconds%60)+"s left! Fail to cure it and you become red.").withStyle(net.minecraft.ChatFormatting.RED));
+            }
+            PlayerUtils.displayMessageToPlayer(player,Component.literal(String.format(Locale.ROOT,"Boogeyman curse: %d:%02d",seconds/60,seconds%60)).withStyle(net.minecraft.ChatFormatting.RED),25);
+        }
+    }
     private static boolean hasActiveRoll() {
         return currentSeason.boogeymanManager.boogeymen.stream().anyMatch(x->!x.cured&&!x.failed&&!x.died);
     }
@@ -311,6 +340,7 @@ public final class GardenEventService {
         try {
             long ticks=elapsed();
             trackParticipants();
+            if(ticks%20==0) for(var curse:new ArrayList<>(currentSeason.boogeymanManager.boogeymen)) tickCurse(curse);
             if(ticks>2400 && finishIfWinner()) return;
             if(wildlife()&&!finale) scheduler.tick(ticks,preset().wildcards,GardenEventService::activateWildcard);
             if(!initialRolled && preset().boogeyman.enabled && ticks>=preset().boogeyman.activationMinute*1200L && ticks%20==0) roll();

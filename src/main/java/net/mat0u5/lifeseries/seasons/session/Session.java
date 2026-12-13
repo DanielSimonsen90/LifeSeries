@@ -145,7 +145,7 @@ public class Session {
     }
 
     public void sessionEnd() {
-        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) net.mat0u5.lifeseries.garden.GardenEventService.clear();
+        boolean garden=net.mat0u5.lifeseries.garden.GardenEventService.active();
         SessionTranscript.sessionEnd();
         if (status != SessionStatus.FINISHED && status != SessionStatus.NOT_STARTED) {
             SessionTranscript.onSessionEnd();
@@ -156,6 +156,7 @@ public class Session {
         fullPassedTime = Time.zero();
         DatapackIntegration.setSessionTimePassed(getPassedTime());
         currentSeason.sessionEnd();
+        if(garden) net.mat0u5.lifeseries.garden.GardenEventService.clear();
         discardQueuedPauses();
         if (isFinale()) {
             this.finale = false;

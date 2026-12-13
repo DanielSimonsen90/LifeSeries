@@ -135,6 +135,7 @@ public class BoogeymanManager {
             rolledPlayers.add(player.getUUID());
         }
         Boogeyman newBoogeyman = new Boogeyman(player);
+        newBoogeyman.gardenDeadline=net.mat0u5.lifeseries.garden.GardenEventService.curseDeadline();
         boogeymen.add(newBoogeyman);
         player.addTag("boogeyman");
         boogeymanChosen = true;
@@ -419,13 +420,17 @@ public class BoogeymanManager {
     }
 
     public void messageBoogeyman(Boogeyman boogeyman, ServerPlayer boogey) {
-        ((IPlayer) boogey).ls$message(ModifiableText.BOOGEYMAN_MESSAGE.get());
+        if(boogeyman!=null && boogeyman.gardenDeadline>=0) {
+            long seconds=Math.max(0,(boogeyman.gardenDeadline-currentSession.getPassedTime().getTicks()+19)/20);
+            boogey.sendSystemMessage(Component.literal("You have "+(seconds/60)+"m "+(seconds%60)+"s to cure the Boogeyman curse. If you fail, you become red.").withStyle(net.minecraft.ChatFormatting.RED));
+        } else ((IPlayer) boogey).ls$message(ModifiableText.BOOGEYMAN_MESSAGE.get());
         if (boogeyman != null && boogeyman.killsNeeded != 1) {
             ((IPlayer) boogey).ls$message(ModifiableText.BOOGEYMAN_KILLS_REQUIRED.get(boogeyman.killsNeeded, TextUtils.pluralize("kill", boogeyman.killsNeeded)));
         }
     }
 
     public void sessionEnd() {
+        if(net.mat0u5.lifeseries.garden.GardenEventService.active()) { resetBoogeymen(); return; }
         if (!BOOGEYMAN_ENABLED.get()) return;
         if (server == null) return;
         for (Boogeyman boogeyman : new ArrayList<>(boogeymen)) {
@@ -496,7 +501,16 @@ public class BoogeymanManager {
     }
 
     public void onPlayerFinishJoining(ServerPlayer player) {
-        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) return;
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) {
+            Boogeyman curse=getBoogeyman(player);
+            player.removeTag("boogeyman"); player.removeTag("boogeyman_cured"); player.removeTag("boogeyman_failed");
+            if(curse!=null) {
+                player.addTag("boogeyman");
+                if(curse.failed) player.addTag("boogeyman_failed");
+                if(curse.cured) player.addTag("boogeyman_cured");
+            }
+            return;
+        }
         if (!BOOGEYMAN_ENABLED.get()) return;
         if (!boogeymanChosen) return;
         if (rolledPlayers.contains(player.getUUID())) return;

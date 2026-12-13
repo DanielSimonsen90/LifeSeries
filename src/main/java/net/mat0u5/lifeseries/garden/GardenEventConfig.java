@@ -25,6 +25,7 @@ public final class GardenEventConfig {
     public static final class Roll {
         public boolean enabled = true;
         public int activationMinute = 20;
+        public int curseDurationMinutes = 20;
         public boolean soulbound;
     }
     public static final class Preset {
@@ -44,6 +45,7 @@ public final class GardenEventConfig {
         public int minimumSize = 50;
         public int shrinkDurationMinutes = 15;
         public int rerollIntervalMinutes = 5;
+        public int curseDurationMinutes = 10;
     }
     public static final class Phase {
         public int minute;
@@ -78,7 +80,7 @@ public final class GardenEventConfig {
         for(String n:boogeyman.blacklistedPlayers) require(name(n),"Invalid blacklist entry");
         for(var e:boogeyman.selectionCounts.entrySet()) require(name(e.getKey()) && e.getValue()!=null && e.getValue()>=0,"Invalid selection count");
         for(String id:List.of("doublelife","lastlife","wildlife")) {
-            Preset p=sessions.get(id); require(p!=null && p.boogeyman!=null && p.boogeyman.activationMinute>=0 && p.finale!=null && (!id.equals("wildlife") || p.wildcards!=null),"Invalid session preset");
+            Preset p=sessions.get(id); require(p!=null && p.boogeyman!=null && p.boogeyman.activationMinute>=0 && p.boogeyman.curseDurationMinutes>0 && p.finale!=null && (!id.equals("wildlife") || p.wildcards!=null),"Invalid session preset");
             if(id.equals("lastlife")) require(p.minimumLives!=null && p.maximumLives!=null && p.minimumLives>=1 && p.maximumLives>=p.minimumLives,"Invalid life range");
             else require(p.startingLives!=null && p.startingLives>=1,"Invalid starting lives");
             int previous=-1; Set<Wildcards> seen=new HashSet<>();
@@ -90,7 +92,7 @@ public final class GardenEventConfig {
                     require(w!=Wildcards.NULL && w!=Wildcards.EMPTY && w.getInstance()!=null && seen.add(w),"Invalid or duplicate wildcard");
                 }
             }
-            if(p.finale!=null) require(p.finale.activationMinute>=0 && p.finale.evacuationMinutes>=0 && p.finale.minimumSize>=1 && p.finale.shrinkDurationMinutes>0 && p.finale.rerollIntervalMinutes>0,"Invalid finale");
+            if(p.finale!=null) require(p.finale.activationMinute>=0 && p.finale.evacuationMinutes>=0 && p.finale.minimumSize>=1 && p.finale.shrinkDurationMinutes>0 && p.finale.rerollIntervalMinutes>0 && p.finale.curseDurationMinutes>0,"Invalid finale");
         }
     }
     public static GardenEventConfig load() throws IOException {
