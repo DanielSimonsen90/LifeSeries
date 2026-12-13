@@ -186,6 +186,7 @@ public class SuperpowersWildcard extends Wildcard {
     }
 
     public static Superpower.KeyPressResult pressedSuperpowerKey(ServerPlayer player) {
+        if(net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.tryReunion(player)) return Superpower.KeyPressResult.ACTIVATED;
         if (playerSuperpowers.containsKey(player.getUUID())) {
             if (((IPlayer) player).ls$isAlive()) {
                 Superpower power = playerSuperpowers.get(player.getUUID());

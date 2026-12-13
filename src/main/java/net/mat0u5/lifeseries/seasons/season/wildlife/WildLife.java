@@ -430,6 +430,7 @@ public class WildLife extends Season {
     @Override
     public void onPlayerRespawn(ServerPlayer player) {
         super.onPlayerRespawn(player);
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.onRespawn(player);
         if (!Snails.snails.isEmpty() && Snails.canHaveSnail(player)) {
             List<Snail> snails = Snails.snails.get(player.getUUID());
             if (snails == null) return;

@@ -56,7 +56,7 @@ public final class SuperpowerGuides {
         Guide guide=guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
             chapter("A New Choice","Look at a living player and press power to form a Life Link. While unlinked, press power without targeting a player to activate Last Heart."),
             chapter("Survival","Restore 2 hearts and gain Resistance II for 10s. Alternatively, a fatal hit can leave you with 1 heart. Both use the same 90s cooldown."),
-            chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner will know the link ended, but not why."),
+            chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner receives a chat message that the link ended, but not why."),
             chapter("A Choice of Heart","Your bond has carried you through this world. Protect your partner until the end, or embrace your own strength.\n\nWhen your name is red, the choice to betray your partner is yours."));
         if(!player.getInventory().add(createBook(guide))) return fail(player,"Make room in your inventory and try again.");
         link.markLastHeartClaimed(); return 1;
@@ -241,6 +241,7 @@ public final class SuperpowerGuides {
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, holder, "For a gentle, supportive playstyle and looking after a partner.",
                     chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close. Linked players cannot directly damage each other."),
                     chapter("Making A Bond", "Look at a living player within 16 blocks and press your Superpower key to bond. Sneak + power while looking at a new player to change partner."),
+                    chapter("Respawn Reunion", "After either partner respawns, both have 10 seconds to press their Superpower key and teleport to the other. Each may teleport once, without spending their normal power cooldown."),
                     chapter("Partner Dash", "While bonded, press the power key normally to dash toward your partner. They must be nearby and unobstructed. A link does not stack with another link."),
                     chapter("Healing Hug", "Both crouch while touching to heal each other by half a heart per second. Looking directly at your partner grants them Resistance I."),
                     chapter("Emergency Guard", "If either of you drops to 3 hearts or less, your remaining health may be redistributed evenly. This does not create health or guarantee survival from fatal hits."),

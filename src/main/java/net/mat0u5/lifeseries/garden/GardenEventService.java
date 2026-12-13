@@ -131,7 +131,7 @@ public final class GardenEventService {
         for(var level:server.getAllLevels()) {
             List<net.minecraft.world.entity.Entity> hostile=new ArrayList<>();
             for(var entity:level.getAllEntities()) {
-                if(entity instanceof net.minecraft.world.entity.monster.Enemy) hostile.add(entity);
+                if(entity instanceof net.minecraft.world.entity.monster.Enemy || entity instanceof net.minecraft.world.entity.item.ItemEntity || entity instanceof net.minecraft.world.entity.ExperienceOrb) hostile.add(entity);
             }
             // Discard instead of generating drops and XP at the starting locations.
             hostile.forEach(net.minecraft.world.entity.Entity::discard);
