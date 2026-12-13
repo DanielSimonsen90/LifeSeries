@@ -32,6 +32,7 @@ public final class GardenEventService {
     private static long lastRoll;
     private static GardenFinale finaleController;
     private static final Map<UUID,String> participants=new HashMap<>();
+    private static final Map<UUID,GardenFinale.Location> locations=new HashMap<>();
     private static Set<UUID> previous = Set.of();
     private GardenEventService() {}
 
@@ -90,7 +91,7 @@ public final class GardenEventService {
         if(!LifeSeries.getSeason().getId().equals(id)) new LifeSeriesCommand().setSeasonFinal(source,id,"-noGui");
         if(!LifeSeries.getSeason().getId().equals(id)) throw new IllegalStateException("Season switch failed");
         ownerServer=server; session=currentSession; series=id; scheduler=new GardenEventScheduler();
-        initialRolled=false; rolling=false; finale=false; warned=false; participants.clear(); finaleController=null; lastRoll=-1; previous=Set.of();
+        initialRolled=false; rolling=false; finale=false; warned=false; participants.clear(); locations.clear(); finaleController=null; lastRoll=-1; previous=Set.of();
         try {
             seasonConfig.BOOGEYMAN.set(p.boogeyman.enabled);
             seasonConfig.BOOGEYMAN_INFINITE.set(false);
@@ -150,7 +151,7 @@ public final class GardenEventService {
     }
     public static void clear() {
         session=null; ownerServer=null; series=null; scheduler=null; config=null;
-        finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear();
+        finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear(); locations.clear();
         SuperpowersWildcard.preAssignedSuperpowers.clear();
     }
     public static void stop() { requireActive(); currentSession.sessionEnd(); clear(); }
@@ -225,8 +226,8 @@ public final class GardenEventService {
             if(size!=null) size.deactivate();
         }
         finale=true;
-        finaleController=new GardenFinale(ownerServer,elapsed(),finaleSettings());
-        if(wildlife()) PlayerUtils.broadcastMessage(Component.literal("Size shifting has ended. You will gradually return to normal size; move into open space if needed."));
+        finaleController=new GardenFinale(ownerServer,elapsed(),finaleSettings(),locations);
+        if(wildlife()) PlayerUtils.broadcastMessage(Component.literal("Size shifting has ended. You will gradually return to normal size."));
         PlayerUtils.broadcastMessage(Component.literal("The finale has begun!"));
         LifeSeriesNetworkHandlerServer.sendUpdatePackets();
     }
@@ -234,8 +235,15 @@ public final class GardenEventService {
         return !finale() || finaleController==null || finaleController.permits(from,to);
     }
     private static void trackParticipants() {
-        for(ServerPlayer p:livesManager.getAlivePlayers())
-            if(!((IPlayer)p).ls$isWatcher()) participants.put(p.getUUID(),p.getScoreboardName());
+        for(ServerPlayer p:PlayerUtils.getAllPlayers()) rememberLocation(p);
+    }
+    public static void rememberLocation(ServerPlayer p) {
+        if(!active()) return;
+        IPlayer data=(IPlayer)p;
+        if(!data.ls$isWatcher() && data.ls$isAlive()) {
+            participants.put(p.getUUID(),p.getScoreboardName());
+            locations.put(p.getUUID(),new GardenFinale.Location(p.getScoreboardName(),data.ls$getServerLevel().dimension(),p.blockPosition()));
+        } else locations.remove(p.getUUID());
     }
     private static boolean finishIfWinner() {
         if(participants.size()<2) return false;

@@ -1,49 +1,56 @@
 package net.mat0u5.lifeseries.garden;
 
-import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
-import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import java.util.*;
 import static net.mat0u5.lifeseries.LifeSeries.livesManager;
 
 /** Owns finale border progression on the session clock, not the wall clock. */
 public final class GardenFinale {
+    public record Location(String name, ResourceKey<Level> dimension, BlockPos pos) {}
+    private record BorderStart(double size,double x,double z) {}
     private final MinecraftServer server;
-    private final long began;
-    private final long graceTicks, shrinkTicks;
+    private final long began, graceTicks, shrinkTicks;
     private final double minimum;
-    private final Map<ServerLevel, Double> initial = new HashMap<>();
-    private final Map<UUID, String> away = new HashMap<>();
-    private long overworldStart = -1;
-    public GardenFinale(MinecraftServer server,long began,GardenEventConfig.Finale settings) {
-        this.server=server; this.began=began;
+    private final Map<ServerLevel, BorderStart> initial = new HashMap<>();
+    private final Map<UUID, Location> locations;
+    private final Map<UUID, Location> away = new HashMap<>();
+    private final Map<ServerLevel, BlockPos> portals = new HashMap<>();
+    private long overworldTicks=0, lastTick;
+    private boolean announced;
+    public GardenFinale(MinecraftServer server,long began,GardenEventConfig.Finale settings,Map<UUID, Location> locations) {
+        this.server=server; this.began=began; this.lastTick=began; this.locations=locations;
         graceTicks=settings.evacuationMinutes*1200L;
         shrinkTicks=settings.shrinkDurationMinutes*1200L;
         minimum=settings.minimumSize;
-        for(ServerLevel level:server.getAllLevels()) initial.put(level,level.getWorldBorder().getSize());
+        for(ServerLevel level:server.getAllLevels()) {
+            var border=level.getWorldBorder();
+            initial.put(level,new BorderStart(border.getSize(),border.getCenterX(),border.getCenterZ()));
+        }
         observe();
         if(!away.isEmpty()) PlayerUtils.broadcastMessage(Component.literal("Return to the Overworld within "+settings.evacuationMinutes+" minutes! Other dimensions will close."));
     }
     private void observe() {
-        for(ServerPlayer player:PlayerUtils.getAllPlayers()) {
-            IPlayer data=(IPlayer)player;
-            if(data.ls$isAlive() && !data.ls$isWatcher() && !player.isSpectator() && data.ls$getServerLevel().dimension()!=Level.OVERWORLD)
-                away.put(player.getUUID(),player.getScoreboardName());
-            else away.remove(player.getUUID());
+        away.clear();
+        for(var e:locations.entrySet()) {
+            Location location=e.getValue();
+            Integer lives=livesManager.getScoreLives(location.name());
+            if(location.dimension()!=Level.OVERWORLD && (lives==null || lives>0)) away.put(e.getKey(),location);
         }
-        away.entrySet().removeIf(e->{Integer lives=livesManager.getScoreLives(e.getValue());return lives!=null && lives<=0;});
     }
     public boolean permits(ServerLevel from,ServerLevel to) {
         return from==to || to.dimension()==Level.OVERWORLD;
     }
     public void tick(long elapsed) {
+        long delta=Math.max(0,elapsed-lastTick);
+        lastTick=elapsed;
         observe();
         if(!away.isEmpty()) {
-            // Independent dimension borders were added in 1.21.9.
             //? if >= 1.21.9 {
             for(ServerLevel level:initial.keySet())
                 if(level.dimension()!=Level.OVERWORLD && elapsed>=began+graceTicks)
@@ -51,18 +58,53 @@ public final class GardenFinale {
             //?}
             return;
         }
-        if(overworldStart<0) {
-            overworldStart=elapsed;
+        if(!announced) {
+            announced=true;
             PlayerUtils.broadcastMessage(Component.literal("Other dimensions are closed. The Overworld border is shrinking!"));
         }
-        shrink(server.overworld(),elapsed-overworldStart);
+        overworldTicks+=delta;
+        shrink(server.overworld(),overworldTicks);
+    }
+    private BlockPos findPortal(ServerLevel level,BorderStart start) {
+        //? if >= 1.21.9 {
+        if(level.dimension()!=Level.NETHER) return null;
+        double radius=start.size()/2;
+        BlockPos origin=BlockPos.containing(start.x(),64,start.z());
+        int searchRadius=(int)Math.min(2048,Math.ceil(radius));
+        var candidates=level.getPoiManager().getInSquare(
+                type->type.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.NETHER_PORTAL),
+                origin,searchRadius,net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
+            .map(net.minecraft.world.entity.ai.village.poi.PoiRecord::getPos)
+            .filter(pos->Math.abs(pos.getX()+0.5-start.x())<radius-1 && Math.abs(pos.getZ()+0.5-start.z())<radius-1)
+            .filter(pos->level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL))
+            .toList();
+        return candidates.stream().min(Comparator.comparingDouble(pos->away.values().stream()
+            .filter(location->location.dimension()==Level.NETHER)
+            .mapToDouble(location->location.pos().distSqr(pos)).sum())).orElse(null);
+        //?} else {
+        //return null;
+        //?}
     }
     private void shrink(ServerLevel level,long ticks) {
-        double start=initial.getOrDefault(level,level.getWorldBorder().getSize());
-        double target=Math.min(start,minimum);
+        BorderStart start=initial.get(level);
+        if(start==null) return;
+        double target=Math.min(start.size(),minimum);
         double fraction=Math.max(0,Math.min(1,ticks/(double)shrinkTicks));
-        double size=start+(target-start)*fraction;
-        if(Math.abs(level.getWorldBorder().getSize()-size)>0.00001) level.getWorldBorder().setSize(size);
+        var border=level.getWorldBorder();
+        if(level.dimension()==Level.NETHER) {
+            BlockPos portal=portals.get(level);
+            if(portal==null || !level.getBlockState(portal).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
+                portal=findPortal(level,start);
+                if(portal!=null) portals.put(level,portal);
+            }
+            if(portal==null) return; // Never close the only exit without a known portal.
+            double margin=target/2;
+            double x=Math.max(start.x()-start.size()/2+margin,Math.min(start.x()+start.size()/2-margin,portal.getX()+0.5));
+            double z=Math.max(start.z()-start.size()/2+margin,Math.min(start.z()+start.size()/2-margin,portal.getZ()+0.5));
+            border.setCenter(start.x()+(x-start.x())*fraction,start.z()+(z-start.z())*fraction);
+        }
+        double size=start.size()+(target-start.size())*fraction;
+        if(Math.abs(border.getSize()-size)>0.00001) border.setSize(size);
     }
-    public String status() { return overworldStart<0?"Evacuating dimensions ("+away.size()+" remaining)":"Overworld border shrinking"; }
+    public String status() { return !away.isEmpty()?"Evacuating dimensions ("+away.size()+" remaining)":"Overworld border shrinking"; }
 }

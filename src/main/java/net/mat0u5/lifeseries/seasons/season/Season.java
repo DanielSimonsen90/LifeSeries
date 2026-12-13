@@ -883,6 +883,7 @@ public abstract class Season {
     }
 
     public void onPlayerDisconnect(ServerPlayer player) {
+        net.mat0u5.lifeseries.garden.GardenEventService.rememberLocation(player);
     }
 
     public void onRightClickEntity(ServerPlayer player, Level level, InteractionHand hand, Entity entity, EntityHitResult hitResult) {

@@ -95,17 +95,20 @@ public class SizeShifting extends Wildcard {
             var box=player.getBoundingBox();
             double ratio=next/size;
             double halfX=box.getXsize()*ratio/2, halfZ=box.getZsize()*ratio/2;
-            // Check standing height too, so uncrouching cannot trap the player.
-            double height=Math.max(box.getYsize()*ratio,1.8*next);
+            double height=1.8*next;
+            var level=((IPlayer)player).ls$getServerLevel();
             var proposed=new net.minecraft.world.phys.AABB(player.getX()-halfX,box.minY,player.getZ()-halfZ,
                     player.getX()+halfX,box.minY+height,player.getZ()+halfZ);
-            if(!((IPlayer)player).ls$getServerLevel().noCollision(player,proposed)) {
-                if(player.tickCount%100==0) PlayerUtils.displayMessageToPlayer(player,
-                    net.minecraft.network.chat.Component.literal("Move into open space to return to normal size."),60);
-                return;
+            if(!level.noCollision(player,proposed)) {
+                var crawl=new net.minecraft.world.phys.AABB(player.getX()-0.3*next,box.minY,player.getZ()-0.3*next,
+                        player.getX()+0.3*next,box.minY+0.6*next,player.getZ()+0.3*next);
+                if(!level.noCollision(player,crawl)) return;
+                player.setPose(net.minecraft.world.entity.Pose.SWIMMING);
+                player.refreshDimensions();
             }
         }
         setPlayerSizeUnchecked(player,next);
+        player.refreshDimensions();
         if(next==1) gardenSteps.remove(player.getUUID());
     }
 
