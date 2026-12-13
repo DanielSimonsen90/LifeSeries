@@ -68,11 +68,17 @@ public class SuperpowersWildcard extends Wildcard {
         playerSuperpowers.remove(uuid);
         Necromancy.checkRessurectedPlayersReset();
         DatapackIntegration.deactivateSuperpower(player);
+        refreshPowerCommands(player);
     }
 
+    private static void refreshPowerCommands(ServerPlayer player) {
+        var server=net.mat0u5.matlib.MatLib.server;
+        if(server!=null) server.getCommands().sendCommands(player);
+    }
     public static void resetAllSuperpowers() {
         playerSuperpowers.values().forEach(Superpower::turnOff);
         playerSuperpowers.clear();
+        PlayerUtils.getAllPlayers().forEach(SuperpowersWildcard::refreshPowerCommands);
         Necromancy.checkRessurectedPlayersReset();
         DatapackIntegration.initSuperpowers();
     }
@@ -102,6 +108,7 @@ public class SuperpowersWildcard extends Wildcard {
             if (instance != null) {
                 playerSuperpowers.put(player.getUUID(), instance);
                 DatapackIntegration.activateSuperpower(player, power);
+                refreshPowerCommands(player);
             }
         }
         if (!WILDCARD_SUPERPOWERS_DISABLE_INTRO_THEME.get()) {
@@ -170,6 +177,7 @@ public class SuperpowersWildcard extends Wildcard {
         if (instance != null) {
             playerSuperpowers.put(player.getUUID(), instance);
             DatapackIntegration.activateSuperpower(player, superpower);
+            refreshPowerCommands(player);
         }
         if (!WILDCARD_SUPERPOWERS_DISABLE_INTRO_THEME.get()) {
             ModifiableSound.WILDLIFE_SUPERPOWERS.play(player, 0.2f, 1);

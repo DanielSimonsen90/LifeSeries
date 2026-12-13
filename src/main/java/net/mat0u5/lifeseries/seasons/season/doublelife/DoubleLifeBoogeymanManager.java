@@ -54,6 +54,9 @@ public class DoubleLifeBoogeymanManager extends BoogeymanManager {
             ServerPlayer soulmate = doubleLife.getSoulmate(player);
             if (soulmate != null) {
                 super.cure(soulmate);
+            } else if(net.mat0u5.lifeseries.garden.GardenEventService.active()) {
+                java.util.UUID id=doubleLife.getSoulmateUUID(player.getUUID());
+                for(var curse:boogeymen) if(curse.uuid.equals(id) && !curse.failed && !curse.died) curse.cured=true;
             }
         }
     }

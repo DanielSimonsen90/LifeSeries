@@ -50,6 +50,7 @@ public class BoogeymanManager {
     public boolean boogeymanListChanged = false;
 
     public void addSessionActions() {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) return;
         if (!BOOGEYMAN_ENABLED.get()) return;
         currentSession.addSessionActionIfTime(
             new SessionAction.Invisible(Time.minutes(BOOGEYMAN_CHOOSE_MINUTE.get()-5), "Boogeyman 5 minute warning") {
@@ -134,6 +135,7 @@ public class BoogeymanManager {
             rolledPlayers.add(player.getUUID());
         }
         Boogeyman newBoogeyman = new Boogeyman(player);
+        newBoogeyman.gardenDeadline=net.mat0u5.lifeseries.garden.GardenEventService.curseDeadline();
         boogeymen.add(newBoogeyman);
         player.addTag("boogeyman");
         boogeymanChosen = true;
@@ -253,6 +255,21 @@ public class BoogeymanManager {
             if (allowedPlayers.isEmpty()) return;
             Collections.shuffle(allowedPlayers);
             chooseBoogeymen(allowedPlayers, BoogeymanRollType.INFINITE);
+        });
+    }
+
+    public void prepareGardenRoll() {
+        PlayerUtils.broadcastMessage(ModifiableText.BOOGEYMAN_CHOOSE.get());
+        ModifiableSound.BOOGEYMAN_NOTICE_PREPARE.broadcast();
+        final var session=currentSession;
+        TaskScheduler.scheduleTask(Time.seconds(5), () -> {
+            if(currentSession!=session || !net.mat0u5.lifeseries.garden.GardenEventService.rolling()) return;
+            showRolling(livesManager.getAlivePlayers());
+            TaskScheduler.scheduleTask(Time.seconds(9), () -> {
+                if(currentSession!=session || !net.mat0u5.lifeseries.garden.GardenEventService.rolling()) return;
+                try { net.mat0u5.lifeseries.garden.GardenEventService.completeRoll(); }
+                catch(Exception e) { net.mat0u5.lifeseries.LifeSeries.LOGGER.error("Garden Boogeyman roll failed",e); }
+            });
         });
     }
 
@@ -403,13 +420,17 @@ public class BoogeymanManager {
     }
 
     public void messageBoogeyman(Boogeyman boogeyman, ServerPlayer boogey) {
-        ((IPlayer) boogey).ls$message(ModifiableText.BOOGEYMAN_MESSAGE.get());
+        if(boogeyman!=null && boogeyman.gardenDeadline>=0) {
+            long seconds=Math.max(0,(boogeyman.gardenDeadline-currentSession.getPassedTime().getTicks()+19)/20);
+            boogey.sendSystemMessage(Component.literal("You have "+(seconds/60)+"m "+(seconds%60)+"s to cure the Boogeyman curse. If you fail, you become red.").withStyle(net.minecraft.ChatFormatting.RED));
+        } else ((IPlayer) boogey).ls$message(ModifiableText.BOOGEYMAN_MESSAGE.get());
         if (boogeyman != null && boogeyman.killsNeeded != 1) {
             ((IPlayer) boogey).ls$message(ModifiableText.BOOGEYMAN_KILLS_REQUIRED.get(boogeyman.killsNeeded, TextUtils.pluralize("kill", boogeyman.killsNeeded)));
         }
     }
 
     public void sessionEnd() {
+        if(net.mat0u5.lifeseries.garden.GardenEventService.active()) { resetBoogeymen(); return; }
         if (!BOOGEYMAN_ENABLED.get()) return;
         if (server == null) return;
         for (Boogeyman boogeyman : new ArrayList<>(boogeymen)) {
@@ -480,6 +501,16 @@ public class BoogeymanManager {
     }
 
     public void onPlayerFinishJoining(ServerPlayer player) {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) {
+            Boogeyman curse=getBoogeyman(player);
+            player.removeTag("boogeyman"); player.removeTag("boogeyman_cured"); player.removeTag("boogeyman_failed");
+            if(curse!=null) {
+                player.addTag("boogeyman");
+                if(curse.failed) player.addTag("boogeyman_failed");
+                if(curse.cured) player.addTag("boogeyman_cured");
+            }
+            return;
+        }
         if (!BOOGEYMAN_ENABLED.get()) return;
         if (!boogeymanChosen) return;
         if (rolledPlayers.contains(player.getUUID())) return;

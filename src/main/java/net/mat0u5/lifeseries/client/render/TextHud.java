@@ -27,8 +27,10 @@ public class TextHud {
         int yPos = client.getWindow().getGuiScaledHeight() - (5 + (int) Math.ceil((client.font.lineHeight) * LifeSeriesClient.TEXT_HUD_SCALE));
 
         if (!LifeSeries.modDisabled()) {
+            EvacuationHud.render(client, context);
             yPos += renderGameNotBroken(client, context, yPos);
             yPos += renderSessionTimer(client, context, yPos);
+            yPos += renderGardenBoogeyman(client, context, yPos);
             yPos += renderLimitedLifeTimer(client, context, yPos);
             yPos += renderMimicryTimer(client, context, yPos);
             yPos += renderSuperpowerCooldown(client, context, yPos);
@@ -131,6 +133,11 @@ public class TextHud {
         }
     }
 
+    public static int renderGardenBoogeyman(Minecraft client, GuiGraphicsExtractor context, int y) {
+        if(client.player==null || client.player.isSpectator() || LifeSeriesClient.GARDEN_BOOGEYMAN_HUD_STATE.isEmpty()) return 0;
+        return drawHudText(client,context,Component.literal("Boogeyman curse: "+LifeSeriesClient.GARDEN_BOOGEYMAN_HUD_STATE).withStyle(net.minecraft.ChatFormatting.RED),y);
+    }
+
     public static long lastSessionSeconds = 0;
     public static long sessionSeconds = -1;
     public static boolean sessionSecondChanged = true;
@@ -225,7 +232,6 @@ public class TextHud {
 
         long pressedAgo = System.currentTimeMillis() - lastPressedSuperpowerKey;
         boolean keyPressed = pressedAgo < 500;
-        if (pressedAgo > 6000) return 0;
 
         Component timerText = TextUtils.formatLoosely("{}Superpower cooldown:§f {}", (keyPressed?"§c§n":"§7") , Time.millis(millisLeft).format());
 

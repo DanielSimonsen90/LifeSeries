@@ -38,6 +38,7 @@ public final class SuperpowerGuides {
         if (power == null || !power.getSuperpower().isGardenPower()) {
             return fail(player, "You do not have an assigned Garden superpower.");
         }
+        if(power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.assignedAsLastHeart()) return claimLastHeart(player);
         long remaining = remainingMillis(power, config);
         if (remaining > 0) {
             return fail(player, "Your guide unlocks in " + countdown(remaining) + ". Try experimenting first!");
@@ -47,6 +48,34 @@ public final class SuperpowerGuides {
         ItemStack book = createBook(guide);
         if (!player.getInventory().add(book)) return fail(player, "Make room in your inventory and try again.");
         player.sendSystemMessage(Component.literal("Received your " + guide.title() + " guide."));
+        return 1;
+    }
+
+    public static int claimLastHeart(ServerPlayer player) {
+        if(player==null || !(SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link)
+            || !link.canClaimLastHeart()) return player==null?0:fail(player,"Guide unavailable.");
+        Guide guide=link.assignedAsLastHeart()?guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength lies in your own heart.",
+            chapter("Introduction","You received Last Heart instead of Life Link. You fight independently, without a partner."),
+            chapter("Survival","If you are missing at least 2 hearts, press power to heal 2 hearts and gain Resistance II for 10s. A fatal hit can also leave you with 1 heart. Both share a 90s cooldown."),
+            chapter("Last Heart Dash","Press power to dash where you look. If healing is needed and ready, it takes priority. Otherwise, dash as usual. Dash and survival have separate cooldowns.")):
+            guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
+            chapter("A New Choice","Look at a living player and press power to bond. While unlinked, press power while looking away from players to dash or heal."),
+            chapter("Survival","If you are missing at least 2 hearts, press power to heal 2 hearts and gain Resistance II for 10s. A fatal hit can also leave you with 1 heart. Both share a 90s cooldown."),
+            chapter("Last Heart Dash","While unlinked, press power to dash where you look. If healing is needed and ready, it takes priority. Otherwise, dash as usual. Dash and survival have separate cooldowns."),
+            chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner receives a chat message that the link ended, but not why."),
+            chapter("A Choice of Heart","Your bond has carried you through this world. Protect your partner until the end, or embrace your own strength.\n\nWhen your name is red, the choice to betray your partner is yours."));
+        ItemStack book=createBook(guide);
+        ItemStack reference=book.copy();
+        if(!player.getInventory().add(book)) return fail(player,"Make room in your inventory and try again.");
+        link.markLastHeartClaimed(reference);
+        player.sendSystemMessage(Component.literal("Keep your guide or discreetly destroy it when finished. ")
+            .append(Component.literal("[Destroy Last Heart guide]").withStyle(style->style.withColor(ChatFormatting.RED).withUnderlined(true).withClickEvent(
+                //? if >= 1.21.5 {
+                new net.minecraft.network.chat.ClickEvent.RunCommand("/superpower lastheart destroy")
+                //?} else {
+                /*new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,"/superpower lastheart destroy")
+                *///?}
+            ))));
         return 1;
     }
 
@@ -113,7 +142,7 @@ public final class SuperpowerGuides {
     }
     private static String hearts(double hp) { return number(Math.max(0.0, hp) / 2.0) + " hearts"; }
 
-    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?m)(?<=^|• )(Duration|Range|Cooldown|Healing|Radius|Dash cooldown|Form duration|Hostile|Passive|Player|Starved|Hungry|Satisfied|Bloodthirsty|Frenzy|Base decay|Decay curve|Dragon|Cat|Axolotl|Beegs|Phantom|Fox|Blaze|Creeper|Skeleton|Zombie|Spider|Enderman|Slime|Witch|Shulker|Vex|Summon duration|Per-mob cooldown|Most active summon abilities|Link range|Partner change|Guard cooldown|Uptime|Gift chest|Guests|You|Sanctuary recovery|Egguh cooldown|Loot cooldown):|(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s|m)?|(?:IV|III|II)(?![A-Za-z]))");
+    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?m)Red players|(?<=^|• )(Duration|Range|Cooldown|Healing|Radius|Dash cooldown|Form duration|Hostile|Passive|Player|Starved|Hungry|Satisfied|Bloodthirsty|Frenzy|Base decay|Decay curve|Dragon|Cat|Axolotl|Beegs|Phantom|Fox|Blaze|Creeper|Skeleton|Zombie|Spider|Enderman|Slime|Witch|Shulker|Vex|Summon duration|Per-mob cooldown|Most active summon abilities|Link range|Partner change|Guard cooldown|Uptime|Gift chest|Guests|You|Sanctuary recovery|Egguh cooldown|Loot cooldown):|(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s|m)?|(?:IV|III|II)(?![A-Za-z]))");
     private record Run(String text, ChatFormatting color, boolean bold) {}
 
     private static List<Run> runs(String page, ChatFormatting color) {
@@ -143,10 +172,14 @@ public final class SuperpowerGuides {
         int start = 0;
         while (matcher.find()) {
             if (matcher.start() > start) result.add(new Run(body.substring(start, matcher.start()), ChatFormatting.BLACK, false));
-            result.add(new Run(matcher.group(), matcher.group(1) != null ? ChatFormatting.BLACK : accent, true));
+            result.add(new Run(matcher.group(), matcher.group().equals("Red players") ? ChatFormatting.RED : matcher.group(1) != null ? ChatFormatting.BLACK : accent, true));
             start = matcher.end();
         }
-        if (start < body.length()) result.add(new Run(body.substring(start), ChatFormatting.BLACK, false));
+        if (start < body.length()) {
+            String tail=body.substring(start), closing="When your name is red, the choice to betray your partner is yours.";
+            if(tail.endsWith(closing)) { result.add(new Run(tail.substring(0,tail.length()-closing.length()),ChatFormatting.BLACK,false)); result.add(new Run(closing,ChatFormatting.BLACK,true)); }
+            else result.add(new Run(tail, ChatFormatting.BLACK, false));
+        }
         return result;
     }
 
@@ -215,7 +248,8 @@ public final class SuperpowerGuides {
                     chapter("Power Settings", "Duration: " + time(c.SUPERPOWER_SPIRIT_BLOSSOM_DURATION.get()) + "\nCooldown: " + time(c.SUPERPOWER_COOLDOWN_SPIRIT_BLOSSOM.get()) + "\n\nCooldown begins when your spirit ends. Phantom invisibility lasts at most 6 seconds."));
             case DUNGEON_MASTER -> guide("Dungeon Master", ChatFormatting.DARK_PURPLE, holder, "For fantasy, planning ahead and taking a proactive approach.",
                     chapter("Introduction", "Build a collection of summonable mobs by defeating them. Each has unique abilities, but you can summon only one companion at a time."),
-                    chapter("Unlocking Summons", "Defeat supported mobs to unlock their summon. Press your Superpower key to open the summon menu. Choose an unlocked mob that is ready."),
+                    chapter("Unlocking Summons", "Defeat supported mobs to unlock their summon. Previous kills count too. Press your Superpower key to open the summon menu. Choose an unlocked mob that is ready."),
+                    chapter("Menu Fallback", "If the menu will not open, use /dungeon list to see your summons, /dungeon summon <mob> to summon one, or /dungeon dismiss to dismiss it."),
                     chapter("Your Companion", "Only one summon at a time. Your companion follows you and may attack threats. Press the power key again for its ability. Sneak + power key to dismiss."),
                     chapter("Combat Summons", "Blaze: ranged fire\nCreeper: explosive retaliation\nSkeleton: ranged attack\nZombie: melee bodyguard\n\nThese summons act automatically."),
                     chapter("Travel Summons", "Spider: press power nearby to mount or dismount; ride up walls.\n\nEnderman: press power to teleport or swap."),
@@ -223,8 +257,10 @@ public final class SuperpowerGuides {
                     chapter("Vex", "Vex: temporary flight and phasing for up to 8s, limited by summon duration. Phasing has safety restrictions; do not rely on it as unlimited flight."),
                     chapter("Power Settings", "Summon duration: " + time(c.SUPERPOWER_DUNGEON_MASTER_DURATION.get()) + "\nPer-mob cooldown: " + time(c.SUPERPOWER_COOLDOWN_DUNGEON_MASTER.get()) + "\nMost active summon abilities: 10s cooldown.\n\nUnlocked mobs persist in this world."));
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, holder, "For a gentle, supportive playstyle and looking after a partner.",
-                    chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close."),
+                    chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close. Linked players cannot directly damage each other."),
                     chapter("Making A Bond", "Look at a living player within 16 blocks and press your Superpower key to bond. Sneak + power while looking at a new player to change partner."),
+                    chapter("Loyalties", "Red players have no loyalties and cannot be chosen as partners. If your partner becomes red, your link automatically ends."),
+                    chapter("Respawn Reunion", "After either partner respawns, both have 10 seconds to click the private chat invitation and teleport to the other. Each may use the invitation once."),
                     chapter("Partner Dash", "While bonded, press the power key normally to dash toward your partner. They must be nearby and unobstructed. A link does not stack with another link."),
                     chapter("Healing Hug", "Both crouch while touching to heal each other by half a heart per second. Looking directly at your partner grants them Resistance I."),
                     chapter("Emergency Guard", "If either of you drops to 3 hearts or less, your remaining health may be redistributed evenly. This does not create health or guarantee survival from fatal hits."),
@@ -233,6 +269,7 @@ public final class SuperpowerGuides {
             case EGGUH -> guide("Egguh Sanctuary", ChatFormatting.LIGHT_PURPLE, holder, "For creating a safe space, caring for others and our egguh joke.",
                     chapter("Introduction", "Create a temporary egguh where you and your guests can recover. It can also offer gifts and grant you a random blessing."),
                     chapter("Summoning", "Press power on solid ground with clear space. Your egguh appears facing you. Green HUD means placement is ready.\n\nUptime: " + time(c.SUPERPOWER_EGGUH_DURATION.get()) + "\nGift chest: +30s\nSneak + power to dismiss."),
+                    chapter("Portable Blessing", "Sneak + power with no active egguh to gain a personal random blessing without placing blocks. No guests or loot. Shares the egguh cooldown."),
                     chapter("Sanctuary Effects", "Guests:\n• Resistance I\n• Half a heart every 3s\n• 1 food and saturation every 4s"),
                     chapter("Holder Recovery", "You:\n• Resistance II\n• Half a heart every 1.5s\n• 1 food and saturation every 2s"),
                     chapter("Gift Chest", "When loot is ready, a chest appears as a gift for you or your guests. You decide who can open it. Guests request access by interacting with the chest."),

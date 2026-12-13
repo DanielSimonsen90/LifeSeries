@@ -69,7 +69,7 @@ public class WildcardManager {
     public static void onPlayerJoin(ServerPlayer player) {
         if (!isActiveWildcard(Wildcards.SIZE_SHIFTING)) {
             //? if > 1.20.3 {
-            if (SizeShifting.getPlayerSize(player) != 1 && !WildLifeTriviaHandler.cursedGigantificationPlayers.contains(player.getUUID())) {
+            if (!net.mat0u5.lifeseries.garden.GardenEventService.finale() && SizeShifting.getPlayerSize(player) != 1 && !WildLifeTriviaHandler.cursedGigantificationPlayers.contains(player.getUUID())) {
                 SizeShifting.setPlayerSize(player, 1);
             }
             //?}
@@ -96,15 +96,14 @@ public class WildcardManager {
     }
 
     public static void onPlayerFinishJoining(ServerPlayer player) {
+        net.mat0u5.lifeseries.garden.GardenEventService.personalize(player);
         if (isActiveWildcard(Wildcards.SUPERPOWERS) && !SuperpowersWildcard.hasPower(player) && ((IPlayer) player).ls$isAlive()) {
             SuperpowersWildcard.rollRandomSuperpowers(new ArrayList<>(List.of(player)));
         }
     }
 
     public static void activateWildcards() {
-        int delay = INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
-        if (!INSTANTLY_ACTIVATE_WILDCARDS.get()) showDots();
-        TaskScheduler.scheduleTask(delay, () -> {
+        playActivation(() -> {
             if (activeWildcards.isEmpty()) {
                 chooseRandomWildcard();
             }
@@ -112,9 +111,20 @@ public class WildcardManager {
                 if (wildcard.active) continue;
                 wildcard.activate();
             }
+        }, () -> true);
+    }
+
+    public static void playActivation(Runnable activate, java.util.function.BooleanSupplier valid) {
+        int delay = INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
+        if (!INSTANTLY_ACTIVATE_WILDCARDS.get()) showDots();
+        TaskScheduler.scheduleTask(delay, () -> {
+            if (!valid.getAsBoolean()) return;
+            activate.run();
             showCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_CRYPT_TITLE.get());
         });
-        TaskScheduler.scheduleTask(delay+2, LifeSeriesNetworkHandlerServer::sendUpdatePackets);
+        TaskScheduler.scheduleTask(delay+2, () -> {
+            if(valid.getAsBoolean()) LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+        });
     }
 
     public static void fadedWildcard() {
@@ -266,6 +276,7 @@ public class WildcardManager {
     }
 
     public static void onSessionStart() {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.wildlife()) return;
         if (currentSession.isFinale()) {
             chosenWildcard = Wildcards.CALLBACK;
         }

@@ -105,6 +105,7 @@ public class Session {
         changeStatus(SessionStatus.STARTED);
         passedTime = Time.zero();
         fullPassedTime = Time.zero();
+        net.mat0u5.lifeseries.garden.GardenEventService.resetStartingWorld();
         updateSessionLength();
         DatapackIntegration.setSessionTimePassed(getPassedTime());
         if (!sessionLength.isInfinite()) {
@@ -145,6 +146,7 @@ public class Session {
     }
 
     public void sessionEnd() {
+        boolean garden=net.mat0u5.lifeseries.garden.GardenEventService.active();
         SessionTranscript.sessionEnd();
         if (status != SessionStatus.FINISHED && status != SessionStatus.NOT_STARTED) {
             SessionTranscript.onSessionEnd();
@@ -155,6 +157,7 @@ public class Session {
         fullPassedTime = Time.zero();
         DatapackIntegration.setSessionTimePassed(getPassedTime());
         currentSeason.sessionEnd();
+        if(garden) net.mat0u5.lifeseries.garden.GardenEventService.clear();
         discardQueuedPauses();
         if (isFinale()) {
             this.finale = false;
@@ -422,6 +425,7 @@ public class Session {
         }
         fullPassedTime = passedTime.copy();
         DatapackIntegration.setSessionTimePassed(getPassedTime());
+        net.mat0u5.lifeseries.garden.GardenEventService.tick();
 
         if (passedTime.isLargerThan(sessionLength)) {
             sessionEnd();
@@ -442,7 +446,7 @@ public class Session {
 
     private Map<UUID, Vec3> lastNonBorderPositions = new HashMap<>();
     public void checkPlayerPosition(ServerPlayer player) {
-        if (!WORLDBORDER_OUTSIDE_TELEPORT.get()) return;
+        if (net.mat0u5.lifeseries.garden.GardenEventService.finale() || !WORLDBORDER_OUTSIDE_TELEPORT.get()) return;
         WorldBorder border = ((IPlayer) player).ls$getServerLevel().getWorldBorder();
         double playerSize = player.getBoundingBox().getXsize()/2;
         double minX = Math.floor(border.getMinX()) + playerSize;

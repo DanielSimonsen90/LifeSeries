@@ -72,6 +72,7 @@ public class DynamicDatapackManager {
         File configTaskRed = new File(CONFIG_TABLE_TASK_RED);
         try {
             Files.copy(configTrivia.toPath(), datapackFolder.resolve(DATAPACK_TABLE_TRIVIA), StandardCopyOption.REPLACE_EXISTING);
+            writeTriviaTiers(configTrivia.toPath(), datapackFolder);
             Files.copy(configNiceLifeTrivia.toPath(), datapackFolder.resolve(DATAPACK_TABLE_NICELIFE_TRIVIA), StandardCopyOption.REPLACE_EXISTING);
             Files.copy(configTask.toPath(), datapackFolder.resolve(DATAPACK_TABLE_TASK), StandardCopyOption.REPLACE_EXISTING);
             if (configTaskHard.exists()) {
@@ -90,6 +91,34 @@ public class DynamicDatapackManager {
             e.printStackTrace();
             LifeSeries.LOGGER.error("Error copying loot tables: {}", e.getMessage());
         }
+    }
+
+    private static void writeTriviaTiers(Path source, Path datapackFolder) throws java.io.IOException {
+        var original=com.google.gson.JsonParser.parseString(Files.readString(source)).getAsJsonObject();
+        var gson=new com.google.gson.GsonBuilder().setPrettyPrinting().create();
+        for(String tier:java.util.List.of("easy","normal","hard")) {
+            var table=original.deepCopy();
+            var pools=table.getAsJsonArray("pools");
+            for(var pool:pools) {
+                var entries=pool.getAsJsonObject().getAsJsonArray("entries");
+                for(int i=entries.size()-1;i>=0;i--) {
+                    var entry=entries.get(i).getAsJsonObject();
+                    if(!entry.has("name") || !triviaTier(entry.get("name").getAsString()).equals(tier)) entries.remove(i);
+                }
+            }
+            for(int i=pools.size()-1;i>=0;i--) if(pools.get(i).getAsJsonObject().getAsJsonArray("entries").isEmpty()) pools.remove(i);
+            Files.writeString(datapackFolder.resolve(DATAPACK_LOOTTABLE+"/trivia_reward_loottable_"+tier+".json"),gson.toJson(table));
+        }
+    }
+
+    public static String triviaTier(String name) {
+        return switch(name) {
+            case "minecraft:powered_rail","minecraft:golden_carrot","minecraft:wind_charge","minecraft:pufferfish_bucket",
+                 "minecraft:iron_block","minecraft:sculk_sensor","minecraft:sculk_shrieker","minecraft:arrow","minecraft:poisonous_potato" -> "easy";
+            case "minecraft:netherite_chestplate","minecraft:netherite_leggings","minecraft:netherite_boots",
+                 "minecraft:mace","minecraft:trident","minecraft:end_crystal" -> "hard";
+            default -> "normal";
+        };
     }
 
     public static boolean shouldCopyLootTableToConfig(File file) {

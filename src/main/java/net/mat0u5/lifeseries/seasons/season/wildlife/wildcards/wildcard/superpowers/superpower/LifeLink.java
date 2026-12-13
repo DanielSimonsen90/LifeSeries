@@ -20,17 +20,35 @@ import java.util.*;
 public class LifeLink extends Superpower {
     // All state is scoped to the current assignment; only guard redistributes health.
     private static final Map<UUID, LifeLink> LINKS = new HashMap<>();
+    private final UUID holderId;
+    private final boolean assignedAsLastHeart;
+    private boolean lastHeartUnlocked, lastHeartClaimed, lastHeartNotified;
+    private long lastHeartBuffUntil;
+    private net.minecraft.world.item.ItemStack issuedLastHeartBook;
     private UUID partnerId;
     private String partnerName;
+    private String formerRedPartner;
     private long nextChange, nextHeal, nextHud, nextEmergency;
-    private long dashUntil;
+    private long dashUntil, reunionUntil;
+    private UUID reunionToken;
+    private final Set<UUID> reunionUsed=new HashSet<>();
     private boolean wasConnected;
     private boolean wasHugging;
     private boolean wasBedCrouching;
     private long lastBedPress;
     private ServerPlayer dashPlayer;
+    private long soloDashUntil, soloDashReady;
+    private ServerPlayer soloDashPlayer;
+    private ServerLevel soloDashLevel;
+    private Vec3 soloDashDirection;
 
-    public LifeLink(ServerPlayer player) { super(player); }
+    public LifeLink(ServerPlayer player) {
+        super(player);
+        holderId=player.getUUID();
+        assignedAsLastHeart=net.mat0u5.lifeseries.garden.GardenEventService.wildlife() && ((IPlayer)player).ls$isOnLastLife(false);
+        lastHeartUnlocked=assignedAsLastHeart;
+    }
+    public boolean assignedAsLastHeart() { return assignedAsLastHeart; }
     @Override public Superpowers getSuperpower() { return Superpowers.LIFE_LINK; }
     private static int millis(int seconds) { return (int)Math.min(Integer.MAX_VALUE, Math.max(1L,seconds)*1000L); }
     @Override public int getCooldownMillis() { return millis(WildLifeConfig.get().SUPERPOWER_COOLDOWN_LIFE_LINK.get()); }
@@ -43,13 +61,146 @@ public class LifeLink extends Superpower {
     }
     private ServerPlayer partner() { return partnerId==null?null:PlayerUtils.getPlayer(partnerId); }
     private static double range() { return Math.max(2,Math.min(64,WildLifeConfig.get().SUPERPOWER_LIFE_LINK_RANGE.get())); }
+    private boolean partnerRed() {
+        if(partnerName==null || !net.mat0u5.lifeseries.garden.GardenEventService.wildlife()) return false;
+        Integer lives=net.mat0u5.lifeseries.LifeSeries.livesManager.getScoreLives(partnerName);
+        return lives!=null && lives==1;
+    }
     private boolean connected(ServerPlayer owner,ServerPlayer other) {
-        return usable(owner) && eligible(other) && owner.level()==other.level() && owner.distanceTo(other)<=range();
+        return usable(owner) && eligible(other) && !partnerRed() && owner.level()==other.level() && owner.distanceTo(other)<=range();
+    }
+    public static boolean linked(ServerPlayer a,ServerPlayer b) {
+        LifeLink first=LINKS.get(a.getUUID()), second=LINKS.get(b.getUUID());
+        return first!=null && first.usable(a) && !first.partnerRed() && b.getUUID().equals(first.partnerId)
+            || second!=null && second.usable(b) && !second.partnerRed() && a.getUUID().equals(second.partnerId);
+    }
+    public static void onRespawn(ServerPlayer player) {
+        for(LifeLink link:LINKS.values()) {
+            if(!player.getUUID().equals(link.holderId) && !player.getUUID().equals(link.partnerId)) continue;
+            ServerPlayer owner=link.getPlayer(),other=link.partner();
+            if(!link.usable(owner) || !eligible(other) || link.partnerRed()) continue;
+            link.reunionUntil=SuperpowerCooldownService.deadline(10000);
+            link.reunionUsed.clear();
+            link.reunionToken=UUID.randomUUID();
+            for(ServerPlayer p:List.of(owner,other)) p.sendSystemMessage(Component.literal("Life Link: you have 10 seconds to reunite. ")
+                .append(Component.literal("[Teleport to partner]").withStyle(style->style.withColor(net.minecraft.ChatFormatting.GREEN).withUnderlined(true).withClickEvent(
+                    //? if >= 1.21.5 {
+                    new net.minecraft.network.chat.ClickEvent.RunCommand("/superpower reunion "+link.reunionToken)
+                    //?} else {
+                    /*new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,"/superpower reunion "+link.reunionToken)
+                    *///?}
+                ))));
+        }
+    }
+    public static boolean tryReunion(ServerPlayer player,String token) {
+        if(!eligible(player)) return false;
+        for(LifeLink link:LINKS.values()) {
+            UUID id=player.getUUID();
+            if(!id.equals(link.holderId) && !id.equals(link.partnerId)) continue;
+            if(link.reunionToken==null || !link.reunionToken.toString().equals(token) || SuperpowerCooldownService.now()>=link.reunionUntil || link.reunionUsed.contains(id)) continue;
+            ServerPlayer owner=link.getPlayer(),other=link.partner();
+            if(!link.usable(owner) || !eligible(other) || link.partnerRed()) continue;
+            ServerPlayer target=id.equals(link.holderId)?other:owner;
+            ServerLevel from=((IPlayer)player).ls$getServerLevel(),to=((IPlayer)target).ls$getServerLevel();
+            if(!net.mat0u5.lifeseries.garden.GardenEventService.permitsDimension(from,to)) {
+                message(player,"Your partner is in a closed dimension."); return true;
+            }
+            if(player.isPassenger()) player.stopRiding();
+            Vec3 pos=target.position();
+            Vec3 destination=null;
+            for(Vec3 offset:List.of(new Vec3(1,0,0),new Vec3(-1,0,0),new Vec3(0,0,1),new Vec3(0,0,-1),Vec3.ZERO)) {
+                Vec3 candidate=pos.add(offset);
+                if(to.noCollision(player,player.getBoundingBox().move(candidate.subtract(player.position()))) && to.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(candidate))) { destination=candidate; break; }
+            }
+            if(destination==null) { message(player,"No safe space near your partner."); return true; }
+            Teleportation.spawnTeleportParticles(from,player.position());
+            net.mat0u5.matlib.utils.world.LevelUtils.teleport(player,to,destination,player.getYRot(),player.getXRot());
+            player.resetFallDistance();
+            Teleportation.spawnTeleportParticles(to,destination);
+            Teleportation.playTeleportSound(to,destination);
+            link.reunionUsed.add(id);
+            message(player,"Reunited with your partner!");
+            return true;
+        }
+        return false;
+    }
+    private void updateUnlock(ServerPlayer owner) {
+        if(!net.mat0u5.lifeseries.garden.GardenEventService.wildlife()) return;
+        if(formerRedPartner!=null) {
+            Integer remaining=net.mat0u5.lifeseries.LifeSeries.livesManager.getScoreLives(formerRedPartner);
+            if(remaining!=null && remaining<=0) { lastHeartUnlocked=true; formerRedPartner=null; }
+        }
+        if(partnerId!=null) {
+            Integer lives=net.mat0u5.lifeseries.LifeSeries.livesManager.getScoreLives(partnerName);
+            if(lives!=null && lives<=0) { lastHeartUnlocked=true; deactivate(); }
+            else if(partnerRed()) {
+                formerRedPartner=partnerName;
+                if(owner!=null) owner.sendSystemMessage(Component.literal("Your Life Link ended because your partner became red."));
+                deactivate();
+            }
+        }
+        if(owner==null || !eligible(owner)) return;
+        if(net.mat0u5.lifeseries.garden.GardenEventService.finale() && ((IPlayer)owner).ls$isOnLastLife(false)) lastHeartUnlocked=true;
+        if(lastHeartUnlocked && !lastHeartNotified) {
+            lastHeartNotified=true;
+            if(!assignedAsLastHeart) owner.sendSystemMessage(Component.literal("SECRET — Read discreetly").withStyle(net.minecraft.ChatFormatting.YELLOW,net.minecraft.ChatFormatting.BOLD));
+            owner.sendSystemMessage(Component.literal(assignedAsLastHeart?"You received Last Heart instead of Life Link. ":"An alternative to your Life Link has awakened. Quietly claim your guide when your partner isn't watching. ")
+                .append(Component.literal("[Claim Last Heart guide]").withStyle(style->style.withColor(net.minecraft.ChatFormatting.GOLD).withUnderlined(true).withClickEvent(
+                    //? if >= 1.21.5 {
+                    new net.minecraft.network.chat.ClickEvent.RunCommand("/superpower lastheart")
+                    //?} else {
+                    /*new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,"/superpower lastheart")
+                    *///?}
+                ))));
+        }
+    }
+    public boolean canClaimLastHeart() { return lastHeartUnlocked && !lastHeartClaimed && eligible(getPlayer()); }
+    public void markLastHeartClaimed(net.minecraft.world.item.ItemStack book) { lastHeartClaimed=true; issuedLastHeartBook=book.copy(); }
+    public boolean destroyLastHeartBook(ServerPlayer player) {
+        if(!lastHeartClaimed || issuedLastHeartBook==null || !holderId.equals(player.getUUID())) return false;
+        var inventory=player.getInventory();
+        for(int i=0;i<inventory.getContainerSize();i++) {
+            var stack=inventory.getItem(i);
+            //? if >= 1.20.5 {
+            boolean matches=net.minecraft.world.item.ItemStack.isSameItemSameComponents(stack,issuedLastHeartBook);
+            //?} else {
+            /*boolean matches=net.minecraft.world.item.ItemStack.isSameItemSameTags(stack,issuedLastHeartBook);
+            *///?}
+            if(!matches) continue;
+            stack.shrink(1);
+            inventory.setChanged();
+            player.containerMenu.broadcastChanges();
+            issuedLastHeartBook=null;
+            return true;
+        }
+        return false;
+    }
+    private boolean lastHeartReady(ServerPlayer owner) {
+        return net.mat0u5.lifeseries.garden.GardenEventService.wildlife() && lastHeartUnlocked && partnerId==null && usable(owner)
+            && SuperpowerCooldownService.now()>=cooldown;
+    }
+    private KeyPressResult useLastHeart(ServerPlayer owner) {
+        if(!lastHeartReady(owner)) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
+        owner.heal(4);
+        owner.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,200,1,false,false,true));
+        lastHeartBuffUntil=SuperpowerCooldownService.deadline(10000);
+        cooldown(90000); sendCooldownPacket(); sendShowCooldownPacket();
+        message(owner,"Last Heart activated."); return KeyPressResult.ACTIVATED;
+    }
+    public boolean preventFatal(ServerPlayer owner) {
+        if(!lastHeartReady(owner)) return false;
+        owner.setHealth(2);
+        cooldown(90000); sendCooldownPacket(); sendShowCooldownPacket();
+        message(owner,"Last Heart saved you."); return true;
     }
     private boolean select(ServerPlayer owner) {
+        if(SuperpowerCooldownService.now()<lastHeartBuffUntil) { message(owner,"Wait until your current effect ends."); return false; }
         Entity aimed=PlayerUtils.getEntityLookingAt(owner,16);
         if(!(aimed instanceof ServerPlayer other) || other==owner || !eligible(other)) {
             message(owner,"Look at a living player to form a Life Link."); return false;
+        }
+        if(net.mat0u5.lifeseries.garden.GardenEventService.wildlife() && ((IPlayer)other).ls$isOnLastLife(false)) {
+            message(owner,"You cannot form a Life Link with a red player."); return false;
         }
         if(other.getUUID().equals(partnerId)) { message(owner,"Already linked to "+partnerName); return false; }
         long now=SuperpowerCooldownService.now();
@@ -64,7 +215,9 @@ public class LifeLink extends Superpower {
             }
         }
         ServerPlayer old=partner();
-        if(old!=null) message(old,"Your Life Link has ended.");
+        if(old!=null) old.sendSystemMessage(Component.literal("Your Life Link has ended."));
+        reunionUntil=0; reunionToken=null; reunionUsed.clear();
+        formerRedPartner=null;
         partnerId=other.getUUID(); partnerName=other.getScoreboardName();
         LINKS.put(owner.getUUID(),this);
         nextChange=now+millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get());
@@ -78,12 +231,57 @@ public class LifeLink extends Superpower {
         ServerPlayer owner=getPlayer();
         if(!eligible(owner)) return KeyPressResult.DEAD;
         if(!usable(owner)) return KeyPressResult.STOLEN;
-        if(partnerId==null || owner.isShiftKeyDown()) return select(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
-        if(SuperpowerCooldownService.now()<cooldown) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
+        updateUnlock(owner);
+        if(partnerId==null || owner.isShiftKeyDown()) {
+            Entity aimed=PlayerUtils.getEntityLookingAt(owner,16);
+            if(!assignedAsLastHeart && aimed instanceof ServerPlayer) return select(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
+            if(partnerId==null && lastHeartUnlocked) {
+                if(owner.getMaxHealth()-owner.getHealth()>=4.0f && lastHeartReady(owner)) return useLastHeart(owner);
+                return soloDash(owner);
+            }
+            if(partnerId!=null && owner.isShiftKeyDown() && lastHeartUnlocked) {
+                deactivate(); nextChange=Math.max(nextChange,SuperpowerCooldownService.deadline(millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get())));
+                return KeyPressResult.DEACTIVATED;
+            }
+            return KeyPressResult.MISSING;
+        }
+        if(SuperpowerCooldownService.now()<Math.max(cooldown,soloDashReady)) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
         return dash(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
     }
     @Override public void activate() { onKeyPressed(); }
 
+    private KeyPressResult soloDash(ServerPlayer owner) {
+        long now=SuperpowerCooldownService.now();
+        if(now<soloDashReady) { message(owner,"Dash ready in "+seconds(soloDashReady,now)+"s"); return KeyPressResult.COOLDOWN; }
+        if(owner.isPassenger() || owner.isSleeping()) return KeyPressResult.MISSING;
+        soloDashDirection=owner.getLookAngle().normalize();
+        soloDashPlayer=owner; soloDashLevel=((IPlayer)owner).ls$getServerLevel();
+        soloDashUntil=now+850; soloDashReady=SuperpowerCooldownService.deadline(getCooldownMillis());
+        triggerActivated(); updateSoloDash(owner,now);
+        return KeyPressResult.ACTIVATED;
+    }
+    private void stopSoloDash() {
+        if(soloDashPlayer!=null && soloDashPlayer.isAlive()) {
+            soloDashPlayer.setDeltaMovement(Vec3.ZERO);
+            soloDashPlayer.connection.send(new ClientboundSetEntityMotionPacket(soloDashPlayer));
+            soloDashPlayer.resetFallDistance();
+        }
+        soloDashUntil=0; soloDashPlayer=null; soloDashLevel=null;
+    }
+    private void updateSoloDash(ServerPlayer owner,long now) {
+        if(soloDashUntil==0) return;
+        if(!usable(owner) || owner!=soloDashPlayer || owner.isPassenger() || owner.isSleeping()
+            || partnerId!=null || now>=soloDashUntil || ((IPlayer)owner).ls$getServerLevel()!=soloDashLevel
+            || owner.horizontalCollision) { stopSoloDash(); return; }
+        Vec3 motion=soloDashDirection.scale(1.25);
+        if(!soloDashLevel.noCollision(owner,owner.getBoundingBox().move(motion))
+            || !soloDashLevel.getWorldBorder().isWithinBounds(owner.getBoundingBox().move(motion))) {
+            stopSoloDash(); return;
+        }
+        owner.setDeltaMovement(motion);
+        owner.connection.send(new ClientboundSetEntityMotionPacket(owner));
+        owner.resetFallDistance();
+    }
     private boolean dash(ServerPlayer owner) {
         ServerPlayer other=partner();
         if(!connected(owner,other) || owner.isPassenger()) { message(owner,"Your partner must be nearby to dash."); return false; }
@@ -94,7 +292,7 @@ public class LifeLink extends Superpower {
             message(owner,"Your partner is obstructed."); return false;
         }
         dashPlayer=owner; dashUntil=SuperpowerCooldownService.now()+850;
-        cooldown(getCooldownMillis()); sendCooldownPacket(); sendShowCooldownPacket();
+        cooldown(getCooldownMillis()); soloDashReady=Math.max(soloDashReady,cooldown); sendCooldownPacket(); sendShowCooldownPacket();
         triggerActivated();
         updateDash(owner,other);
         return true;
@@ -114,10 +312,13 @@ public class LifeLink extends Superpower {
     @Override public void tick() {
         ServerPlayer owner=getPlayer(),other=partner();
         long now=SuperpowerCooldownService.now();
+        updateUnlock(owner);
+        updateSoloDash(owner,now);
         if(partnerId==null) return;
+        if(owner==null) return;
         if(!usable(owner)) {
             wasConnected=false; wasHugging=false; wasBedCrouching=false; lastBedPress=0; dashUntil=0; dashPlayer=null;
-            if(owner==null || !eligible(owner)) deactivate();
+            if(owner!=null && ((IPlayer)owner).ls$isDead()) deactivate();
             return;
         }
         boolean connected=connected(owner,other);
@@ -270,9 +471,10 @@ public class LifeLink extends Superpower {
     }
     @Override public void deactivate() {
         ServerPlayer owner=getPlayer(),other=partner();
-        if(owner!=null) LINKS.remove(owner.getUUID(),this);
-        else LINKS.values().removeIf(link->link==this);
-        if(partnerId!=null && other!=null) message(other,"Your Life Link has ended.");
+        stopSoloDash();
+        LINKS.remove(holderId,this);
+        if(partnerId!=null && other!=null) other.sendSystemMessage(Component.literal("Your Life Link has ended."));
+        reunionUntil=0; reunionToken=null; reunionUsed.clear();
         partnerId=null; partnerName=null; dashUntil=0; dashPlayer=null; wasConnected=false; wasHugging=false; wasBedCrouching=false; lastBedPress=0;
         super.deactivate();
     }

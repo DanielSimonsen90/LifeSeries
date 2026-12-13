@@ -718,6 +718,11 @@ public class LivesManager {
     public void assignRandomLivesToUnassignedPlayers() {
         if (!ROLL_LIVES.get()) return;
         assignedLives = true;
+        if(net.mat0u5.lifeseries.garden.GardenEventService.active()) {
+            List<ServerPlayer> players=PlayerUtils.getAllFunctioningPlayers();
+            if(!players.isEmpty()) rollLives(players);
+            return;
+        }
         List<ServerPlayer> assignTo = new ArrayList<>();
         for (ServerPlayer player : PlayerUtils.getAllFunctioningPlayers()) {
             if (((IPlayer) player).ls$hasAssignedLives()) continue;

@@ -181,11 +181,21 @@ public class Egguh extends Superpower {
             return KeyPressResult.ACTIVATED;
         }
         if (SuperpowerCooldownService.now() < cooldown) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
+        if(p.isShiftKeyDown()) {
+            if(!grantPortable(p)) return KeyPressResult.MISSING;
+            return KeyPressResult.ACTIVATED;
+        }
         return create(p) ? KeyPressResult.ACTIVATED : KeyPressResult.MISSING;
     }
     @Override public void activate() {
         ServerPlayer p = getPlayer();
         if (eligible(p) && center == null && SuperpowerCooldownService.now() >= cooldown) create(p);
+    }
+    private boolean grantPortable(ServerPlayer p) {
+        grantBlessing(p,true,false);
+        if(blessingEndsAt==0) { message(p,"No blessing available."); return false; }
+        cooldown(getCooldownMillis()); sendCooldownPacket(); sendShowCooldownPacket();
+        triggerActivated(); message(p,"Portable blessing: "+blessing); return true;
     }
     private record Placement(ServerLevel level, BlockPos origin, Direction front, BlockPos prize, List<Cell> cells) {}
     private Placement planPlacement(ServerPlayer p, boolean explain) {
@@ -401,6 +411,7 @@ public class Egguh extends Superpower {
         List<Integer> pool=new ArrayList<>();
         for(int i:UTILITY_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
         if(fullPool) for(int i:EXTRA_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
+        if(pool.isEmpty()) return;
         int roll=pool.get(p.getRandom().nextInt(pool.size()));
         int seconds=(roll==4 || roll==13?15:30)+(loot?30:0);
         blessing=BLESSING_NAMES[roll];

@@ -478,6 +478,7 @@ public class DoubleLife extends Season {
             ServerPlayer player2 = null;
             playersToRoll.remove(0);
             for (ServerPlayer player : playersToRoll) {
+                if (net.mat0u5.lifeseries.garden.GardenEventService.deniedPair(player1,player)) continue;
                 if (Objects.equals(soulmatesPrevent.get(player1.getUUID()), player.getUUID())) continue;
                 if (Objects.equals(soulmatesPrevent.get(player.getUUID()), player1.getUUID())) continue;
                 if (SOULBOUND_LIVES_ASSIGN_MATCH.get() && !Objects.equals(((IPlayer)player1).ls$getLives(), ((IPlayer)player).ls$getLives())) continue;

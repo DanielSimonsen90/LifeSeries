@@ -81,6 +81,9 @@ public class DungeonMaster extends Superpower {
         super(player);
         ownerId = player.getUUID();
         loadUnlocks();
+        boolean changed=false;
+        for(Summon summon:Summon.values()) if(player.getStats().getValue(net.minecraft.stats.Stats.ENTITY_KILLED.get(summon.type))>0) changed|=unlocked.add(summon);
+        if(changed) saveUnlocks();
     }
 
     private Path unlockFile() {
@@ -185,6 +188,30 @@ public class DungeonMaster extends Superpower {
                 new net.mat0u5.lifeseries.network.packets.DungeonMenuPayload(List.copyOf(rows)));
     }
 
+    public List<String> commandSuggestions() {
+        return unlocked.stream().map(s->s.name().toLowerCase(Locale.ROOT)).sorted().toList();
+    }
+    public int commandList() {
+        ServerPlayer player=getPlayer();
+        if(!eligible(player)) return 0;
+        long now=SuperpowerCooldownService.now();
+        player.sendSystemMessage(Component.literal("Dungeon Master summons:"));
+        for(Summon s:Summon.values()) player.sendSystemMessage(Component.literal(s.label+": "+(!unlocked.contains(s)?"Locked":readyAt.getOrDefault(s,0L)>now?((readyAt.get(s)-now+999)/1000)+"s cooldown":"Ready")));
+        return 1;
+    }
+    public int commandSummon(String id) {
+        if(!eligible(getPlayer())) return 0;
+        if(companion!=null) { message("Dismiss your current summon first."); return 0; }
+        Summon choice;
+        try { choice=Summon.valueOf(id.toUpperCase(Locale.ROOT)); } catch(IllegalArgumentException ex) { message("Unknown summon."); return 0; }
+        if(!unlocked.contains(choice)) { message("Summon not unlocked."); return 0; }
+        if(SuperpowerCooldownService.now()<readyAt.getOrDefault(choice,0L)) { message("Summon is on cooldown."); return 0; }
+        summon(choice.name()); return companion!=null?1:0;
+    }
+    public int commandDismiss() {
+        if(!eligible(getPlayer()) || companion==null) return 0;
+        dismiss(); return 1;
+    }
     public void summon(String id) {
         ServerPlayer player = getPlayer();
         if (!eligible(player) || companion != null || id.length() > 32) return;

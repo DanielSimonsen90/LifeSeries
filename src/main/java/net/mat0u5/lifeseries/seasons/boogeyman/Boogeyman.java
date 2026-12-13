@@ -16,6 +16,8 @@ public class Boogeyman {
     public boolean died = false;
     public Time timeBoogeyman = Time.zero();
     public int killsNeeded;
+    public long gardenDeadline=-1;
+    public boolean gardenWarned;
 
     public Boogeyman(ServerPlayer player) {
         uuid = player.getUUID();

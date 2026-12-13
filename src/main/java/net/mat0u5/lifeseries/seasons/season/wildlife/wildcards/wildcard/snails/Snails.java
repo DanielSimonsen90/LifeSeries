@@ -46,11 +46,11 @@ public class Snails extends Wildcard {
     @Override
     public void activate() {
         snails.clear();
+        loadSnailNames();
         for (ServerPlayer player : PlayerUtils.getAllFunctioningPlayers()) {
             if (!canHaveSnail(player)) continue;
             spawnSnailFor(player);
         }
-        loadSnailNames();
         if (!currentSession.statusStarted()) {
             PlayerUtils.broadcastMessageToAdmins(ModifiableText.WILDLIFE_SNAIL_INFO.get());
         }
@@ -202,6 +202,8 @@ public class Snails extends Wildcard {
 
     public static String getSnailName(Player player) {
         if (player == null) return "Snail";
+        String configured=net.mat0u5.lifeseries.garden.GardenEventService.configuredSnailName(player);
+        if(configured!=null) return configured.equalsIgnoreCase("default")?ModifiableText.WILDLIFE_SNAIL_DEFAULT_NAME.getString(player):configured;
         if (snailNames.containsKey(player.getUUID())) {
             return snailNames.get(player.getUUID());
         }

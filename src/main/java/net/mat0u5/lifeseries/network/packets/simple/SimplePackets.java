@@ -35,6 +35,8 @@ public class SimplePackets {
     public static final SimpleStringPacket SELECTED_WILDCARD = new SimpleStringPacket("SELECTED_WILDCARD");
     public static final SimpleStringPacket SET_SEASON = new SimpleStringPacket("SET_SEASON");
     public static final SimpleStringPacket SUBMIT_VOTE = new SimpleStringPacket("SUBMIT_VOTE");
+    public static final SimpleStringPacket GARDEN_BOOGEYMAN_HUD = new SimpleStringPacket("GARDEN_BOOGEYMAN_HUD");
+    public static final SimpleStringPacket EVACUATION_HUD = new SimpleStringPacket("EVACUATION_HUD");
     public static final SimpleStringPacket SPIRIT_HUD = new SimpleStringPacket("SPIRIT_HUD");
     public static final SimpleStringPacket TEAM_NAME = new SimpleStringPacket("TEAM_NAME");
     public static final SimpleStringPacket TEAM_COLOR = new SimpleStringPacket("TEAM_COLOR");
