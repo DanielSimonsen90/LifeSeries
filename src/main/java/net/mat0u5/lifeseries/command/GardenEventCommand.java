@@ -64,7 +64,7 @@ public final class GardenEventCommand extends CustomCommand {
             .then(literal("config")
                 .then(literal("reload").executes(c->execute(c.getSource(),GardenEventService::reload)))
                 .then(literal("validate").executes(c->execute(c.getSource(),()->{net.mat0u5.lifeseries.garden.GardenEventConfig.load();return "Valid";})))
-                .then(literal("info").executes(c->execute(c.getSource(),()->GardenEventService.config().overview()))
+                .then(literal("info")
                     .then(argument("section",StringArgumentType.word())
                         .suggests((c,b)->SharedSuggestionProvider.suggest(List.of("players","boogeyman","doublelife","lastlife","wildlife"),b))
                         .executes(c->execute(c.getSource(),()->GardenEventService.config().details(StringArgumentType.getString(c,"section"))))))));

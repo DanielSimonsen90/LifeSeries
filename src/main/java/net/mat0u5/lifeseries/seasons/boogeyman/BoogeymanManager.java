@@ -257,6 +257,21 @@ public class BoogeymanManager {
         });
     }
 
+    public void prepareGardenRoll() {
+        PlayerUtils.broadcastMessage(ModifiableText.BOOGEYMAN_CHOOSE.get());
+        ModifiableSound.BOOGEYMAN_NOTICE_PREPARE.broadcast();
+        final var session=currentSession;
+        TaskScheduler.scheduleTask(Time.seconds(5), () -> {
+            if(currentSession!=session || !net.mat0u5.lifeseries.garden.GardenEventService.rolling()) return;
+            showRolling(livesManager.getAlivePlayers());
+            TaskScheduler.scheduleTask(Time.seconds(9), () -> {
+                if(currentSession!=session || !net.mat0u5.lifeseries.garden.GardenEventService.rolling()) return;
+                try { net.mat0u5.lifeseries.garden.GardenEventService.completeRoll(); }
+                catch(Exception e) { net.mat0u5.lifeseries.LifeSeries.LOGGER.error("Garden Boogeyman roll failed",e); }
+            });
+        });
+    }
+
     public void prepareToChooseBoogeymen() {
         if (!BOOGEYMAN_ENABLED.get()) return;
         PlayerUtils.broadcastMessage(ModifiableText.BOOGEYMAN_CHOOSE.get());
