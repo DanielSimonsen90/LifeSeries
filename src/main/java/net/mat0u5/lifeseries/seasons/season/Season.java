@@ -877,6 +877,7 @@ public abstract class Season {
         }
         boogeymanManager.onPlayerFinishJoining(player);
         livesManager.onPlayerFinishJoining(player);
+        if(showMessages) net.mat0u5.lifeseries.garden.GardenEventService.remindFinale(player);
     }
 
     public void onMobDeath(LivingEntity entity, DamageSource damageSource) {

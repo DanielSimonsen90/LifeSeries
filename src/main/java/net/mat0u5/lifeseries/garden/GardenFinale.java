@@ -21,6 +21,7 @@ public final class GardenFinale {
     private final Map<UUID, Location> locations;
     private final Map<UUID, Location> away = new HashMap<>();
     private final Map<ServerLevel, BlockPos> portals = new HashMap<>();
+    private final Set<ServerLevel> portalSearchAttempted = new HashSet<>();
     private long overworldTicks=0, lastTick;
     private boolean announced;
     public GardenFinale(MinecraftServer server,long began,GardenEventConfig.Finale settings,Map<UUID, Location> locations) {
@@ -71,6 +72,7 @@ public final class GardenFinale {
         double radius=start.size()/2;
         BlockPos origin=BlockPos.containing(start.x(),64,start.z());
         int searchRadius=(int)Math.min(2048,Math.ceil(radius));
+        level.getPoiManager().ensureLoadedAndValid(level,origin,searchRadius);
         var candidates=level.getPoiManager().getInSquare(
                 type->type.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.NETHER_PORTAL),
                 origin,searchRadius,net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
@@ -93,15 +95,16 @@ public final class GardenFinale {
         var border=level.getWorldBorder();
         if(level.dimension()==Level.NETHER) {
             BlockPos portal=portals.get(level);
-            if(portal==null || !level.getBlockState(portal).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
+            if(portalSearchAttempted.add(level) || portal!=null && !level.getBlockState(portal).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
                 portal=findPortal(level,start);
                 if(portal!=null) portals.put(level,portal);
             }
-            if(portal==null) return; // Never close the only exit without a known portal.
+            if(portal!=null) {
             double margin=target/2;
             double x=Math.max(start.x()-start.size()/2+margin,Math.min(start.x()+start.size()/2-margin,portal.getX()+0.5));
             double z=Math.max(start.z()-start.size()/2+margin,Math.min(start.z()+start.size()/2-margin,portal.getZ()+0.5));
             border.setCenter(start.x()+(x-start.x())*fraction,start.z()+(z-start.z())*fraction);
+            }
         }
         double size=start.size()+(target-start.size())*fraction;
         if(Math.abs(border.getSize()-size)>0.00001) border.setSize(size);

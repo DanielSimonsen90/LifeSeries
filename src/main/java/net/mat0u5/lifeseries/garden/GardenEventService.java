@@ -231,6 +231,13 @@ public final class GardenEventService {
         PlayerUtils.broadcastMessage(Component.literal("The finale has begun!"));
         LifeSeriesNetworkHandlerServer.sendUpdatePackets();
     }
+    public static void remindFinale(ServerPlayer player) {
+        if(!finale() || ((IPlayer)player).ls$isWatcher() || !((IPlayer)player).ls$isAlive()) return;
+        boolean away=((IPlayer)player).ls$getServerLevel().dimension()!=net.minecraft.world.level.Level.OVERWORLD;
+        player.sendSystemMessage(Component.literal(away
+            ?"The finale is active! Return to the Overworld immediately. The dimension border will close."
+            :"The finale is active! Stay in the Overworld and watch the world border.").withStyle(net.minecraft.ChatFormatting.RED));
+    }
     public static boolean permitsDimension(net.minecraft.server.level.ServerLevel from,net.minecraft.server.level.ServerLevel to) {
         return !finale() || finaleController==null || finaleController.permits(from,to);
     }
