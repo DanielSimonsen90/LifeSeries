@@ -54,7 +54,7 @@ public final class SuperpowerGuides {
         if(player==null || !(SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link)
             || !link.canClaimLastHeart()) return player==null?0:fail(player,"Guide unavailable.");
         Guide guide=guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
-            chapter("A New Choice","Look at a living player and press power to form a Life Link. While unlinked, press power without targeting a player to activate Last Heart."),
+            chapter("A New Choice","Look at a living non-red player and press power to form a Life Link. While unlinked, press power without targeting a player to activate Last Heart."),
             chapter("Survival","Restore 2 hearts and gain Resistance II for 10s. Alternatively, a fatal hit can leave you with 1 heart. Both use the same 90s cooldown."),
             chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner receives a chat message that the link ended, but not why."),
             chapter("A Choice of Heart","Your bond has carried you through this world. Protect your partner until the end, or embrace your own strength.\n\nWhen your name is red, the choice to betray your partner is yours."));
@@ -240,7 +240,7 @@ public final class SuperpowerGuides {
                     chapter("Power Settings", "Summon duration: " + time(c.SUPERPOWER_DUNGEON_MASTER_DURATION.get()) + "\nPer-mob cooldown: " + time(c.SUPERPOWER_COOLDOWN_DUNGEON_MASTER.get()) + "\nMost active summon abilities: 10s cooldown.\n\nUnlocked mobs persist in this world."));
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, holder, "For a gentle, supportive playstyle and looking after a partner.",
                     chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close. Linked players cannot directly damage each other."),
-                    chapter("Making A Bond", "Look at a living player within 16 blocks and press your Superpower key to bond. Sneak + power while looking at a new player to change partner."),
+                    chapter("Making A Bond", "Look at a living non-red player within 16 blocks and press your Superpower key to bond. Sneak + power while looking at a new non-red player to change partner. If your partner becomes red, the link automatically ends."),
                     chapter("Respawn Reunion", "After either partner respawns, both have 10 seconds to press their Superpower key and teleport to the other. Each may teleport once, without spending their normal power cooldown."),
                     chapter("Partner Dash", "While bonded, press the power key normally to dash toward your partner. They must be nearby and unobstructed. A link does not stack with another link."),
                     chapter("Healing Hug", "Both crouch while touching to heal each other by half a heart per second. Looking directly at your partner grants them Resistance I."),
