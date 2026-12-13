@@ -227,6 +227,10 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
 
         //String payload
+        SimplePackets.EVACUATION_HUD.setClientReceive(payload -> {
+            LifeSeriesClient.EVACUATION_HUD_STATE = payload.value();
+            LifeSeriesClient.EVACUATION_HUD_UPDATED_AT = System.currentTimeMillis();
+        });
         SimplePackets.SPIRIT_HUD.setClientReceive(payload -> {
             LifeSeriesClient.SPIRIT_HUD_STATE = payload.value();
             LifeSeriesClient.SPIRIT_HUD_UPDATED_AT = System.currentTimeMillis();

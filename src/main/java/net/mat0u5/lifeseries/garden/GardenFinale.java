@@ -150,9 +150,12 @@ public final class GardenFinale {
         }
         return new ExitBounds((minX+maxX+1)/2.0,(minZ+maxZ+1)/2.0,Math.max(maxX-minX+1,maxZ-minZ+1)+4);
     }
+    private static void sendGuide(net.minecraft.server.level.ServerPlayer player,String state) {
+        net.mat0u5.lifeseries.network.packets.simple.SimplePackets.EVACUATION_HUD.sendToClient(state,player);
+    }
     private void guideEvacuation() {
         for(var player:PlayerUtils.getAllPlayers()) {
-            if(!away.containsKey(player.getUUID())) continue;
+            if(!away.containsKey(player.getUUID())) { sendGuide(player,""); continue; }
             ServerLevel level=((net.mat0u5.lifeseries.utils.interfaces.IPlayer)player).ls$getServerLevel();
             BorderStart start=initial.get(level);
             if(start==null) continue;
@@ -163,17 +166,15 @@ public final class GardenFinale {
             if(remainingGrace>0) portal=exitCandidates.getOrDefault(level,List.of()).stream()
                 .filter(p->validExit(level,p)).min(Comparator.comparingDouble(p->p.distSqr(player.blockPosition()))).orElse(selected);
             if(portal==null) {
-                PlayerUtils.displayMessageToPlayer(player,Component.literal("Evacuate! No exit portal located.").withStyle(net.minecraft.ChatFormatting.RED),15);
+                sendGuide(player,"Evacuate!|No exit portal located.|");
                 continue;
             }
             double dx=portal.getX()+0.5-player.getX(), dz=portal.getZ()+0.5-player.getZ();
             double dy=portal.getY()-player.getY();
-            double angle=Math.toDegrees(Math.atan2(-dx,dz))-player.getYRot();
-            String[] arrows={"↑","↖","←","↙","↓","↘","→","↗"};
-            String arrow=arrows[Math.floorMod((int)Math.round(angle/45),8)];
-            String vertical=Math.abs(dy)<3?"":(dy>0?" | "+Math.round(dy)+"m above":" | "+Math.round(-dy)+"m below");
-            String timer=remainingGrace>0?" | "+((remainingGrace+19)/20)+"s until closing":" | BORDER CLOSING";
-            PlayerUtils.displayMessageToPlayer(player,Component.literal("Exit portal "+arrow+" "+Math.round(Math.sqrt(dx*dx+dy*dy+dz*dz))+"m"+vertical+timer).withStyle(net.minecraft.ChatFormatting.GOLD),15);
+            double angle=Math.toDegrees(Math.atan2(-dx,dz));
+            String vertical=Math.abs(dy)<3?"":(dy>0?" · "+Math.round(dy)+"m above":" · "+Math.round(-dy)+"m below");
+            String timer=remainingGrace>0?((remainingGrace+19)/20)+"s until closing":"BORDER CLOSING";
+            sendGuide(player,"Exit portal "+Math.round(Math.sqrt(dx*dx+dy*dy+dz*dz))+"m"+vertical+"|"+timer+"|"+angle);
         }
     }
     private void shrink(ServerLevel level,long ticks) {

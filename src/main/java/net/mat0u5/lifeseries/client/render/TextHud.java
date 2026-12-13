@@ -27,6 +27,7 @@ public class TextHud {
         int yPos = client.getWindow().getGuiScaledHeight() - (5 + (int) Math.ceil((client.font.lineHeight) * LifeSeriesClient.TEXT_HUD_SCALE));
 
         if (!LifeSeries.modDisabled()) {
+            EvacuationHud.render(client, context);
             yPos += renderGameNotBroken(client, context, yPos);
             yPos += renderSessionTimer(client, context, yPos);
             yPos += renderLimitedLifeTimer(client, context, yPos);

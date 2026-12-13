@@ -152,6 +152,7 @@ public final class GardenEventService {
         }
     }
     public static void clear() {
+        if(active()) for(ServerPlayer player:PlayerUtils.getAllPlayers()) net.mat0u5.lifeseries.network.packets.simple.SimplePackets.EVACUATION_HUD.sendToClient("",player);
         session=null; ownerServer=null; series=null; scheduler=null; config=null;
         finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear(); locations.clear(); pendingWildcards.clear(); wildcardAnimation=false;
         SuperpowersWildcard.preAssignedSuperpowers.clear();
