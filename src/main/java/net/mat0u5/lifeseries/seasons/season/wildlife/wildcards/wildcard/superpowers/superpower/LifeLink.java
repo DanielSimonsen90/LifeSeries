@@ -36,6 +36,10 @@ public class LifeLink extends Superpower {
     private boolean wasBedCrouching;
     private long lastBedPress;
     private ServerPlayer dashPlayer;
+    private long soloDashUntil, soloDashReady;
+    private ServerPlayer soloDashPlayer;
+    private ServerLevel soloDashLevel;
+    private Vec3 soloDashDirection;
 
     public LifeLink(ServerPlayer player) { super(player); holderId=player.getUUID(); }
     @Override public Superpowers getSuperpower() { return Superpowers.LIFE_LINK; }
@@ -224,18 +228,53 @@ public class LifeLink extends Superpower {
         if(partnerId==null || owner.isShiftKeyDown()) {
             Entity aimed=PlayerUtils.getEntityLookingAt(owner,16);
             if(aimed instanceof ServerPlayer) return select(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
-            if(partnerId==null && lastHeartUnlocked) return useLastHeart(owner);
+            if(partnerId==null && lastHeartUnlocked) {
+                if(owner.isShiftKeyDown()) return soloDash(owner);
+                return useLastHeart(owner);
+            }
             if(partnerId!=null && owner.isShiftKeyDown() && lastHeartUnlocked) {
                 deactivate(); nextChange=Math.max(nextChange,SuperpowerCooldownService.deadline(millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get())));
                 return KeyPressResult.DEACTIVATED;
             }
             return KeyPressResult.MISSING;
         }
-        if(SuperpowerCooldownService.now()<cooldown) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
+        if(SuperpowerCooldownService.now()<Math.max(cooldown,soloDashReady)) { sendCooldownPacket(); return KeyPressResult.COOLDOWN; }
         return dash(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
     }
     @Override public void activate() { onKeyPressed(); }
 
+    private KeyPressResult soloDash(ServerPlayer owner) {
+        long now=SuperpowerCooldownService.now();
+        if(now<soloDashReady) { message(owner,"Dash ready in "+seconds(soloDashReady,now)+"s"); return KeyPressResult.COOLDOWN; }
+        if(owner.isPassenger() || owner.isSleeping()) return KeyPressResult.MISSING;
+        soloDashDirection=owner.getLookAngle().normalize();
+        soloDashPlayer=owner; soloDashLevel=((IPlayer)owner).ls$getServerLevel();
+        soloDashUntil=now+850; soloDashReady=SuperpowerCooldownService.deadline(getCooldownMillis());
+        triggerActivated(); updateSoloDash(owner,now);
+        return KeyPressResult.ACTIVATED;
+    }
+    private void stopSoloDash() {
+        if(soloDashPlayer!=null && soloDashPlayer.isAlive()) {
+            soloDashPlayer.setDeltaMovement(Vec3.ZERO);
+            soloDashPlayer.connection.send(new ClientboundSetEntityMotionPacket(soloDashPlayer));
+            soloDashPlayer.resetFallDistance();
+        }
+        soloDashUntil=0; soloDashPlayer=null; soloDashLevel=null;
+    }
+    private void updateSoloDash(ServerPlayer owner,long now) {
+        if(soloDashUntil==0) return;
+        if(!usable(owner) || owner!=soloDashPlayer || owner.isPassenger() || owner.isSleeping()
+            || partnerId!=null || now>=soloDashUntil || ((IPlayer)owner).ls$getServerLevel()!=soloDashLevel
+            || owner.horizontalCollision) { stopSoloDash(); return; }
+        Vec3 motion=soloDashDirection.scale(1.25);
+        if(!soloDashLevel.noCollision(owner,owner.getBoundingBox().move(motion))
+            || !soloDashLevel.getWorldBorder().isWithinBounds(owner.getBoundingBox().move(motion))) {
+            stopSoloDash(); return;
+        }
+        owner.setDeltaMovement(motion);
+        owner.connection.send(new ClientboundSetEntityMotionPacket(owner));
+        owner.resetFallDistance();
+    }
     private boolean dash(ServerPlayer owner) {
         ServerPlayer other=partner();
         if(!connected(owner,other) || owner.isPassenger()) { message(owner,"Your partner must be nearby to dash."); return false; }
@@ -246,7 +285,7 @@ public class LifeLink extends Superpower {
             message(owner,"Your partner is obstructed."); return false;
         }
         dashPlayer=owner; dashUntil=SuperpowerCooldownService.now()+850;
-        cooldown(getCooldownMillis()); sendCooldownPacket(); sendShowCooldownPacket();
+        cooldown(getCooldownMillis()); soloDashReady=Math.max(soloDashReady,cooldown); sendCooldownPacket(); sendShowCooldownPacket();
         triggerActivated();
         updateDash(owner,other);
         return true;
@@ -267,6 +306,7 @@ public class LifeLink extends Superpower {
         ServerPlayer owner=getPlayer(),other=partner();
         long now=SuperpowerCooldownService.now();
         updateUnlock(owner);
+        updateSoloDash(owner,now);
         if(partnerId==null) return;
         if(owner==null) return;
         if(!usable(owner)) {
@@ -424,6 +464,7 @@ public class LifeLink extends Superpower {
     }
     @Override public void deactivate() {
         ServerPlayer owner=getPlayer(),other=partner();
+        stopSoloDash();
         LINKS.remove(holderId,this);
         if(partnerId!=null && other!=null) other.sendSystemMessage(Component.literal("Your Life Link has ended."));
         reunionUntil=0; reunionToken=null; reunionUsed.clear();
