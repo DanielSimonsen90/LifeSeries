@@ -55,7 +55,6 @@ public final class SuperpowerGuides {
             || !link.canClaimLastHeart()) return player==null?0:fail(player,"Guide unavailable.");
         Guide guide=guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
             chapter("A New Choice","Look at a living player and press power to bond. While unlinked, press power while looking away from players to dash or heal."),
-            chapter("Loyalties","Red players have no loyalties and cannot be chosen as partners. If your partner becomes red, your link ends."),
             chapter("Survival","If you are missing at least 2 hearts, press power to heal 2 hearts and gain Resistance II for 10s. A fatal hit can also leave you with 1 heart. Both share a 90s cooldown."),
             chapter("Last Heart Dash","While unlinked, press power to dash where you look. If healing is needed and ready, it takes priority. Otherwise, dash as usual. Dash and survival have separate cooldowns."),
             chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner receives a chat message that the link ended, but not why."),
