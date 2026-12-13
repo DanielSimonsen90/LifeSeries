@@ -22,7 +22,15 @@ public final class GardenEventCommand extends CustomCommand {
         if(checkBanned(source)) return 0;
         try {
             String result=action.run();
-            if(result!=null) source.sendSuccess(()->Component.literal(result),false);
+            if(result!=null) {
+                for(String line:result.split("\\n")) {
+                    if(line.isBlank()) continue;
+                    for(int offset=0;offset<line.length();offset+=200) {
+                        String chunk=line.substring(offset,Math.min(offset+200,line.length()));
+                        source.sendSuccess(()->Component.literal(chunk),false);
+                    }
+                }
+            }
             return 1;
         } catch(Exception e) { source.sendFailure(Component.literal("Garden Event: "+e.getMessage())); return 0; }
     }
@@ -54,8 +62,11 @@ public final class GardenEventCommand extends CustomCommand {
                     .then(literal("snailName").then(argument("name",StringArgumentType.greedyString())
                         .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"snailName",StringArgumentType.getString(c,"name"))))))))
             .then(literal("config")
-                .then(literal("reload").executes(c->execute(c.getSource(),()->{GardenEventService.reload();return "Reloaded";})))
+                .then(literal("reload").executes(c->execute(c.getSource(),GardenEventService::reload)))
                 .then(literal("validate").executes(c->execute(c.getSource(),()->{net.mat0u5.lifeseries.garden.GardenEventConfig.load();return "Valid";})))
-                .then(literal("info").executes(c->execute(c.getSource(),()->GardenEventService.config().overview())))));
+                .then(literal("info").executes(c->execute(c.getSource(),()->GardenEventService.config().overview()))
+                    .then(argument("section",StringArgumentType.word())
+                        .suggests((c,b)->SharedSuggestionProvider.suggest(List.of("players","boogeyman","doublelife","lastlife","wildlife"),b))
+                        .executes(c->execute(c.getSource(),()->GardenEventService.config().details(StringArgumentType.getString(c,"section"))))))));
     }
 }

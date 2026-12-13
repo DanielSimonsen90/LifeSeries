@@ -45,13 +45,15 @@ public final class GardenEventService {
         if(config==null) config=GardenEventConfig.load();
         return config;
     }
-    public static void reload() throws Exception {
+    public static String reload() throws Exception {
         GardenEventConfig candidate=GardenEventConfig.load();
         if(active() && wildlife() && candidate.sessions.get(series).triviaQuestions!=null
                 && TriviaQuestionPacks.getFolder(candidate.sessions.get(series).triviaQuestions)==null)
             throw new IllegalArgumentException("Invalid trivia pack");
+        String changes=GardenEventConfig.changes(config,candidate);
         config=candidate;
         if(wildlife()) for(ServerPlayer p:PlayerUtils.getAllPlayers()) personalize(p);
+        return changes;
     }
     public static String addPlayers(Collection<ServerPlayer> players) throws Exception {
         GardenEventConfig candidate=config().copy();
