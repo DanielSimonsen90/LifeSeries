@@ -229,6 +229,8 @@ public class WildLifeCommands extends CustomCommand {
         dispatcher.register(
             literal("superpower")
                 .requires(source -> PermissionManager.isAdmin(source) || (LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer() != null))
+                .then(literal("lastheart").requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null)
+                    .executes(context -> checkBanned(context.getSource()) ? 0 : SuperpowerGuides.claimLastHeart(context.getSource().getPlayer())))
                 .then(literal("guide")
                     .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer() != null)
                     .executes(context -> checkBanned(context.getSource()) ? 0 : SuperpowerGuides.claim(context.getSource().getPlayer())))

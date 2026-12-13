@@ -206,6 +206,12 @@ public abstract class LivingEntityMixin {
         return strength;
     }
 
+    @Inject(method = "checkTotemDeathProtection", at = @At("RETURN"), cancellable = true)
+    private void garden$lastHeart(DamageSource source, CallbackInfoReturnable<Boolean> cir) {
+        if(LifeSeries.isClientOrDisabled() || Boolean.TRUE.equals(cir.getReturnValue())) return;
+        if((Object)this instanceof ServerPlayer player && SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.preventFatal(player)) cir.setReturnValue(true);
+    }
+
     @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"))
     private void stopFakeTotem(DamageSource source, CallbackInfoReturnable<Boolean> cir) {
         if (LifeSeries.modDisabled()) return;

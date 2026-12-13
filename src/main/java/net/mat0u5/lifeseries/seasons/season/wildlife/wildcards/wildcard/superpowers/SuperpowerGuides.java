@@ -50,6 +50,18 @@ public final class SuperpowerGuides {
         return 1;
     }
 
+    public static int claimLastHeart(ServerPlayer player) {
+        if(player==null || !(SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link)
+            || !link.canClaimLastHeart()) return player==null?0:fail(player,"Guide unavailable.");
+        Guide guide=guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
+            chapter("A New Choice","Look at a living player and press power to form a Life Link. While unlinked, press power without targeting a player to activate Last Heart."),
+            chapter("Survival","Restore 2 hearts and gain Resistance II for 10s. Alternatively, a fatal hit can leave you with 1 heart. Both use the same 90s cooldown."),
+            chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner will know the link ended, but not why."),
+            chapter("A Choice of Heart","Your bond has carried you through this world. Protect your partner until the end, or embrace your own strength.\n\nWhen your name is red, the choice to betray your partner is yours."));
+        if(!player.getInventory().add(createBook(guide))) return fail(player,"Make room in your inventory and try again.");
+        link.markLastHeartClaimed(); return 1;
+    }
+
     static long remainingMillis(Superpower power, WildLifeConfig config) {
         long wait = Math.max(0L, config.SUPERPOWER_GUIDES_DELAY.get()) * 1000L;
         return Math.max(0L, wait - Math.max(0L, SuperpowerCooldownService.now() - power.getAssignedAt()));
@@ -146,7 +158,11 @@ public final class SuperpowerGuides {
             result.add(new Run(matcher.group(), matcher.group(1) != null ? ChatFormatting.BLACK : accent, true));
             start = matcher.end();
         }
-        if (start < body.length()) result.add(new Run(body.substring(start), ChatFormatting.BLACK, false));
+        if (start < body.length()) {
+            String tail=body.substring(start), closing="When your name is red, the choice to betray your partner is yours.";
+            if(tail.endsWith(closing)) { result.add(new Run(tail.substring(0,tail.length()-closing.length()),ChatFormatting.BLACK,false)); result.add(new Run(closing,ChatFormatting.BLACK,true)); }
+            else result.add(new Run(tail, ChatFormatting.BLACK, false));
+        }
         return result;
     }
 
@@ -223,7 +239,7 @@ public final class SuperpowerGuides {
                     chapter("Vex", "Vex: temporary flight and phasing for up to 8s, limited by summon duration. Phasing has safety restrictions; do not rely on it as unlimited flight."),
                     chapter("Power Settings", "Summon duration: " + time(c.SUPERPOWER_DUNGEON_MASTER_DURATION.get()) + "\nPer-mob cooldown: " + time(c.SUPERPOWER_COOLDOWN_DUNGEON_MASTER.get()) + "\nMost active summon abilities: 10s cooldown.\n\nUnlocked mobs persist in this world."));
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, holder, "For a gentle, supportive playstyle and looking after a partner.",
-                    chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close."),
+                    chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close. Linked players cannot directly damage each other."),
                     chapter("Making A Bond", "Look at a living player within 16 blocks and press your Superpower key to bond. Sneak + power while looking at a new player to change partner."),
                     chapter("Partner Dash", "While bonded, press the power key normally to dash toward your partner. They must be nearby and unobstructed. A link does not stack with another link."),
                     chapter("Healing Hug", "Both crouch while touching to heal each other by half a heart per second. Looking directly at your partner grants them Resistance I."),
@@ -233,6 +249,7 @@ public final class SuperpowerGuides {
             case EGGUH -> guide("Egguh Sanctuary", ChatFormatting.LIGHT_PURPLE, holder, "For creating a safe space, caring for others and our egguh joke.",
                     chapter("Introduction", "Create a temporary egguh where you and your guests can recover. It can also offer gifts and grant you a random blessing."),
                     chapter("Summoning", "Press power on solid ground with clear space. Your egguh appears facing you. Green HUD means placement is ready.\n\nUptime: " + time(c.SUPERPOWER_EGGUH_DURATION.get()) + "\nGift chest: +30s\nSneak + power to dismiss."),
+                    chapter("Portable Blessing", "Sneak + power with no active egguh to gain a personal random blessing without placing blocks. No guests or loot. Shares the egguh cooldown."),
                     chapter("Sanctuary Effects", "Guests:\n• Resistance I\n• Half a heart every 3s\n• 1 food and saturation every 4s"),
                     chapter("Holder Recovery", "You:\n• Resistance II\n• Half a heart every 1.5s\n• 1 food and saturation every 2s"),
                     chapter("Gift Chest", "When loot is ready, a chest appears as a gift for you or your guests. You decide who can open it. Guests request access by interacting with the chest."),
