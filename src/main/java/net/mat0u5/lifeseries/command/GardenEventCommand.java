@@ -52,7 +52,7 @@ public final class GardenEventCommand extends CustomCommand {
                         .suggests((c,b)-> {var powers=new java.util.ArrayList<>(Superpowers.getImplementedStr());powers.add("random");return SharedSuggestionProvider.suggest(powers,b);})
                         .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"superpower",StringArgumentType.getString(c,"power"))))))
                     .then(literal("snailName").then(argument("name",StringArgumentType.greedyString())
-                        .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"snailName",StringArgumentType.getString(c,"name"))))))))
+                        .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"snailName",StringArgumentType.getString(c,"name")))))))))
             .then(literal("config")
                 .then(literal("reload").executes(c->execute(c.getSource(),()->{GardenEventService.reload();return "Reloaded";})))
                 .then(literal("validate").executes(c->execute(c.getSource(),()->{net.mat0u5.lifeseries.garden.GardenEventConfig.load();return "Valid";})))
