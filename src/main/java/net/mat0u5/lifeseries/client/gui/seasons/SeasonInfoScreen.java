@@ -32,15 +32,20 @@ public class SeasonInfoScreen extends DefaultScreen {
         RenderUtils.text("§0" + seasonName, centerX, startY + 10).anchorCenter().scaled(2.25f, 2.25f).render(context, this.font);
 
         int currentY = startY + 40;
+        boolean isAdmin = !adminCommands.isBlank();
+        if (isAdmin) {
         MutableComponent adminCommandsText = Component.literal("§8Available §nadmin§8 commands: ");
         MutableComponent adminCommandsTextActual = Component.literal(adminCommands);
         MutableComponent combinedAdminCommands = adminCommandsText.copy().append(adminCommandsTextActual);
         currentY += 3 + RenderUtils.text(combinedAdminCommands, startX+15, currentY).wrapLines(BG_WIDTH-20, 6).render(context, this.font);
 
-        MutableComponent commandsText = Component.literal("§8Available §nnon-admin§8 commands: ");
+        }
+        MutableComponent commandsText = Component.literal(isAdmin ? "§8Available §nnon-admin§8 commands: " : "§8Available commands: ");
         MutableComponent commandsTextActual = Component.literal(nonAdminCommands);
         MutableComponent combinedNonAdminCommands = commandsText.copy().append(commandsTextActual);
         currentY += 3 + RenderUtils.text(combinedNonAdminCommands, startX+15, currentY).wrapLines(BG_WIDTH-20, 6).render(context, this.font);
+
+        if (!isAdmin) return;
 
         String howToStart = "§0§nHow to start a session";
         RenderUtils.text(howToStart, startX + 15, currentY+3).scaled(1.3f, 1.3f).render(context, this.font);

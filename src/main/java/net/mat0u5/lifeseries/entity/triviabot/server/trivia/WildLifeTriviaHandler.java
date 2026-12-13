@@ -90,6 +90,7 @@ public class WildLifeTriviaHandler extends TriviaHandler {
     }
 
     public static ItemSpawner itemSpawner;
+    private static final java.util.Map<String,ItemSpawner> tierSpawners=new java.util.HashMap<>();
     public int snailTransformation = 0;
     public static final ConfigRef<Integer> EASY_TIME = ConfigRef.of(() -> WildLifeConfig.get().WILDCARD_TRIVIA_SECONDS_EASY);
     public static final ConfigRef<Integer> NORMAL_TIME = ConfigRef.of(() -> WildLifeConfig.get().WILDCARD_TRIVIA_SECONDS_NORMAL);
@@ -443,53 +444,63 @@ public class WildLifeTriviaHandler extends TriviaHandler {
             vector = relativeTargetPos.normalize().scale(0.3).add(0,0.1,0);
         }
 
-        List<ItemStack> lootTableItems = ItemSpawner.getRandomItemsFromLootTable(server, (ServerLevel) bot.level(), bot.serverData.getBoundPlayer(), IdentifierHelper.of("lifeseriesdynamic", "trivia_reward_loottable"), false);
+        List<ItemStack> lootTableItems = ItemSpawner.getRandomItemsFromLootTable(server, (ServerLevel) bot.level(), bot.serverData.getBoundPlayer(), IdentifierHelper.of("lifeseriesdynamic", "trivia_reward_loottable_"+rewardTier()), false);
         if (!lootTableItems.isEmpty()) {
             for (ItemStack item : lootTableItems) {
                 ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel) bot.level(), pos, item, bot.serverData.getBoundPlayer(), vector);
             }
         }
         else {
-            ItemStack randomItem = itemSpawner.getRandomItem();
+            ItemSpawner fallback=tierSpawners.get(rewardTier());
+            ItemStack randomItem = fallback==null?null:fallback.getRandomItem();
+            if(randomItem==null) return;
             ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel) bot.level(), pos, randomItem, bot.serverData.getBoundPlayer(), vector);
         }
     }
 
+    private String rewardTier() { return difficulty>=3?"hard":difficulty==2?"normal":"easy"; }
+    private static void addTierItem(ItemStack item,int weight) {
+        itemSpawner.addItem(item,weight);
+        String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
+        String tier=net.mat0u5.lifeseries.resources.datapack.DynamicDatapackManager.triviaTier(id);
+        tierSpawners.computeIfAbsent(tier,k->new ItemSpawner()).addItem(item,weight);
+    }
     public static void initializeItemSpawner() {
         itemSpawner = new ItemSpawner();
-        itemSpawner.addItem(new ItemStack(Items.GOLDEN_APPLE, 2), 20);
-        itemSpawner.addItem(new ItemStack(Items.ENDER_PEARL, 2), 20);
-        itemSpawner.addItem(new ItemStack(Items.TRIDENT), 10);
-        itemSpawner.addItem(new ItemStack(Items.POWERED_RAIL, 16), 10);
-        itemSpawner.addItem(new ItemStack(Items.DIAMOND, 4), 20);
-        itemSpawner.addItem(new ItemStack(Items.CREEPER_SPAWN_EGG), 10);
-        itemSpawner.addItem(new ItemStack(Items.GOLDEN_CARROT, 8), 10);
+        tierSpawners.clear();
+        addTierItem(new ItemStack(Items.GOLDEN_APPLE, 2), 20);
+        addTierItem(new ItemStack(Items.ENDER_PEARL, 2), 20);
+        addTierItem(new ItemStack(Items.TRIDENT), 10);
+        addTierItem(new ItemStack(Items.POWERED_RAIL, 16), 10);
+        addTierItem(new ItemStack(Items.DIAMOND, 4), 20);
+        addTierItem(new ItemStack(Items.CREEPER_SPAWN_EGG), 10);
+        addTierItem(new ItemStack(Items.GOLDEN_CARROT, 8), 10);
         //? if >= 1.21 {
-        itemSpawner.addItem(new ItemStack(Items.WIND_CHARGE, 16), 10);
+        addTierItem(new ItemStack(Items.WIND_CHARGE, 16), 10);
         //?}
-        itemSpawner.addItem(new ItemStack(Items.SCULK_SHRIEKER, 2), 10);
-        itemSpawner.addItem(new ItemStack(Items.SCULK_SENSOR, 8), 10);
-        itemSpawner.addItem(new ItemStack(Items.TNT, 8), 20);
-        itemSpawner.addItem(new ItemStack(Items.COBWEB, 8), 10);
-        itemSpawner.addItem(new ItemStack(Items.OBSIDIAN, 8), 10);
-        itemSpawner.addItem(new ItemStack(Items.PUFFERFISH_BUCKET), 10);
-        itemSpawner.addItem(new ItemStack(Items.NETHERITE_CHESTPLATE), 10);
-        itemSpawner.addItem(new ItemStack(Items.NETHERITE_LEGGINGS), 10);
-        itemSpawner.addItem(new ItemStack(Items.NETHERITE_BOOTS), 10);
-        itemSpawner.addItem(new ItemStack(Items.ARROW, 64), 10);
-        itemSpawner.addItem(new ItemStack(Items.IRON_BLOCK, 2), 10);
+        addTierItem(new ItemStack(Items.SCULK_SHRIEKER, 2), 10);
+        addTierItem(new ItemStack(Items.SCULK_SENSOR, 8), 10);
+        addTierItem(new ItemStack(Items.TNT, 8), 20);
+        addTierItem(new ItemStack(Items.COBWEB, 8), 10);
+        addTierItem(new ItemStack(Items.OBSIDIAN, 8), 10);
+        addTierItem(new ItemStack(Items.PUFFERFISH_BUCKET), 10);
+        addTierItem(new ItemStack(Items.NETHERITE_CHESTPLATE), 10);
+        addTierItem(new ItemStack(Items.NETHERITE_LEGGINGS), 10);
+        addTierItem(new ItemStack(Items.NETHERITE_BOOTS), 10);
+        addTierItem(new ItemStack(Items.ARROW, 64), 10);
+        addTierItem(new ItemStack(Items.IRON_BLOCK, 2), 10);
 
         //? if >= 1.21 {
         ItemStack mace = new ItemStack(Items.MACE);
         ItemStackUtils.setCustomComponentBoolean(mace, "IgnoreBlacklist", true);
         ItemStackUtils.setCustomComponentBoolean(mace, "NoModifications", true);
         mace.setDamageValue(mace.getMaxDamage()-1);
-        itemSpawner.addItem(mace, 5);
+        addTierItem(mace, 5);
         //?}
 
         ItemStack endCrystal = new ItemStack(Items.END_CRYSTAL);
         ItemStackUtils.setCustomComponentBoolean(endCrystal, "IgnoreBlacklist", true);
-        itemSpawner.addItem(endCrystal, 10);
+        addTierItem(endCrystal, 10);
 
         //? if >= 1.20.5 {
         ItemStack patat = new ItemStack(Items.POISONOUS_POTATO);
@@ -497,7 +508,7 @@ public class WildLifeTriviaHandler extends TriviaHandler {
         ItemStackUtils.addLoreToItemStack(patat,
                 List.of(Component.nullToEmpty("§5§oEating bot might help you. Or maybe not..."))
         );
-        itemSpawner.addItem(patat, 1);
+        addTierItem(patat, 1);
         //?}
     }
 
