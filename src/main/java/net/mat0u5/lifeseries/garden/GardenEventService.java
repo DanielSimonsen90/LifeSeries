@@ -34,6 +34,8 @@ public final class GardenEventService {
     private static final Map<UUID,String> participants=new HashMap<>();
     private static final Map<UUID,GardenFinale.Location> locations=new HashMap<>();
     private static Set<UUID> previous = Set.of();
+    private static final Set<String> pendingWildcards=new LinkedHashSet<>();
+    private static boolean wildcardAnimation;
     private GardenEventService() {}
 
     public static boolean active() { return session != null && session == currentSession && ownerServer == server; }
@@ -91,7 +93,7 @@ public final class GardenEventService {
         if(!LifeSeries.getSeason().getId().equals(id)) new LifeSeriesCommand().setSeasonFinal(source,id,"-noGui");
         if(!LifeSeries.getSeason().getId().equals(id)) throw new IllegalStateException("Season switch failed");
         ownerServer=server; session=currentSession; series=id; scheduler=new GardenEventScheduler();
-        initialRolled=false; rolling=false; finale=false; warned=false; participants.clear(); locations.clear(); finaleController=null; lastRoll=-1; previous=Set.of();
+        initialRolled=false; rolling=false; finale=false; warned=false; participants.clear(); locations.clear(); pendingWildcards.clear(); wildcardAnimation=false; finaleController=null; lastRoll=-1; previous=Set.of();
         try {
             seasonConfig.BOOGEYMAN.set(p.boogeyman.enabled);
             seasonConfig.BOOGEYMAN_INFINITE.set(false);
@@ -151,7 +153,7 @@ public final class GardenEventService {
     }
     public static void clear() {
         session=null; ownerServer=null; series=null; scheduler=null; config=null;
-        finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear(); locations.clear();
+        finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear(); locations.clear(); pendingWildcards.clear(); wildcardAnimation=false;
         SuperpowersWildcard.preAssignedSuperpowers.clear();
     }
     public static void stop() { requireActive(); currentSession.sessionEnd(); clear(); }
@@ -176,8 +178,9 @@ public final class GardenEventService {
     public static void next() {
         requireActive();
         if(!wildlife() || !currentSession.statusStarted() || finale) throw new IllegalStateException("No available wildcard phase");
-        if(!scheduler.next(elapsed(),preset().wildcards,GardenEventService::activateWildcard))
+        if(!scheduler.next(elapsed(),preset().wildcards,GardenEventService::queueWildcard))
             throw new IllegalStateException("No remaining wildcard phases");
+        playPendingWildcards();
     }
     public static void personalize(ServerPlayer player) {
         if(!wildlife()) return;
@@ -204,6 +207,22 @@ public final class GardenEventService {
                 || pair.get(1).equalsIgnoreCase(a.getScoreboardName()) && pair.get(0).equalsIgnoreCase(b.getScoreboardName())) return true;
         return false;
     }
+    private static void queueWildcard(String id) {
+        if(finale && id.equals("size_shifting")) return;
+        if(!WildcardManager.isActiveWildcard(Wildcards.valueOf(id.toUpperCase(Locale.ROOT)))) pendingWildcards.add(id);
+    }
+    private static void playPendingWildcards() {
+        if(wildcardAnimation || pendingWildcards.isEmpty()) return;
+        wildcardAnimation=true;
+        Session expected=session;
+        GardenEventScheduler generation=scheduler;
+        WildcardManager.playActivation(()->{
+            wildcardAnimation=false;
+            var batch=new ArrayList<>(pendingWildcards);
+            pendingWildcards.clear();
+            for(String id:batch) activateWildcard(id);
+        },()->active() && session==expected && scheduler==generation);
+    }
     private static void activateWildcard(String id) {
         if(finale && id.equals("size_shifting")) return;
         Wildcards type=Wildcards.valueOf(id.toUpperCase(Locale.ROOT));
@@ -220,6 +239,7 @@ public final class GardenEventService {
         if(!currentSession.statusStarted()) throw new IllegalStateException("Session not running");
         if(finale) return;
         if(wildlife()) {
+            pendingWildcards.clear();
             for(var phase:preset().wildcards) for(String id:phase.activate)
                 if(!id.equalsIgnoreCase("size_shifting")) activateWildcard(id.toLowerCase(Locale.ROOT));
             Wildcard size=WildcardManager.activeWildcards.remove(Wildcards.SIZE_SHIFTING);
@@ -388,7 +408,10 @@ public final class GardenEventService {
             trackParticipants();
             if(ticks%20==0) for(var curse:new ArrayList<>(currentSeason.boogeymanManager.boogeymen)) tickCurse(curse);
             if(ticks>2400 && finishIfWinner()) return;
-            if(wildlife()&&!finale) scheduler.tick(ticks,preset().wildcards,GardenEventService::activateWildcard);
+            if(wildlife()&&!finale) {
+                scheduler.tick(ticks,preset().wildcards,GardenEventService::queueWildcard);
+                playPendingWildcards();
+            }
             if(!initialRolled && preset().boogeyman.enabled && ticks>=preset().boogeyman.activationMinute*1200L && ticks%20==0) roll();
             if(preset().finale!=null && preset().finale.automatic && !finale) {
                 long start=preset().finale.activationMinute*1200L;

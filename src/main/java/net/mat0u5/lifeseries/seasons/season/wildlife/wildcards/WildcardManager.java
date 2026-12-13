@@ -103,9 +103,7 @@ public class WildcardManager {
     }
 
     public static void activateWildcards() {
-        int delay = INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
-        if (!INSTANTLY_ACTIVATE_WILDCARDS.get()) showDots();
-        TaskScheduler.scheduleTask(delay, () -> {
+        playActivation(() -> {
             if (activeWildcards.isEmpty()) {
                 chooseRandomWildcard();
             }
@@ -113,9 +111,20 @@ public class WildcardManager {
                 if (wildcard.active) continue;
                 wildcard.activate();
             }
+        }, () -> true);
+    }
+
+    public static void playActivation(Runnable activate, java.util.function.BooleanSupplier valid) {
+        int delay = INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
+        if (!INSTANTLY_ACTIVATE_WILDCARDS.get()) showDots();
+        TaskScheduler.scheduleTask(delay, () -> {
+            if (!valid.getAsBoolean()) return;
+            activate.run();
             showCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_CRYPT_TITLE.get());
         });
-        TaskScheduler.scheduleTask(delay+2, LifeSeriesNetworkHandlerServer::sendUpdatePackets);
+        TaskScheduler.scheduleTask(delay+2, () -> {
+            if(valid.getAsBoolean()) LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+        });
     }
 
     public static void fadedWildcard() {
