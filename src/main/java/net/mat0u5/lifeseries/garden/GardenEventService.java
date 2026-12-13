@@ -123,6 +123,31 @@ public final class GardenEventService {
         } catch(Exception e) { clear(); throw e; }
         reply(source,"Garden session starting: "+id);
     }
+    public static void resetStartingWorld() {
+        if(!active() || server==null) return;
+        for(var level:server.getAllLevels()) {
+            List<net.minecraft.world.entity.Entity> hostile=new ArrayList<>();
+            for(var entity:level.getAllEntities()) {
+                if(entity instanceof net.minecraft.world.entity.monster.Enemy) hostile.add(entity);
+            }
+            // Discard instead of generating drops and XP at the starting locations.
+            hostile.forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        net.mat0u5.lifeseries.utils.other.OtherUtils.executeCommand("time set 0");
+        for(ServerPlayer player:PlayerUtils.getAllFunctioningPlayers()) {
+            player.getInventory().clearContent();
+            player.containerMenu.broadcastChanges();
+            player.setExperienceLevels(0);
+            player.setExperiencePoints(0);
+            player.totalExperience=0;
+            player.removeAllEffects();
+            player.setHealth(player.getMaxHealth());
+            player.getFoodData().setFoodLevel(20);
+            player.getFoodData().setSaturation(20.0f);
+            player.getFoodData().setExhaustion(0.0f);
+            player.clearFire();
+        }
+    }
     public static void clear() {
         session=null; ownerServer=null; series=null; scheduler=null; config=null;
         finale=false; rolling=false; previous=Set.of(); finaleController=null; participants.clear();
@@ -165,6 +190,11 @@ public final class GardenEventService {
             if(p==null || p.snailName==null || p.snailName.equalsIgnoreCase("default")) Snails.snailNames.remove(player.getUUID());
             else Snails.snailNames.put(player.getUUID(),p.snailName);
         }
+    }
+    public static String configuredSnailName(net.minecraft.world.entity.player.Player player) {
+        if(!wildlife() || player==null) return null;
+        var entry=config.player(player.getScoreboardName());
+        return entry==null || entry.snailName==null ? "default":entry.snailName;
     }
     public static boolean deniedPair(ServerPlayer a,ServerPlayer b) {
         if(!active()) return false;

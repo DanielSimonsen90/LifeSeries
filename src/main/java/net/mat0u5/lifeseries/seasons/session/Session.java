@@ -105,6 +105,7 @@ public class Session {
         changeStatus(SessionStatus.STARTED);
         passedTime = Time.zero();
         fullPassedTime = Time.zero();
+        net.mat0u5.lifeseries.garden.GardenEventService.resetStartingWorld();
         updateSessionLength();
         DatapackIntegration.setSessionTimePassed(getPassedTime());
         if (!sessionLength.isInfinite()) {
