@@ -9,13 +9,13 @@ These are event-specific changes to normal Life Series rules, irrespective of wh
 - Selection prioritizes eligible players who have had fewer turns as Boogeyman across the event, breaking ties randomly. No performance-based weighting. Double Life uses soulbound Boogeymen, and both partners receive selection credit.
 - After 60 minutes in the opening game the finale begins: the existing world border shrinks continuously toward its existing center, reaching 50 blocks wide after 15 minutes. A warning is given five minutes beforehand. Lives are not forcibly reduced.
 - During the finale, if no Boogeyman is active and eligible non-red players remain, another selection may occur, with at least five minutes between rolls. Selection stops when all survivors are red or no eligible candidate remains. Manual exclusions are always honored.
-- Wild Life has an open-ended session timer and scheduled surprise twists. The nature, timing, identities and effects of individual twists are intentionally omitted from the player-facing rules.
+- Wild Life has an open-ended session timer and scheduled surprise twists, but the host may initiate the same border-shrink and Boogeyman finale when necessary. The nature, timing, identities and effects of individual twists are intentionally omitted from the player-facing rules.
 - The host can pause and resume the session. A pause must also freeze event-controlled progression, including border shrink.
 
 Existing LifeSeries PvP, life color, crafting and item restrictions remain in effect unless explicitly changed; audit actual configuration before publishing those rules to Discord.
 
 ## Host-only implementation contract
-- Administrative commands: /garden-event session start <series>, stop, status, pause, resume, next; boogeyman activate, deny <player>, allow <player>, list, reset; config reload, validate, info.
+- Administrative commands: /garden-event session start <series>, stop, status, pause, resume, next, finale; boogeyman activate, deny <player>, allow <player>, list, reset; config reload, validate, info.
 - Use existing LifeSeries session, season, wildcard, lives, soulmate and Boogeyman managers. Do not fork gameplay logic unnecessarily.
 - Keep event config in the shared instance config directory, not a world directory. Generate a generic empty player registry and empty restrictions/history. Never commit populated local configuration or log personal assignments/restrictions to public chat. No configured initial border size: read existing border.
 - Configuration contains players (optional superpower and snailName), denied soulmate pairs, manual Boogeyman blacklist, persistent selection counts, session presets and ordered wildcard phases. No active runtime state persistence.
@@ -26,6 +26,14 @@ Existing LifeSeries PvP, life color, crafting and item restrictions remain in ef
 - Apply safe reload changes to future pending actions, exclusions, unassigned powers and future snail names; do not rewrite existing lives, soulmates, assigned powers or completed phases. Invalid reload retains previous configuration.
 - Status and validation feedback must be private to authorized host/admin; no personal config in repository, examples, logs or player announcements.
 
+## Wild Life finale (implementation spoilers — not for Discord)
+- Manual finale command is idempotent and uses the same pause-aware shrink and fair Boogeyman rerolls as the opening session. Disable Size Shifting and restore normal player sizes; prevent pending phases from reactivating it. Snails and other already-active wildcards remain enabled. Do not silently skip required power unlocks if the host starts a finale early.
+- Egguh Sanctuary: offer a personal-only blessing alternative throughout Wild Life, without placing a structure, providing guest buffs or spawning loot. Use the existing owner blessing and shared activation cooldown. Update its normal guide to explain the alternative and its trade-off.
+- Life Link: mutual linked-player damage prevention (including attributable projectiles) throughout the session, independent of distance; preserve native PvP restrictions. Automatically clear links to eliminated partners, not merely disconnected players. No benefits while unpartnered before the finale.
+- Last Heart: finale-only alternative for unlinked Life Link holders. Ability key aimed at an eligible player forms a link; without a target activates Last Heart. While linked, ordinary key dashes; sneak + key aimed at another eligible player changes partner; sneak + key without target unlinks during finale. No cooldown resets or overlapping mode benefits. Normal life-color restrictions remain in effect. Proposed initial balance: heal two hearts, Resistance II for ten seconds, or prevent otherwise fatal damage once per shared 90-second cooldown (leave one heart); damage prevention consumes the same cooldown. Verify with actual damage pipeline, including lethal hits and mode switching.
+- Keep Last Heart out of the original Life Link guide. At finale onset privately notify the holder, with a highlighted opening warning: "SECRET — Read discreetly". Tell them to quietly claim their alternate guide when their partner is not watching. Provide a clickable private claim action, with server-side holder/finale validation and duplicate prevention; no public announcement, sound or particles. Handle full inventory without dropping the book publicly. The separate guide explains controls and mechanics and ends its final page with the bold sentence: "When your name is red, the choice to betray your partner is yours." Do not inform the partner about the alternate ability; ordinary unlink notifications remain.
+- Checkpoint recalls and Dungeon Master teleports must not bypass the shrinking border.
+
 ## Acceptance checks (not yet verified)
 - [ ] Commands registered, permission checked, session lifecycle integrated.
 - [ ] Local-only config creation, validation, atomic persistence and safe reload.
@@ -33,4 +41,7 @@ Existing LifeSeries PvP, life color, crafting and item restrictions remain in ef
 - [ ] Border shrink freezes on pause, resumes, stops cleanly; no forced life reduction.
 - [ ] Native wildcard auto-selection disabled while orchestration active; ordered phases, next, pause/resume and infinite session.
 - [ ] Forced power assignment and reconnect/late join; soulmate deny constraints; snail names and username skins.
+- [ ] Manual Wild Life finale, normal size restoration, retained snails, no phase reactivation.
+- [ ] Portable blessing and shared cooldown; updated guide.
+- [ ] Linked damage protection, eliminated-partner cleanup, Last Heart controls and cooldown, private one-time guide claim and bold final page.
 - [ ] Build and multiplayer test; Discord-facing rule audit.
