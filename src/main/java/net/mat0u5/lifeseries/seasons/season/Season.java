@@ -217,12 +217,12 @@ public abstract class Season {
         if (server == null) return;
 
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);
-        if (overworld != null && overworld.getWorldBorder().getStatus() == BorderStatus.STATIONARY) overworld.getWorldBorder().setSize(seasonConfig.WORLDBORDER_SIZE.get());
+        if (!net.mat0u5.lifeseries.garden.GardenEventService.finale() && overworld != null && overworld.getWorldBorder().getStatus() == BorderStatus.STATIONARY) overworld.getWorldBorder().setSize(seasonConfig.WORLDBORDER_SIZE.get());
         //? if >= 1.21.9 {
         ServerLevel nether = server.getLevel(Level.NETHER);
         ServerLevel end = server.getLevel(Level.END);
-        if (nether != null && nether.getWorldBorder().getStatus() == BorderStatus.STATIONARY) nether.getWorldBorder().setSize(seasonConfig.WORLDBORDER_NETHER_SIZE.get());
-        if (end != null && end.getWorldBorder().getStatus() == BorderStatus.STATIONARY) end.getWorldBorder().setSize(seasonConfig.WORLDBORDER_END_SIZE.get());
+        if (!net.mat0u5.lifeseries.garden.GardenEventService.finale() && nether != null && nether.getWorldBorder().getStatus() == BorderStatus.STATIONARY) nether.getWorldBorder().setSize(seasonConfig.WORLDBORDER_NETHER_SIZE.get());
+        if (!net.mat0u5.lifeseries.garden.GardenEventService.finale() && end != null && end.getWorldBorder().getStatus() == BorderStatus.STATIONARY) end.getWorldBorder().setSize(seasonConfig.WORLDBORDER_END_SIZE.get());
         //?}
 
         checkAdvanceTime();
@@ -708,7 +708,7 @@ public abstract class Season {
     }
 
     public EventResult onPrePlayerDamage(ServerPlayer player, DamageSource source, float amount) {
-        if (source.is(DamageTypes.OUTSIDE_BORDER) && Session.WORLDBORDER_OUTSIDE_TELEPORT.get()) {
+        if (!net.mat0u5.lifeseries.garden.GardenEventService.finale() && source.is(DamageTypes.OUTSIDE_BORDER) && Session.WORLDBORDER_OUTSIDE_TELEPORT.get()) {
             return EventResult.DENY;
         }
         return EventResult.PASS;

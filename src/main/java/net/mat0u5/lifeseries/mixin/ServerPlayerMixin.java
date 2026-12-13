@@ -53,6 +53,17 @@ import net.minecraft.world.level.block.state.BlockState;
 @Mixin(value = ServerPlayer.class, priority = 1)
 @MixinEnvironment(type = MixinEnvironment.Env.MAIN)
 public class ServerPlayerMixin implements IPlayer {
+    //? if >= 1.21.2 {
+    @Inject(method = "teleport(Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/server/level/ServerPlayer;", at = @At("HEAD"), cancellable = true, require = 0)
+    private void garden$restrictDimension(net.minecraft.world.level.portal.TeleportTransition transition, CallbackInfoReturnable<ServerPlayer> cir) {
+        ServerPlayer player=ls$get();
+        if(!net.mat0u5.lifeseries.garden.GardenEventService.permitsDimension(ls$getServerLevel(),transition.newLevel())) {
+            player.sendSystemMessage(Component.literal("Other dimensions are closed during the finale."));
+            cir.setReturnValue(null);
+        }
+    }
+    //?}
+
 
     @Inject(method = "onEffectAdded", at = @At("TAIL"))
     private void onStatusEffectApplied(MobEffectInstance effect, Entity source, CallbackInfo ci) {

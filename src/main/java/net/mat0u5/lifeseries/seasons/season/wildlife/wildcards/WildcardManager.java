@@ -69,7 +69,7 @@ public class WildcardManager {
     public static void onPlayerJoin(ServerPlayer player) {
         if (!isActiveWildcard(Wildcards.SIZE_SHIFTING)) {
             //? if > 1.20.3 {
-            if (SizeShifting.getPlayerSize(player) != 1 && !WildLifeTriviaHandler.cursedGigantificationPlayers.contains(player.getUUID())) {
+            if (!net.mat0u5.lifeseries.garden.GardenEventService.finale() && SizeShifting.getPlayerSize(player) != 1 && !WildLifeTriviaHandler.cursedGigantificationPlayers.contains(player.getUUID())) {
                 SizeShifting.setPlayerSize(player, 1);
             }
             //?}

@@ -444,7 +444,7 @@ public class Session {
 
     private Map<UUID, Vec3> lastNonBorderPositions = new HashMap<>();
     public void checkPlayerPosition(ServerPlayer player) {
-        if (!WORLDBORDER_OUTSIDE_TELEPORT.get()) return;
+        if (net.mat0u5.lifeseries.garden.GardenEventService.finale() || !WORLDBORDER_OUTSIDE_TELEPORT.get()) return;
         WorldBorder border = ((IPlayer) player).ls$getServerLevel().getWorldBorder();
         double playerSize = player.getBoundingBox().getXsize()/2;
         double minX = Math.floor(border.getMinX()) + playerSize;
