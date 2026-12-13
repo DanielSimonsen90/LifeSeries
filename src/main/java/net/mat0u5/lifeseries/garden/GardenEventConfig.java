@@ -13,11 +13,11 @@ public final class GardenEventConfig {
     private static final Path FILE = Path.of("config", "lifeseries", "garden-event.json");
     public String eventName = "Garden Life";
     public Map<String, Player> players = new LinkedHashMap<>();
-    public Soulmates soulmates = new Soulmates();
+    private Soulmates soulmates; // legacy input only; migrated into Double Life
     public Boogeyman boogeyman = new Boogeyman();
     public Map<String, Preset> sessions = defaults();
 
-    public static final class Player { public String superpower; public String snailName; }
+    public static final class Player { public String superpower = "random"; public String snailName = "default"; }
     public static final class Soulmates { public List<List<String>> deniedPairs = new ArrayList<>(); }
     public static final class Boogeyman {
         public List<String> blacklistedPlayers = new ArrayList<>();
@@ -34,10 +34,12 @@ public final class GardenEventConfig {
         public Integer maximumLives;
         public String triviaQuestions;
         public Roll boogeyman = new Roll();
-        public List<Phase> wildcards = new ArrayList<>();
+        public Soulmates soulmates;
+        public List<Phase> wildcards;
         public Finale finale;
     }
     public static final class Finale {
+        public boolean automatic = true;
         public int activationMinute = 60;
         public int evacuationMinutes = 10;
         public int minimumSize = 50;
@@ -51,9 +53,9 @@ public final class GardenEventConfig {
     }
     private static Map<String, Preset> defaults() {
         Map<String, Preset> result = new LinkedHashMap<>();
-        Preset dl = new Preset(); dl.startingLives = 3; dl.boogeyman.soulbound = true; dl.finale = new Finale();
+        Preset dl = new Preset(); dl.startingLives = 3; dl.boogeyman.soulbound = true; dl.finale = new Finale(); dl.soulmates = new Soulmates();
         Preset ll = new Preset(); ll.minimumLives = 2; ll.maximumLives = 4; ll.finale = new Finale();
-        Preset wl = new Preset(); wl.startingLives = 3; wl.triviaQuestions = "General Trivia";
+        Preset wl = new Preset(); wl.startingLives = 3; wl.triviaQuestions = "General Trivia"; wl.finale = new Finale(); wl.finale.automatic = false; wl.wildcards = new ArrayList<>();
         wl.wildcards.addAll(List.of(new Phase(0,"sponsor_games"),new Phase(30,"size_shifting","trivia"),new Phase(60,"superpowers"),new Phase(90,"snails")));
         result.put("doublelife",dl); result.put("lastlife",ll); result.put("wildlife",wl); return result;
     }
@@ -62,26 +64,26 @@ public final class GardenEventConfig {
     private static boolean name(String value) { return value != null && value.matches("[A-Za-z0-9_]{1,16}"); }
     public void validate() {
         require(eventName != null && !eventName.isBlank(), "Missing event name");
-        require(players != null && soulmates != null && boogeyman != null && sessions != null, "Missing config section");
+        require(players != null && boogeyman != null && sessions != null, "Missing config section");
         Set<String> names = new HashSet<>();
         for (var entry : players.entrySet()) {
             require(name(entry.getKey()) && names.add(normalize(entry.getKey())) && entry.getValue()!=null, "Invalid or duplicate player");
-            if(entry.getValue().superpower!=null) {
+            if(entry.getValue().superpower!=null && !entry.getValue().superpower.equalsIgnoreCase("random")) {
                 Superpowers power = Superpowers.valueOf(entry.getValue().superpower.toUpperCase(Locale.ROOT));
                 require(power != Superpowers.NULL && Superpowers.getImplemented().contains(power), "Invalid power");
             }
         }
-        require(soulmates.deniedPairs != null && boogeyman.blacklistedPlayers != null && boogeyman.selectionCounts != null, "Missing restrictions or history");
-        for (var pair : soulmates.deniedPairs)
+        require(sessions.get("doublelife") != null && sessions.get("doublelife").soulmates != null && sessions.get("doublelife").soulmates.deniedPairs != null && boogeyman.blacklistedPlayers != null && boogeyman.selectionCounts != null, "Missing restrictions or history");
+        for (var pair : sessions.get("doublelife").soulmates.deniedPairs)
             require(pair!=null && pair.size()==2 && name(pair.get(0)) && name(pair.get(1)) && !pair.get(0).equalsIgnoreCase(pair.get(1)), "Invalid denied pair");
         for(String n:boogeyman.blacklistedPlayers) require(name(n),"Invalid blacklist entry");
         for(var e:boogeyman.selectionCounts.entrySet()) require(name(e.getKey()) && e.getValue()!=null && e.getValue()>=0,"Invalid selection count");
         for(String id:List.of("doublelife","lastlife","wildlife")) {
-            Preset p=sessions.get(id); require(p!=null && p.boogeyman!=null && p.boogeyman.activationMinute>=0 && p.wildcards!=null,"Invalid session preset");
+            Preset p=sessions.get(id); require(p!=null && p.boogeyman!=null && p.boogeyman.activationMinute>=0 && p.finale!=null && (!id.equals("wildlife") || p.wildcards!=null),"Invalid session preset");
             if(id.equals("lastlife")) require(p.minimumLives!=null && p.maximumLives!=null && p.minimumLives>=1 && p.maximumLives>=p.minimumLives,"Invalid life range");
             else require(p.startingLives!=null && p.startingLives>=1,"Invalid starting lives");
             int previous=-1; Set<Wildcards> seen=new HashSet<>();
-            for(Phase phase:p.wildcards) {
+            for(Phase phase:p.wildcards==null?List.<Phase>of():p.wildcards) {
                 require(phase!=null && phase.minute>previous && phase.activate!=null && !phase.activate.isEmpty(),"Invalid wildcard timeline");
                 previous=phase.minute;
                 for(String s:phase.activate) {
@@ -96,8 +98,23 @@ public final class GardenEventConfig {
         if(!Files.exists(FILE)) { GardenEventConfig c=new GardenEventConfig(); c.save(); return c; }
         GardenEventConfig c=GSON.fromJson(Files.readString(FILE),GardenEventConfig.class);
         if(c==null) throw new IllegalArgumentException("Empty event config");
-        c.validate(); return c;
+        c.migrate(); c.validate(); return c;
     }
+    private void migrate() {
+        if(sessions==null) return;
+        Preset dl=sessions.get("doublelife"), wl=sessions.get("wildlife"), ll=sessions.get("lastlife");
+        if(dl!=null && dl.soulmates==null) dl.soulmates=soulmates==null?new Soulmates():soulmates;
+        soulmates=null;
+        if(dl!=null && dl.wildcards!=null && dl.wildcards.isEmpty()) dl.wildcards=null;
+        if(ll!=null && ll.wildcards!=null && ll.wildcards.isEmpty()) ll.wildcards=null;
+        if(wl!=null && wl.finale==null) { wl.finale=new Finale(); wl.finale.automatic=false; }
+        if(players!=null) for(Player p:players.values()) if(p!=null) {
+            if(p.superpower==null) p.superpower="random";
+            if(p.snailName==null) p.snailName="default";
+        }
+    }
+    public GardenEventConfig copy() { return GSON.fromJson(GSON.toJson(this),GardenEventConfig.class); }
+    public String overview() { return GSON.toJson(this); }
     public void save() throws IOException {
         validate(); Files.createDirectories(FILE.getParent());
         Path tmp=Files.createTempFile(FILE.getParent(),"garden-event-",".tmp");

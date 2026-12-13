@@ -53,6 +53,29 @@ public final class GardenEventService {
         config=candidate;
         if(wildlife()) for(ServerPlayer p:PlayerUtils.getAllPlayers()) personalize(p);
     }
+    public static String addPlayers(Collection<ServerPlayer> players) throws Exception {
+        GardenEventConfig candidate=config().copy();
+        int added=0;
+        for(ServerPlayer p:players) if(candidate.player(p.getScoreboardName())==null) {
+            candidate.players.put(p.getScoreboardName(),new GardenEventConfig.Player()); added++;
+        }
+        applyConfig(candidate);
+        return "Added "+added+" player(s); existing entries preserved.";
+    }
+    public static String setPlayer(String name,String property,String value) throws Exception {
+        GardenEventConfig candidate=config().copy();
+        GardenEventConfig.Player player=candidate.player(name);
+        if(player==null) throw new IllegalArgumentException("Player is not registered");
+        if(property.equals("superpower")) player.superpower=value.toLowerCase(Locale.ROOT);
+        else if(property.equals("snailName")) player.snailName=value;
+        else throw new IllegalArgumentException("Unknown property");
+        applyConfig(candidate);
+        return "Updated "+name+" "+property+" for future assignments.";
+    }
+    private static void applyConfig(GardenEventConfig candidate) throws Exception {
+        candidate.validate(); candidate.save(); config=candidate;
+        if(wildlife()) for(ServerPlayer player:PlayerUtils.getAllPlayers()) personalize(player);
+    }
     public static void start(CommandSourceStack source,String id) throws Exception {
         if(active() || currentSession.statusStarted() || currentSession.statusPaused())
             throw new IllegalStateException("A session is already running");
@@ -122,14 +145,19 @@ public final class GardenEventService {
     public static void personalize(ServerPlayer player) {
         if(!wildlife()) return;
         var p=config.player(player.getScoreboardName());
-        if(p==null) return;
-        if(p.superpower!=null && !SuperpowersWildcard.hasPower(player))
-            SuperpowersWildcard.preAssignedSuperpowers.put(player.getUUID(),Superpowers.valueOf(p.superpower.toUpperCase(Locale.ROOT)));
-        if(p.snailName!=null) Snails.snailNames.put(player.getUUID(),p.snailName);
+        if(!SuperpowersWildcard.hasPower(player)) {
+            SuperpowersWildcard.preAssignedSuperpowers.remove(player.getUUID());
+            if(p!=null && p.superpower!=null && !p.superpower.equalsIgnoreCase("random"))
+                SuperpowersWildcard.preAssignedSuperpowers.put(player.getUUID(),Superpowers.valueOf(p.superpower.toUpperCase(Locale.ROOT)));
+        }
+        if(!WildcardManager.isActiveWildcard(Wildcards.SNAILS)) {
+            if(p==null || p.snailName==null || p.snailName.equalsIgnoreCase("default")) Snails.snailNames.remove(player.getUUID());
+            else Snails.snailNames.put(player.getUUID(),p.snailName);
+        }
     }
     public static boolean deniedPair(ServerPlayer a,ServerPlayer b) {
         if(!active()) return false;
-        for(var pair:config.soulmates.deniedPairs)
+        for(var pair:config.sessions.get("doublelife").soulmates.deniedPairs)
             if(pair.get(0).equalsIgnoreCase(a.getScoreboardName()) && pair.get(1).equalsIgnoreCase(b.getScoreboardName())
                 || pair.get(1).equalsIgnoreCase(a.getScoreboardName()) && pair.get(0).equalsIgnoreCase(b.getScoreboardName())) return true;
         return false;
@@ -264,7 +292,7 @@ public final class GardenEventService {
             if(ticks>2400 && finishIfWinner()) return;
             if(wildlife()&&!finale) scheduler.tick(ticks,preset().wildcards,GardenEventService::activateWildcard);
             if(!initialRolled && preset().boogeyman.enabled && ticks>=preset().boogeyman.activationMinute*1200L && ticks%20==0) roll();
-            if(preset().finale!=null && !finale) {
+            if(preset().finale!=null && preset().finale.automatic && !finale) {
                 long start=preset().finale.activationMinute*1200L;
                 if(!warned && ticks>=start-6000) { warned=true; PlayerUtils.broadcastMessage(Component.literal("The finale approaches in five minutes!")); }
                 if(ticks>=start) beginFinale();
