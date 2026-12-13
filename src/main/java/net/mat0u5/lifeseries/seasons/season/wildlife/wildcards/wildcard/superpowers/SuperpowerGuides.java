@@ -54,9 +54,9 @@ public final class SuperpowerGuides {
         if(player==null || !(SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link)
             || !link.canClaimLastHeart()) return player==null?0:fail(player,"Guide unavailable.");
         Guide guide=guide("Last Heart",ChatFormatting.DARK_RED,player.getScoreboardName(),"Your strength is no longer tied to another heart.",
-            chapter("A New Choice","Look at a living player and press power to bond. While unlinked, press power without targeting a player to activate Last Heart."),
-            chapter("Survival","Restore 2 hearts and gain Resistance II for 10s. Alternatively, a fatal hit can leave you with 1 heart. Both use the same 90s cooldown."),
-            chapter("Last Heart Dash","While unlinked, sneak + power to dash in the direction you look. This uses the same cooldown as your original partner dash, separate from survival."),
+            chapter("A New Choice","Look at a living player and press power to bond. While unlinked, press power while looking away from players to dash or heal."),
+            chapter("Survival","If you are missing at least 2 hearts, press power to heal 2 hearts and gain Resistance II for 10s. A fatal hit can also leave you with 1 heart. Both share a 90s cooldown."),
+            chapter("Last Heart Dash","While unlinked, press power to dash where you look. If healing is needed and ready, it takes priority. Otherwise, dash as usual. Dash and survival have separate cooldowns."),
             chapter("Loyalties","Red players have no loyalties and cannot be chosen as partners. If your partner becomes red, your link ends."),
             chapter("Leaving A Bond","Sneak + power while looking away from players to unlink. Your partner receives a chat message that the link ended, but not why."),
             chapter("A Choice of Heart","Your bond has carried you through this world. Protect your partner until the end, or embrace your own strength.\n\nWhen your name is red, the choice to betray your partner is yours."));

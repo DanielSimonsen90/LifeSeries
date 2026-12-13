@@ -229,8 +229,8 @@ public class LifeLink extends Superpower {
             Entity aimed=PlayerUtils.getEntityLookingAt(owner,16);
             if(aimed instanceof ServerPlayer) return select(owner)?KeyPressResult.ACTIVATED:KeyPressResult.MISSING;
             if(partnerId==null && lastHeartUnlocked) {
-                if(owner.isShiftKeyDown()) return soloDash(owner);
-                return useLastHeart(owner);
+                if(owner.getMaxHealth()-owner.getHealth()>=4.0f && lastHeartReady(owner)) return useLastHeart(owner);
+                return soloDash(owner);
             }
             if(partnerId!=null && owner.isShiftKeyDown() && lastHeartUnlocked) {
                 deactivate(); nextChange=Math.max(nextChange,SuperpowerCooldownService.deadline(millis(WildLifeConfig.get().SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN.get())));
