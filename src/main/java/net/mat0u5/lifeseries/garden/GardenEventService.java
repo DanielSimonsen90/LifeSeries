@@ -145,7 +145,7 @@ public final class GardenEventService {
             player.setHealth(player.getMaxHealth());
             player.getFoodData().setFoodLevel(20);
             player.getFoodData().setSaturation(20.0f);
-            player.getFoodData().setExhaustion(0.0f);
+            ((net.mat0u5.lifeseries.utils.interfaces.IHungerManager) player.getFoodData()).ls$setExhaustionLevel(0.0f);
             player.clearFire();
         }
     }
