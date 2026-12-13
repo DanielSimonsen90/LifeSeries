@@ -28,7 +28,7 @@ public final class GardenEventService {
     private static String series;
     private static GardenEventConfig config;
     private static GardenEventScheduler scheduler;
-    private static boolean initialRolled, finale, warned, rolling;
+    private static boolean initialRolled, finale, warned, rolling, lifeTradingAnnounced;
     private static long lastRoll;
     private static GardenFinale finaleController;
     private static final Map<UUID,String> participants=new HashMap<>();
@@ -93,7 +93,7 @@ public final class GardenEventService {
         if(!LifeSeries.getSeason().getId().equals(id)) new LifeSeriesCommand().setSeasonFinal(source,id,"-noGui");
         if(!LifeSeries.getSeason().getId().equals(id)) throw new IllegalStateException("Season switch failed");
         ownerServer=server; session=currentSession; series=id; scheduler=new GardenEventScheduler();
-        initialRolled=false; rolling=false; finale=false; warned=false; participants.clear(); locations.clear(); pendingWildcards.clear(); wildcardAnimation=false; finaleController=null; lastRoll=-1; previous=Set.of();
+        initialRolled=false; rolling=false; finale=false; warned=false; lifeTradingAnnounced=false; participants.clear(); locations.clear(); pendingWildcards.clear(); wildcardAnimation=false; finaleController=null; lastRoll=-1; previous=Set.of();
         try {
             seasonConfig.BOOGEYMAN.set(p.boogeyman.enabled);
             seasonConfig.BOOGEYMAN_INFINITE.set(false);
@@ -410,6 +410,12 @@ public final class GardenEventService {
         try {
             long ticks=elapsed();
             trackParticipants();
+            if("lastlife".equals(series) && livesManager.assignedLivesFinished && !lifeTradingAnnounced) {
+                lifeTradingAnnounced=true;
+                PlayerUtils.broadcastMessage(Component.literal("Life Trading").withStyle(net.minecraft.ChatFormatting.GOLD,net.minecraft.ChatFormatting.BOLD));
+                PlayerUtils.broadcastMessage(Component.literal("You can give one of your lives to another player using ").append(Component.literal("/givelife <player>").withStyle(net.minecraft.ChatFormatting.YELLOW)).append(Component.literal(".")));
+                PlayerUtils.broadcastMessage(Component.literal("Lives can be gifted, traded, or used to negotiate alliances. You cannot give away your final life or revive an eliminated player."));
+            }
             if(ticks%20==0) {
                 for(var curse:new ArrayList<>(currentSeason.boogeymanManager.boogeymen)) tickCurse(curse);
                 for(ServerPlayer player:PlayerUtils.getAllPlayers()) {
