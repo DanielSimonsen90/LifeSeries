@@ -112,6 +112,7 @@ public class Bloodlust extends Superpower {
         double gain;
         if (playerKill) {
             gain = WildLifeConfig.get().SUPERPOWER_BLOODLUST_PLAYER_GAIN.get();
+            if (net.mat0u5.lifeseries.garden.GardenEventService.finale()) gain *= 2.0;
         } else {
             // Exclude non-mobs, tamed pets and Garden summons tagged at creation.
             if (!(victim instanceof Mob)) return;
