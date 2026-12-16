@@ -192,8 +192,10 @@ public class Egguh extends Superpower {
         if (eligible(p) && center == null && SuperpowerCooldownService.now() >= cooldown) create(p);
     }
     private boolean grantPortable(ServerPlayer p) {
-        grantBlessing(p,true,false);
+        boolean finale = net.mat0u5.lifeseries.garden.GardenEventService.finale();
+        grantBlessing(p,true,false,finale);
         if(blessingEndsAt==0) { message(p,"No blessing available."); return false; }
+        if(finale) p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,200,0,false,false,true));
         cooldown(getCooldownMillis()); sendCooldownPacket(); sendShowCooldownPacket();
         triggerActivated(); message(p,"Portable blessing: "+blessing); return true;
     }
@@ -373,6 +375,7 @@ public class Egguh extends Superpower {
     private static final String[] BLESSING_NAMES={"Speed II","Night Vision I","Fire Resistance I","Water Breathing I","Haste II","Dolphin's Grace I","Absorption I","Depth Strider","Soul Speed","Frost Walker","Aqua Affinity","Swift Sneak","Feather Falling","Thorns","Knockback Resistance"};
     private static final int[] UTILITY_BLESSINGS={0,1,2,3,7,8,9,10,11};
     private static final int[] EXTRA_BLESSINGS={4,5,6,12,13,14};
+    private static final int[] FINALE_PORTABLE_BLESSINGS={0,2,6,13,14};
     private static net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> enchantmentKey(int roll) {
         return switch(roll) {
             case 7 -> net.minecraft.world.item.enchantment.Enchantments.DEPTH_STRIDER;
@@ -407,10 +410,17 @@ public class Egguh extends Superpower {
         return rank;
     }
     private void grantBlessing(ServerPlayer p, boolean fullPool, boolean loot) {
+        grantBlessing(p,fullPool,loot,false);
+    }
+    private void grantBlessing(ServerPlayer p, boolean fullPool, boolean loot, boolean finalePortable) {
         clearBlessing();
         List<Integer> pool=new ArrayList<>();
-        for(int i:UTILITY_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
-        if(fullPool) for(int i:EXTRA_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
+        if(finalePortable) {
+            for(int i:FINALE_PORTABLE_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
+        } else {
+            for(int i:UTILITY_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
+            if(fullPool) for(int i:EXTRA_BLESSINGS) if(allowedRank(i)>0) pool.add(i);
+        }
         if(pool.isEmpty()) return;
         int roll=pool.get(p.getRandom().nextInt(pool.size()));
         int seconds=(roll==4 || roll==13?15:30)+(loot?30:0);
