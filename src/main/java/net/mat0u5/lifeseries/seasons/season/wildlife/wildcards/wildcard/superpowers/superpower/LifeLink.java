@@ -79,10 +79,11 @@ public class LifeLink extends Superpower {
             if(!player.getUUID().equals(link.holderId) && !player.getUUID().equals(link.partnerId)) continue;
             ServerPlayer owner=link.getPlayer(),other=link.partner();
             if(!link.usable(owner) || !eligible(other) || link.partnerRed()) continue;
-            link.reunionUntil=SuperpowerCooldownService.deadline(10000);
+            int seconds=Math.max(1, WildLifeConfig.get().SUPERPOWER_LIFE_LINK_REUNION_DURATION.get());
+            link.reunionUntil=SuperpowerCooldownService.deadline(millis(seconds));
             link.reunionUsed.clear();
             link.reunionToken=UUID.randomUUID();
-            for(ServerPlayer p:List.of(owner,other)) p.sendSystemMessage(Component.literal("Life Link: you have 10 seconds to reunite. ")
+            for(ServerPlayer p:List.of(owner,other)) p.sendSystemMessage(Component.literal("Life Link: you have "+seconds+" seconds to reunite. ")
                 .append(Component.literal("[Teleport to partner]").withStyle(style->style.withColor(net.minecraft.ChatFormatting.GREEN).withUnderlined(true).withClickEvent(
                     //? if >= 1.21.5 {
                     new net.minecraft.network.chat.ClickEvent.RunCommand("/superpower reunion "+link.reunionToken)
