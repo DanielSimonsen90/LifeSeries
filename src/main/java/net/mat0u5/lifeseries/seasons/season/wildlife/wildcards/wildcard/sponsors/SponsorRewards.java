@@ -11,21 +11,34 @@ import net.minecraft.core.component.DataComponents;
 import java.util.*;
 
 final class SponsorRewards {
-    private record Candidate(SponsorConfig.Reward reward,ItemStack sample,double weight,boolean themed) {}
-    static List<ItemStack> generate(SponsorConfig config,SponsorConfig.Sponsor sponsor,SponsorConfig.Tier tier,ServerPlayer player,int lives,Random random,boolean guarantee,Map<EquipmentSlot,ArmorGift> armorHistory) {
+    private record Candidate(SponsorConfig.Reward reward,ItemStack sample,double weight,boolean themed,boolean gear) {}
+    static List<ItemStack> generate(SponsorConfig config,SponsorConfig.Sponsor sponsor,SponsorConfig.Tier tier,SponsorConfig.Tier rewardTier,ServerPlayer player,int lives,Random random,boolean guarantee,Map<EquipmentSlot,ArmorGift> armorHistory,Map<String,ToolGift> toolHistory,int phase) {
+        Map<EquipmentSlot,ArmorGift> ownedArmor=new EnumMap<>(EquipmentSlot.class);
+        ownedArmor.putAll(armorHistory);
+        Map<String,ToolGift> ownedTools=new HashMap<>(toolHistory);
+        for(int i=0;i<player.getInventory().getContainerSize();i++)
+            rememberGear(player.getInventory().getItem(i),ownedArmor,ownedTools);
+        for(EquipmentSlot slot:List.of(EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET,EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND))
+            rememberGear(player.getItemBySlot(slot),ownedArmor,ownedTools);
         var personality=config.personalities.get(sponsor.personality());
         List<Candidate> pool=new ArrayList<>();
         for(var r:config.rewards) {
-            if(r.minimumTier()>tier.tier() || (r.maximumTier()!=null && tier.tier()>r.maximumTier()) || r.minimumLives()>lives || (r.maximumLives()!=null && lives>r.maximumLives())) continue;
-            ItemStack stack=sample(r,tier,player,random);
+            if(r.minimumTier()>rewardTier.tier() || (r.maximumTier()!=null && rewardTier.tier()>r.maximumTier()) || r.minimumLives()>lives || (r.maximumLives()!=null && lives>r.maximumLives())) continue;
+            ItemStack stack=sample(r,rewardTier,player,random);
             if(stack.isEmpty()) continue;
             ArmorGift armor=armorGift(stack);
-            if(armor!=null && !armor.isUpgradeFrom(armorHistory.get(armor.slot()))) continue;
+            ToolGift tool=toolGift(stack);
+            if(armor!=null && !armor.isUpgradeFrom(ownedArmor.get(armor.slot()))) continue;
+            if(tool!=null && !tool.isUpgradeFrom(ownedTools.get(tool.kind()))) continue;
+            boolean gear=armor!=null || tool!=null;
+            // Do not hand out starter equipment after the early game.
+            if(phase>0 && ((armor!=null && armor.material()>0 && armor.material()<=2)
+                    || (tool!=null && tool.rank()<=2))) continue;
             // Use the strongest matching tag multiplier, not a product of overlapping tags.
             double preference=r.tags().stream().mapToDouble(tag -> personality.preferences().getOrDefault(tag,1.0)).max().orElse(1);
             boolean themed=r.tags().stream().anyMatch(tag -> personality.preferences().getOrDefault(tag,1.0)>1);
-            double quality=r.minimumTier()==tier.tier()?2:1;
-            pool.add(new Candidate(r,stack,r.weight()*preference*quality,themed));
+            double quality=r.minimumTier()==rewardTier.tier() && phase<2?2:1;
+            pool.add(new Candidate(r,stack,r.weight()*preference*quality*phaseWeight(r.tags(),gear,phase),themed,gear));
         }
         List<ItemStack> result=new ArrayList<>();
         int count=tier.minStacks()+random.nextInt(tier.maxStacks()-tier.minStacks()+1);
@@ -35,12 +48,13 @@ final class SponsorRewards {
             List<Candidate> choices=pool;
             // Prioritize a current-tier reward before a themed reward, preferring
             // a candidate satisfying both whenever possible.
-            if(!premiumSelected && pool.stream().anyMatch(c -> c.reward().minimumTier()==tier.tier())) {
-                choices=pool.stream().filter(c -> c.reward().minimumTier()==tier.tier()).toList();
+            if(phase<2 && !premiumSelected && pool.stream().anyMatch(c -> c.reward().minimumTier()==rewardTier.tier())) {
+                choices=pool.stream().filter(c -> c.reward().minimumTier()==rewardTier.tier()).toList();
                 if(guarantee && !themedSelected && choices.stream().anyMatch(Candidate::themed))
                     choices=choices.stream().filter(Candidate::themed).toList();
-            } else if(guarantee && !themedSelected && pool.stream().anyMatch(Candidate::themed)) {
-                choices=pool.stream().filter(Candidate::themed).toList();
+            } else if(guarantee && !themedSelected) {
+                var themedChoices=pool.stream().filter(Candidate::themed).filter(c -> phase<2 || !c.gear()).toList();
+                if(!themedChoices.isEmpty()) choices=themedChoices;
             }
             double pick=random.nextDouble()*choices.stream().mapToDouble(Candidate::weight).sum();
             Candidate selected=choices.get(choices.size()-1);
@@ -52,17 +66,72 @@ final class SponsorRewards {
             stack.setCount(Math.min(stack.getMaxStackSize(),Math.min(q.cap(),Math.max(1,scaled))));
             result.add(stack);
             themedSelected|=selected.themed();
-            premiumSelected|=selected.reward().minimumTier()==tier.tier();
+            premiumSelected|=selected.reward().minimumTier()==rewardTier.tier();
             Item item=stack.getItem();
             ArmorGift gifted=armorGift(stack);
+            ToolGift giftedTool=toolGift(stack);
             pool.removeIf(c -> {
                 if(c.sample().is(item)) return true;
                 ArmorGift other=armorGift(c.sample());
-                return gifted!=null && other!=null && gifted.slot()==other.slot();
+                ToolGift otherTool=toolGift(c.sample());
+                return (gifted!=null && other!=null && gifted.slot()==other.slot())
+                        || (giftedTool!=null && otherTool!=null && giftedTool.kind().equals(otherTool.kind()));
             });
         }
         return result;
     }
+    // Favor practical supplies over equipment as the session progresses.
+    private static double phaseWeight(List<String> tags,boolean gear,int phase) {
+        if(gear) return phase==0?1.5:phase==1?0.5:0.12;
+        if(tags.contains("food") || tags.contains("recovery")) return phase==0?1:phase==1?1.6:2.5;
+        if(tags.contains("building")) return phase==0?1:phase==1?1.5:2;
+        if(tags.contains("ranged") || tags.contains("traps") || tags.contains("mobility") || tags.contains("explosives"))
+            return phase==2?1.6:1;
+        if(tags.contains("minerals")) return phase==2?0.6:1;
+        return 1;
+    }
+
+    private static void rememberGear(ItemStack stack,Map<EquipmentSlot,ArmorGift> armor,Map<String,ToolGift> tools) {
+        ArmorGift a=armorGift(stack);
+        if(a!=null && a.isUpgradeFrom(armor.get(a.slot()))) armor.put(a.slot(),a);
+        ToolGift t=toolGift(stack);
+        if(t!=null && t.isUpgradeFrom(tools.get(t.kind()))) tools.put(t.kind(),t);
+    }
+
+    record ToolGift(String kind,int rank,int enchantmentLevels) {
+        boolean isUpgradeFrom(ToolGift previous) {
+            return previous==null || rank>previous.rank || (rank==previous.rank && enchantmentLevels>previous.enchantmentLevels);
+        }
+    }
+
+    static ToolGift toolGift(ItemStack stack) {
+        if(stack.isEmpty()) return null;
+        String id=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        String kind=null;
+        int rank=0;
+        for(String suffix:List.of("pickaxe","axe","sword","shovel","hoe")) {
+            for(String material:List.of("wooden","stone","golden","iron","diamond","netherite")) {
+                if(!id.equals("minecraft:"+material+"_"+suffix)) continue;
+                kind=suffix;
+                rank=switch(material) {
+                    case "wooden" -> 1;
+                    case "stone","golden" -> 2;
+                    case "iron" -> 3;
+                    case "diamond" -> 4;
+                    default -> 5;
+                };
+            }
+        }
+        if(kind==null && List.of("minecraft:bow","minecraft:crossbow","minecraft:shield","minecraft:trident").contains(id)) {
+            kind=id; rank=3;
+        }
+        if(kind==null) return null;
+        int enchantmentLevels=0;
+        var enchants=stack.get(DataComponents.ENCHANTMENTS);
+        if(enchants!=null) for(var entry:enchants.entrySet()) enchantmentLevels+=entry.getIntValue();
+        return new ToolGift(kind,rank,enchantmentLevels);
+    }
+
     // Store actual generated enchantments after blacklist/clamping, not the
     // configured list. Alternative enchantments of equal total rank are not upgrades.
     record ArmorGift(EquipmentSlot slot,int material,double defense,double toughness,int enchantmentLevels) {
