@@ -30,11 +30,11 @@ public class DungeonMaster extends Superpower {
         BLAZE("Blaze", "Ranged fire attack", EntityTypes.BLAZE),
         CREEPER("Creeper", "Explosive retaliation", EntityTypes.CREEPER),
         ENDERMAN("Enderman", "Teleport or swap with player", EntityTypes.ENDERMAN),
-        SHULKER("Shulker", "Resistance and levitation attack", EntityTypes.SHULKER),
+        CHICKEN("Chicken", "Feather Falling", EntityTypes.CHICKEN),
         SKELETON("Skeleton", "Ranged attack", EntityTypes.SKELETON),
         SLIME("Slime", "Launch upward", EntityTypes.SLIME),
         SPIDER("Spider", "Ride and climb walls", EntityTypes.SPIDER),
-        VEX("Vex", "Temporary phasing and flight", EntityTypes.VEX),
+        SQUID("Squid", "Fast swimming", EntityTypes.SQUID),
         WITCH("Witch", "Healing and enemy slowness", EntityTypes.WITCH),
         ZOMBIE("Zombie", "Melee bodyguard", EntityTypes.ZOMBIE);
 
@@ -63,6 +63,7 @@ public class DungeonMaster extends Superpower {
     private boolean grantedFlight;
     private ServerPlayer flightPlayer;
     private long slimeLandingUntil;
+    private long chickenProtectionUntil;
     private boolean slimeAirborne;
     private long slimeGroundedAt;
     private ServerLevel slimeLevel;
@@ -224,9 +225,9 @@ public class DungeonMaster extends Superpower {
         BlockPos spawn = null;
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             BlockPos pos = feet.relative(direction, 2);
-            if (safe(level, pos)) { spawn = pos; break; }
+            if (choice == Summon.SQUID ? safeWater(level, pos) : safe(level, pos)) { spawn = pos; break; }
         }
-        if (spawn == null) { message("No safe space for a summon."); return; }
+        if (spawn == null) { message(choice == Summon.SQUID ? "Find open water for your squid." : "No safe space for a summon."); return; }
         Entity entity = LevelUtils.spawnEntity(choice.type, level, spawn);
         if (!(entity instanceof Mob mob)) {
             if (entity != null) entity.discard();
@@ -258,6 +259,12 @@ public class DungeonMaster extends Superpower {
         active = true;
         triggerActivated();
         message("Summoned: " + choice.label);
+    }
+
+    private static boolean safeWater(ServerLevel level, BlockPos pos) {
+        return level.hasChunkAt(pos) && level.getWorldBorder().isWithinBounds(pos)
+                && level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+                && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
     }
 
     private static boolean safe(ServerLevel level, BlockPos pos) {
@@ -336,25 +343,10 @@ public class DungeonMaster extends Superpower {
                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
             }
             case WITCH -> player.heal(4);
-            case SHULKER -> player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 100, 0));
-            case VEX -> {
-                if (flightUntil > now) { notice("Flight already active"); return; }
-                if (player.isPassenger() || !phaseClear(player, level, player.position())) {
-                    notice("Cannot phase from here"); return;
-                }
-                flightPlayer = player;
-                grantedFlight = !player.getAbilities().mayfly;
-                previousFlying = player.getAbilities().flying;
-                previousNoPhysics = player.noPhysics;
-                phaseOrigin = phaseSafe = player.position();
-                phaseLevel = level;
-                flightUntil = Math.min(expiresAt, now + 8000);
-                player.getAbilities().mayfly = true;
-                player.getAbilities().flying = true;
-                player.noPhysics = true;
-                player.onUpdateAbilities();
-                SimplePackets.DUNGEON_PHASE.sendToClient(true, player);
-                nextPhaseSync = now + 500;
+            case CHICKEN -> chickenProtectionUntil = Math.min(expiresAt, now + 10000);
+            case SQUID -> {
+                if (!player.isInWater()) { notice("Enter water to swim faster"); return; }
+                player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 200, 0));
             }
             default -> { notice("Automatic companion; sneak + key to dismiss"); return; }
         }
@@ -407,7 +399,7 @@ public class DungeonMaster extends Superpower {
         ServerLevel level = ((IPlayer)player).ls$getServerLevel();
         // Clear invalid combat targets before choosing movement for this tick.
         if (target != null && (!validTarget(target) || target.level() != level || target.distanceTo(player) > 20)) target = null;
-        if (selected == Summon.CREEPER && !retaliate) target = null;
+        if (selected == Summon.CHICKEN || selected == Summon.SQUID || (selected == Summon.CREEPER && !retaliate)) target = null;
         boolean mounted = player.getVehicle() == companion && selected == Summon.SPIDER;
         if (mounted) {
             // Server receives movement input independently of vanilla mob AI.
@@ -447,7 +439,7 @@ public class DungeonMaster extends Superpower {
             followOwner(player, level);
         }
         if (companion.distanceTo(player) > 24 && flightUntil == 0) { deactivate(); return; }
-        if (!mounted && target != null && selected != Summon.BLAZE && selected != Summon.VEX) applyCompanionGravity();
+        if (!mounted && target != null && selected != Summon.BLAZE) applyCompanionGravity();
         if (selected == Summon.CREEPER && retaliate) {
             if (target != null && target.level() == level && target.isAlive()) {
                 Vec3 direction = target.position().subtract(companion.position());
@@ -463,7 +455,7 @@ public class DungeonMaster extends Superpower {
                 deactivate(); return;
             }
         } else if (target != null && selected != Summon.CREEPER && player.getVehicle() != companion) {
-            boolean ranged = selected == Summon.SKELETON || selected == Summon.BLAZE || selected == Summon.SHULKER || selected == Summon.WITCH;
+            boolean ranged = selected == Summon.SKELETON || selected == Summon.BLAZE || selected == Summon.WITCH;
             double range = ranged ? 10 : 2.5;
             if (companion.distanceTo(target) > range || !companion.hasLineOfSight(target)) {
                 Vec3 dir = target.position().subtract(companion.position());
@@ -478,7 +470,6 @@ public class DungeonMaster extends Superpower {
                 if (selected == Summon.BLAZE) target.igniteForSeconds(2);
                 //?}
                 if (selected == Summon.WITCH) target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 0));
-                if (selected == Summon.SHULKER) target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 30, 0));
                 level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY()+0.8, target.getZ(), 8, 0.3, 0.3, 0.3, 0.05);
             }
         }
@@ -501,7 +492,20 @@ public class DungeonMaster extends Superpower {
         double distance = companion.distanceTo(player);
         Vec3 before = companion.position();
         Vec3 direction = player.position().subtract(before);
-        if (selected == Summon.BLAZE || selected == Summon.VEX) {
+        if (selected == Summon.SQUID) {
+            // Water-only support summon: do not walk onto land or attack.
+            if (player.isInWater() && distance > 2) {
+                Vec3 movement = direction.normalize().scale(0.35);
+                Vec3 next = companion.position().add(movement);
+                if (safeWater(level, BlockPos.containing(next)) &&
+                    level.noCollision(companion, companion.getBoundingBox().move(movement))) {
+                    companion.move(MoverType.SELF, movement);
+                }
+            }
+            companion.setDeltaMovement(Vec3.ZERO);
+            return;
+        }
+        if (selected == Summon.BLAZE) {
             // Flying summons track the owner's height as well as horizontal position.
             if (distance > 3) companion.move(MoverType.SELF, direction.normalize().scale(0.28));
             companion.setDeltaMovement(Vec3.ZERO);
@@ -520,8 +524,8 @@ public class DungeonMaster extends Superpower {
         if (companion.distanceTo(player) >= distance - 0.04) blockedFollowTicks++;
         else blockedFollowTicks = Math.max(0, blockedFollowTicks - 1);
         // Similar to a vanilla pet catch-up: only use loaded, collision-free
-        // ground near the owner. Shulkers may be unable to walk at all.
-        if (distance > 12 || blockedFollowTicks >= 20 || (selected == Summon.SHULKER && distance > 4)) {
+        // ground near the owner.
+        if (distance > 12 || blockedFollowTicks >= 20) {
             BlockPos feet = player.blockPosition();
             for (int dy : new int[]{0, 1, -1}) {
                 for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -567,6 +571,16 @@ public class DungeonMaster extends Superpower {
         abilityNotice = text;
         noticeUntil = SuperpowerCooldownService.now() + 2000;
         nextFeedback = 0;
+    }
+
+    public static float modifyChickenFallDamage(LivingEntity entity, DamageSource source, float amount) {
+        if (entity instanceof ServerPlayer player && source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
+                && SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master
+                && master.selected == Summon.CHICKEN && master.eligible(player)
+                && master.chickenProtectionUntil > SuperpowerCooldownService.now()) {
+            return amount * 0.52f; // Feather Falling IV-equivalent reduction of raw fall damage.
+        }
+        return amount;
     }
 
     public boolean consumeSlimeLanding(ServerPlayer player) {
@@ -703,6 +717,7 @@ public class DungeonMaster extends Superpower {
     @Override public void deactivate() {
         ServerPlayer player = getPlayer();
         endFlight(true);
+        chickenProtectionUntil = 0;
         if (companion != null) {
             if (player != null && player.getVehicle() == companion) player.stopRiding();
             LIVE.remove(companion.getUUID());
