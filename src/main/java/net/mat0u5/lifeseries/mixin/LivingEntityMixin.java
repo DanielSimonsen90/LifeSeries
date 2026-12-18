@@ -63,6 +63,15 @@ public abstract class LivingEntityMixin {
         return net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.modifyFallDamage((LivingEntity) (Object) this, source, SpiritBlossom.modifyCatFallDamage((LivingEntity) (Object) this, source, amount));
     }
 
+    // Minecraft's tick freeze still ticks players. Freeze vanilla effect
+    // durations and periodic applications while a Garden session is paused.
+    @Inject(method = "tickEffects", at = @At("HEAD"), cancellable = true)
+    private void gardenPauseEffects(CallbackInfo ci) {
+        if (!LifeSeries.isClientOrDisabled()
+                && net.mat0u5.lifeseries.garden.GardenEventService.active()
+                && LifeSeries.currentSession.statusPaused()) ci.cancel();
+    }
+
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void gardenSpiritTick(CallbackInfo ci) {
         LivingEntity entity = (LivingEntity) (Object) this;

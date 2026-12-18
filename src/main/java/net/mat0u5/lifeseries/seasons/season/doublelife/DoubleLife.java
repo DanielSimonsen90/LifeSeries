@@ -456,7 +456,68 @@ public class DoubleLife extends Season {
         return players;
     }
 
+    private boolean gardenPairAllowed(ServerPlayer first, ServerPlayer second) {
+        return !net.mat0u5.lifeseries.garden.GardenEventService.deniedPair(first, second)
+            && !Objects.equals(soulmatesPrevent.get(first.getUUID()), second.getUUID())
+            && !Objects.equals(soulmatesPrevent.get(second.getUUID()), first.getUUID())
+            && (!SOULBOUND_LIVES_ASSIGN_MATCH.get()
+                || Objects.equals(((IPlayer) first).ls$getLives(), ((IPlayer) second).ls$getLives()));
+    }
+
+    // Search for a maximum matching, short-circuiting once every possible
+    // pair is matched. Garden rosters are small; shuffle to avoid fixed pairings.
+    private List<Map.Entry<ServerPlayer, ServerPlayer>> gardenMatching(List<ServerPlayer> players) {
+        if (players.size() < 2) return List.of();
+        ServerPlayer first = players.get(0);
+        List<Map.Entry<ServerPlayer, ServerPlayer>> best = List.of();
+        for (int i = 1; i < players.size(); i++) {
+            ServerPlayer second = players.get(i);
+            if (!gardenPairAllowed(first, second)) continue;
+            List<ServerPlayer> remaining = new ArrayList<>(players);
+            remaining.remove(i);
+            remaining.remove(0);
+            List<Map.Entry<ServerPlayer, ServerPlayer>> candidate = new ArrayList<>(gardenMatching(remaining));
+            candidate.add(Map.entry(first, second));
+            if (candidate.size() > best.size()) best = candidate;
+            if (best.size() == players.size() / 2) return best;
+        }
+        // A player may be unmatchable; still maximize the remaining pairs.
+        List<Map.Entry<ServerPlayer, ServerPlayer>> withoutFirst = gardenMatching(players.subList(1, players.size()));
+        return withoutFirst.size() > best.size() ? withoutFirst : best;
+    }
+
+    private void chooseGardenSoulmates() {
+        List<ServerPlayer> available = new ArrayList<>(getNonAssignedPlayers());
+        available.removeIf(p -> p.isSpectator() || PlayerUtils.isFakePlayer(p)
+                || ((IPlayer) p).ls$isWatcher() || PlayerUtils.getPlayer(p.getUUID()) == null);
+        for (var entry : soulmatesForce.entrySet()) {
+            ServerPlayer first = PlayerUtils.getPlayer(entry.getKey());
+            ServerPlayer second = PlayerUtils.getPlayer(entry.getValue());
+            if (first != null && second != null && first != second && available.contains(first)
+                    && available.contains(second) && gardenPairAllowed(first, second)) {
+                setSoulmate(first, second);
+                available.remove(first);
+                available.remove(second);
+            } else {
+                PlayerUtils.broadcastMessageToAdmins(Component.literal("Garden: unavailable or prohibited forced soulmate pair ignored."));
+            }
+        }
+        Collections.shuffle(available);
+        for (var pair : gardenMatching(available)) setSoulmate(pair.getKey(), pair.getValue());
+        saveSoulmates();
+        for (ServerPlayer remaining : available) {
+            if (!hasSoulmate(remaining))
+                PlayerUtils.broadcastMessageToAdmins(ModifiableText.DOUBLELIFE_UNPAIRED.get(remaining.getDisplayName()));
+        }
+        soulmatesForce.clear();
+        soulmatesPrevent.clear();
+    }
+
     public void chooseRandomSoulmates() {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active()) {
+            chooseGardenSoulmates();
+            return;
+        }
         List<ServerPlayer> playersToRoll = getNonAssignedPlayers();
 
         for (Map.Entry<UUID, UUID> entry : soulmatesForce.entrySet()) {
