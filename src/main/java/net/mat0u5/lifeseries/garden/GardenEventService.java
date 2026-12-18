@@ -108,7 +108,9 @@ public final class GardenEventService {
             //? if >= 1.20.3 {
             seasonConfig.TICK_FREEZE_NOT_IN_SESSION.set(true);
             //?}
-            if(currentSeason instanceof DoubleLife) {
+            if(currentSeason instanceof DoubleLife doubleLife) {
+                // Garden is a fresh match, not a continuation of saved offline links.
+                doubleLife.resetAllSoulmates();
                 DoubleLifeConfig.get().SOULBOUND_BOOGEYMAN.set(p.boogeyman.soulbound);
                 DoubleLifeConfig.get().SOULBOUND_LIVES.set(true);
                 DoubleLifeConfig.get().BREAKUP_LAST_PAIR_STANDING.set(false);
