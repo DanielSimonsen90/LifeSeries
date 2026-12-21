@@ -685,6 +685,10 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Package Lifetime").group("season.sponsors");
     public final ConfigurableValue<Boolean> SPONSOR_PUBLIC = ConfigurableValue.register(this, "sponsor_public", true)
             .name("Public Access After Protection").group("season.sponsors");
+    public final ConfigurableValue<Integer> SPONSOR_MID_GAME = ConfigurableValue.register(this, "sponsor_mid_game", 1200, ConfigTypes.SECONDS)
+            .name("Midgame Start").group("season.sponsors");
+    public final ConfigurableValue<Integer> SPONSOR_LATE_GAME = ConfigurableValue.register(this, "sponsor_late_game", 2700, ConfigTypes.SECONDS)
+            .name("Late Game Start").group("season.sponsors");
     public final ConfigurableValue<Boolean> SPONSOR_THEMED = ConfigurableValue.register(this, "sponsor_themed", true)
             .name("Guarantee Themed Reward").group("season.sponsors");
 
