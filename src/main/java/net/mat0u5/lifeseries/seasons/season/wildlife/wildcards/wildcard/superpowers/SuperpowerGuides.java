@@ -142,7 +142,7 @@ public final class SuperpowerGuides {
     }
     private static String hearts(double hp) { return number(Math.max(0.0, hp) / 2.0) + " hearts"; }
 
-    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?m)Red players|(?<=^|• )(Duration|Range|Cooldown|Healing|Radius|Dash cooldown|Form duration|Hostile|Passive|Player|Starved|Hungry|Satisfied|Bloodthirsty|Frenzy|Base decay|Decay curve|Dragon|Cat|Axolotl|Beegs|Phantom|Fox|Blaze|Creeper|Skeleton|Zombie|Spider|Enderman|Slime|Witch|Shulker|Vex|Summon duration|Per-mob cooldown|Most active summon abilities|Link range|Partner change|Guard cooldown|Uptime|Gift chest|Guests|You|Sanctuary recovery|Egguh cooldown|Loot cooldown):|(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s|m)?|(?:IV|III|II)(?![A-Za-z]))");
+    private static final java.util.regex.Pattern EMPHASIS = java.util.regex.Pattern.compile("(?m)Red players|(?<=^|• )(Duration|Range|Cooldown|Healing|Radius|Dash cooldown|Form duration|Hostile|Passive|Player|Starved|Hungry|Satisfied|Bloodthirsty|Frenzy|Base decay|Decay curve|Dragon|Cat|Axolotl|Beegs|Phantom|Fox|Blaze|Creeper|Skeleton|Zombie|Spider|Enderman|Slime|Witch|Chicken|Squid|Summon duration|Per-mob cooldown|Most active summon abilities|Link range|Partner change|Guard cooldown|Uptime|Gift chest|Guests|You|Sanctuary recovery|Egguh cooldown|Loot cooldown):|(?<![A-Za-z0-9])(?:[+]?\\d+(?:\\.\\d+)?(?:-\\d+(?:\\.\\d+)?)?(?:%|s|m)?|(?:IV|III|II)(?![A-Za-z]))");
     private record Run(String text, ChatFormatting color, boolean bold) {}
 
     private static List<Run> runs(String page, ChatFormatting color) {
@@ -235,7 +235,7 @@ public final class SuperpowerGuides {
                     chapter("Kill Rewards", "Hostile: +" + number(c.SUPERPOWER_BLOODLUST_HOSTILE_GAIN.get()) + "%\nPassive: +" + number(c.SUPERPOWER_BLOODLUST_PASSIVE_GAIN.get()) + "%\nPlayer: +" + number(c.SUPERPOWER_BLOODLUST_PLAYER_GAIN.get()) + "%\n\nOnly justified player kills count (not green-on-green violence)."),
                     chapter("Kill Restrictions", "Passive mobs grant at most 10% per minute. Tamed pets and Garden summons do not count."),
                     chapter("Low Blood", "Starved: 0-19%\n• Weakness, Slowness, Hunger\n\nHungry: 20-39%\n• Weakness\n\nSatisfied: 40-59%\n• No extra effects"),
-                    chapter("High Blood", "Bloodthirsty: 60-79%\n• Speed I\n• Resistance I\n\nFrenzy: 80-100%\n• Speed I\n• Resistance II"),
+                    chapter("High Blood", "Bloodthirsty: 60-79%\n• Speed I\n\nFrenzy: 80-100%\n• Speed I\n• Resistance I"),
                     chapter("Frenzy And Reset", "While already in Frenzy, a hostile or justified player kill heals up to " + hearts(c.SUPERPOWER_BLOODLUST_FRENZY_HEAL.get()) + ". The meter resets to 50% on death. It pauses while offline or ineligible."),
                     chapter("Decay Settings", "Base decay: " + number(c.SUPERPOWER_BLOODLUST_DECAY.get()) + "% per minute.\nDecay curve: " + number(c.SUPERPOWER_BLOODLUST_DECAY_CURVE.get()) + "\n\nThe higher the meter above 50%, the faster the extra decay."));
             case SPIRIT_BLOSSOM -> guide("Spirit Blossom", ChatFormatting.LIGHT_PURPLE, holder, "For the love of gacha, collecting characters and discovering abilities. Plus, a little tribute to Beegs ♥",
@@ -250,17 +250,17 @@ public final class SuperpowerGuides {
                     chapter("Introduction", "Build a collection of summonable mobs by defeating them. Each has unique abilities, but you can summon only one companion at a time."),
                     chapter("Unlocking Summons", "Defeat supported mobs to unlock their summon. Previous kills count too. Press your Superpower key to open the summon menu. Choose an unlocked mob that is ready."),
                     chapter("Menu Fallback", "If the menu will not open, use /dungeon list to see your summons, /dungeon summon <mob> to summon one, or /dungeon dismiss to dismiss it."),
-                    chapter("Your Companion", "Only one summon at a time. Your companion follows you and may attack threats. Press the power key again for its ability. Sneak + power key to dismiss."),
+                    chapter("Your Companion", "Only one summon at a time. Your companion follows you and may attack threats. Some summons have active abilities; others work automatically. Sneak + power key to dismiss."),
                     chapter("Combat Summons", "Blaze: ranged fire\nCreeper: explosive retaliation\nSkeleton: ranged attack\nZombie: melee bodyguard\n\nThese summons act automatically."),
                     chapter("Travel Summons", "Spider: press power nearby to mount or dismount; ride up walls.\n\nEnderman: press power to teleport or swap."),
-                    chapter("Support Summons", "Slime: launch with landing protection.\n\nWitch: heal 2 hearts and slow enemies.\n\nShulker: 5s Resistance I; levitates enemies."),
-                    chapter("Vex", "Vex: temporary flight and phasing for up to 8s, limited by summon duration. Phasing has safety restrictions; do not rely on it as unlimited flight."),
+                    chapter("Support Summons", "Slime: launch with landing protection.\n\nWitch: heal 2 hearts and slow enemies.\n\nChicken: reduces fall damage by 48% while summoned."),
+                    chapter("Squid", "Squid: summon near open water. Dolphin’s Grace stays active while summoned."),
                     chapter("Power Settings", "Summon duration: " + time(c.SUPERPOWER_DUNGEON_MASTER_DURATION.get()) + "\nPer-mob cooldown: " + time(c.SUPERPOWER_COOLDOWN_DUNGEON_MASTER.get()) + "\nMost active summon abilities: 10s cooldown.\n\nUnlocked mobs persist in this world."));
             case LIFE_LINK -> guide("Life Link", ChatFormatting.DARK_GREEN, holder, "For a gentle, supportive playstyle and looking after a partner.",
                     chapter("Introduction", "Bond with another player to protect, heal and travel toward each other. Life Link rewards teamwork and staying close. Linked players cannot directly damage each other."),
                     chapter("Making A Bond", "Look at a living player within 16 blocks and press your Superpower key to bond. Sneak + power while looking at a new player to change partner."),
                     chapter("Loyalties", "Red players have no loyalties and cannot be chosen as partners. If your partner becomes red, your link automatically ends."),
-                    chapter("Respawn Reunion", "After either partner respawns, both have 10 seconds to click the private chat invitation and teleport to the other. Each may use the invitation once."),
+                    chapter("Respawn Reunion", "After either partner respawns, both have " + Math.max(1,c.SUPERPOWER_LIFE_LINK_REUNION_DURATION.get()) + " seconds to click the private chat invitation and teleport to the other. Each may use the invitation once."),
                     chapter("Partner Dash", "While bonded, press the power key normally to dash toward your partner. They must be nearby and unobstructed. A link does not stack with another link."),
                     chapter("Healing Hug", "Both crouch while touching to heal each other by half a heart per second. Looking directly at your partner grants them Resistance I."),
                     chapter("Emergency Guard", "If either of you drops to 3 hearts or less, your remaining health may be redistributed evenly. This does not create health or guarantee survival from fatal hits."),

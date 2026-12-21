@@ -462,6 +462,8 @@ public class WildLifeConfig extends SeasonConfig {
             .group("season.superpowers.life_link").groupHeader(true);
     public final ConfigurableValue<Integer> SUPERPOWER_COOLDOWN_LIFE_LINK = ConfigurableValue.register(this, "superpower_cooldown_life_link", 15, ConfigTypes.SECONDS)
             .name("Partner Dash Cooldown").group("season.superpowers.life_link");
+    public final ConfigurableValue<Integer> SUPERPOWER_LIFE_LINK_REUNION_DURATION = ConfigurableValue.register(this, "superpower_life_link_reunion_duration", 30, ConfigTypes.SECONDS)
+            .name("Respawn Reunion Window").group("season.superpowers.life_link");
     public final ConfigurableValue<Integer> SUPERPOWER_LIFE_LINK_RANGE = ConfigurableValue.register(this, "superpower_life_link_range", 16)
             .name("Link Range (Blocks)").group("season.superpowers.life_link");
     public final ConfigurableValue<Integer> SUPERPOWER_LIFE_LINK_CHANGE_COOLDOWN = ConfigurableValue.register(this, "superpower_life_link_change_cooldown", 300, ConfigTypes.SECONDS)

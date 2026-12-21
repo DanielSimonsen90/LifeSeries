@@ -22,6 +22,8 @@ public class FallenAngel extends Superpower {
     private enum Form { ANGEL, DEMON }
 
     private Form form;
+    private Form previousForm;
+    private int consecutiveForms;
     private ServerLevel activationLevel;
     private ServerPlayer activationPlayer;
     private long expiresAt;
@@ -77,7 +79,16 @@ public class FallenAngel extends Superpower {
         if (!eligible(player) || form != null || SuperpowerCooldownService.now() < cooldown) return;
         activationPlayer = player;
         activationLevel = ((IPlayer) player).ls$getServerLevel();
-        form = player.getRandom().nextBoolean() ? Form.ANGEL : Form.DEMON;
+        int switchChance = switch (consecutiveForms) {
+            case 0 -> 50;
+            case 1 -> 65;
+            case 2 -> 80;
+            default -> 90;
+        };
+        int angelChance = previousForm == Form.ANGEL ? 100 - switchChance : switchChance;
+        form = player.getRandom().nextInt(100) < angelChance ? Form.ANGEL : Form.DEMON;
+        consecutiveForms = form == previousForm ? Math.min(3, consecutiveForms + 1) : 1;
+        previousForm = form;
         long now = SuperpowerCooldownService.now();
         int duration = millis(WildLifeConfig.get().SUPERPOWER_FALLEN_ANGEL_DURATION.get());
         expiresAt = now + duration;

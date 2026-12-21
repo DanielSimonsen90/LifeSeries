@@ -166,11 +166,10 @@ public class Bloodlust extends Superpower {
                 case 1 -> addOwned(player, new MobEffectInstance(MobEffects.WEAKNESS, 60, 0, false, false, true));
                 case 3 -> {
                     addOwned(player, new MobEffectInstance(MobEffects.SPEED, 60, 0, false, false, true));
-                    addOwned(player, new MobEffectInstance(MobEffects.RESISTANCE, 60, 0, false, false, true));
                 }
                 case 4 -> {
                     addOwned(player, new MobEffectInstance(MobEffects.SPEED, 60, 0, false, false, true));
-                    addOwned(player, new MobEffectInstance(MobEffects.RESISTANCE, 60, 1, false, false, true));
+                    addOwned(player, new MobEffectInstance(MobEffects.RESISTANCE, 60, 0, false, false, true));
                 }
             }
         }
