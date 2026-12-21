@@ -63,7 +63,9 @@ public class DungeonMaster extends Superpower {
     private boolean grantedFlight;
     private ServerPlayer flightPlayer;
     private long slimeLandingUntil;
-    private long chickenProtectionUntil;
+    private static final int SQUID_GRACE_TICKS = 40;
+    private MobEffectInstance ownedSquidGrace;
+    private ServerPlayer squidGracePlayer;
     private boolean slimeAirborne;
     private long slimeGroundedAt;
     private ServerLevel slimeLevel;
@@ -258,6 +260,7 @@ public class DungeonMaster extends Superpower {
         updateSummonColor(player);
         active = true;
         triggerActivated();
+        if (choice == Summon.SQUID) refreshSquidGrace(player);
         message("Summoned: " + choice.label);
     }
 
@@ -343,11 +346,7 @@ public class DungeonMaster extends Superpower {
                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
             }
             case WITCH -> player.heal(4);
-            case CHICKEN -> chickenProtectionUntil = Math.min(expiresAt, now + 10000);
-            case SQUID -> {
-                if (!player.isInWater()) { notice("Enter water to swim faster"); return; }
-                player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 200, 0));
-            }
+            case CHICKEN, SQUID -> { notice("Passive ability active"); return; }
             default -> { notice("Automatic companion; sneak + key to dismiss"); return; }
         }
         nextAbility = selected == Summon.SPIDER ? now : now + 10000;
@@ -439,6 +438,7 @@ public class DungeonMaster extends Superpower {
             followOwner(player, level);
         }
         if (companion.distanceTo(player) > 24 && flightUntil == 0) { deactivate(); return; }
+        if (selected == Summon.SQUID) refreshSquidGrace(player);
         if (!mounted && target != null && selected != Summon.BLAZE) applyCompanionGravity();
         if (selected == Summon.CREEPER && retaliate) {
             if (target != null && target.level() == level && target.isAlive()) {
@@ -479,6 +479,8 @@ public class DungeonMaster extends Superpower {
             String ability = switch (selected) {
                 case SPIDER -> player.getVehicle() == companion ? "Mounted" : "Mount ready";
                 case BLAZE, CREEPER, SKELETON, ZOMBIE -> retaliate ? "Fuse" : "Automatic";
+                case CHICKEN -> "Feather Falling";
+                case SQUID -> "Dolphin's Grace";
                 default -> now < nextAbility ? "Ability: " + ((nextAbility-now+999)/1000) + "s" : "Ability ready";
             };
             if (flightUntil > now) ability += " | Phase: " + ((flightUntil-now+999)/1000) + "s";
@@ -573,11 +575,45 @@ public class DungeonMaster extends Superpower {
         nextFeedback = 0;
     }
 
+    // Refresh only our own brief effect. Existing longer or stronger effects
+    // (including vanilla dolphins) remain untouched.
+    private void refreshSquidGrace(ServerPlayer player) {
+        if (squidGracePlayer != player) {
+            clearSquidGrace();
+            squidGracePlayer = player;
+        }
+        MobEffectInstance current = player.getEffect(MobEffects.DOLPHINS_GRACE);
+        if (current != null) {
+            if (current != ownedSquidGrace || current.getAmplifier() != 0
+                    || current.getDuration() > SQUID_GRACE_TICKS) {
+                ownedSquidGrace = null;
+                return;
+            }
+            if (current.getDuration() > SQUID_GRACE_TICKS / 2) return;
+        }
+        player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, SQUID_GRACE_TICKS, 0, false, false, true));
+        ownedSquidGrace = player.getEffect(MobEffects.DOLPHINS_GRACE);
+    }
+
+    private void clearSquidGrace() {
+        if (squidGracePlayer != null && ownedSquidGrace != null
+                && squidGracePlayer.getEffect(MobEffects.DOLPHINS_GRACE) == ownedSquidGrace
+                && ownedSquidGrace.getAmplifier() == 0
+                && ownedSquidGrace.getDuration() <= SQUID_GRACE_TICKS) {
+            squidGracePlayer.removeEffect(MobEffects.DOLPHINS_GRACE);
+        }
+        ownedSquidGrace = null;
+        squidGracePlayer = null;
+    }
+
     public static float modifyChickenFallDamage(LivingEntity entity, DamageSource source, float amount) {
         if (entity instanceof ServerPlayer player && source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
                 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master
                 && master.selected == Summon.CHICKEN && master.eligible(player)
-                && master.chickenProtectionUntil > SuperpowerCooldownService.now()) {
+                && master.companion != null && master.companion.isAlive() && !master.companion.isRemoved()
+                && master.companion.level() == player.level()
+                && master.companion.distanceTo(player) <= 24
+                && master.expiresAt > SuperpowerCooldownService.now()) {
             return amount * 0.52f; // Feather Falling IV-equivalent reduction of raw fall damage.
         }
         return amount;
@@ -717,7 +753,7 @@ public class DungeonMaster extends Superpower {
     @Override public void deactivate() {
         ServerPlayer player = getPlayer();
         endFlight(true);
-        chickenProtectionUntil = 0;
+        clearSquidGrace();
         if (companion != null) {
             if (player != null && player.getVehicle() == companion) player.stopRiding();
             LIVE.remove(companion.getUUID());
