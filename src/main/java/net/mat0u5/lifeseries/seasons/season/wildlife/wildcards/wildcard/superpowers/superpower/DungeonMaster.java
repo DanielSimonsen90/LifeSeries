@@ -79,6 +79,8 @@ public class DungeonMaster extends Superpower {
     private String summonTeamEntry;
     private String abilityNotice = "";
     private long noticeUntil;
+    private long nextIdleLookAt;
+    private float idleLookYaw, idleLookPitch;
 
     public DungeonMaster(ServerPlayer player) {
         super(player);
@@ -256,6 +258,11 @@ public class DungeonMaster extends Superpower {
         spiderVerticalSpeed = 0;
         companionVerticalSpeed = 0;
         blockedFollowTicks = 0;
+        nextIdleLookAt = 0;
+        idleLookYaw = mob.getYRot();
+        idleLookPitch = 0;
+        mob.setYBodyRot(idleLookYaw);
+        mob.setYHeadRot(idleLookYaw);
         LIVE.put(mob.getUUID(), this);
         updateSummonColor(player);
         active = true;
@@ -399,6 +406,7 @@ public class DungeonMaster extends Superpower {
         // Clear invalid combat targets before choosing movement for this tick.
         if (target != null && (!validTarget(target) || target.level() != level || target.distanceTo(player) > 20)) target = null;
         if (selected == Summon.CHICKEN || selected == Summon.SQUID || (selected == Summon.CREEPER && !retaliate)) target = null;
+        Vec3 beforeMovement = companion.position();
         boolean mounted = player.getVehicle() == companion && selected == Summon.SPIDER;
         if (mounted) {
             // Server receives movement input independently of vanilla mob AI.
@@ -473,6 +481,7 @@ public class DungeonMaster extends Superpower {
                 level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY()+0.8, target.getZ(), 8, 0.3, 0.3, 0.3, 0.05);
             }
         }
+        updateCompanionLook(player, companion.position().subtract(beforeMovement), mounted, now);
         if (now >= nextFeedback) {
             nextFeedback = now + 500;
             updateSummonColor(player);
@@ -488,6 +497,84 @@ public class DungeonMaster extends Superpower {
             PlayerUtils.displayMessageToPlayer(player, Component.literal("Dungeon Master: " + selected.label + " | " + ((expiresAt-now+999)/1000) + "s | " + ability), 15);
             level.sendParticles(ParticleTypes.ENCHANT, companion.getX(), companion.getY()+0.6, companion.getZ(), 6, 0.4, 0.4, 0.4, 0.01);
         }
+    }
+
+    // Native AI is intentionally disabled. Animate the look direction without
+    // enabling vanilla navigation, target acquisition, or hostile behavior.
+    private void updateCompanionLook(ServerPlayer player, Vec3 movement, boolean mounted, long now) {
+        if (mounted) {
+            // Keep the spider aligned with its rider, as before.
+            float yaw = player.getYRot();
+            companion.setYRot(yaw);
+            companion.setYBodyRot(yaw);
+            companion.setYHeadRot(yaw);
+            companion.setXRot(approachAngle(companion.getXRot(), 0, 6));
+            nextIdleLookAt = 0;
+            return;
+        }
+
+        float bodyYaw = companion.getYRot();
+        float desiredBody = bodyYaw;
+        float desiredHead;
+        float desiredPitch;
+        boolean moving = movement.x * movement.x + movement.z * movement.z > 0.0009;
+        if (target != null && target.isAlive()) {
+            Vec3 look = new Vec3(target.getX() - companion.getX(),
+                    target.getEyeY() - companion.getEyeY(), target.getZ() - companion.getZ());
+            desiredHead = lookYaw(look, bodyYaw);
+            desiredBody = desiredHead;
+            desiredPitch = lookPitch(look);
+            nextIdleLookAt = 0;
+        } else if (moving) {
+            desiredHead = lookYaw(movement, bodyYaw);
+            desiredBody = desiredHead;
+            desiredPitch = selected == Summon.SQUID || selected == Summon.BLAZE ? lookPitch(movement) : 0;
+            nextIdleLookAt = 0;
+        } else {
+            // Choose an idle glance every 2–4 seconds, rather than snapping
+            // to a new random rotation each tick.
+            if (now >= nextIdleLookAt) {
+                var random = companion.getRandom();
+                if (random.nextBoolean()) {
+                    Vec3 look = new Vec3(player.getX() - companion.getX(),
+                            player.getEyeY() - companion.getEyeY(), player.getZ() - companion.getZ());
+                    idleLookYaw = lookYaw(look, bodyYaw);
+                    idleLookPitch = lookPitch(look);
+                } else {
+                    idleLookYaw = bodyYaw + random.nextInt(141) - 70;
+                    idleLookPitch = random.nextInt(31) - 15;
+                }
+                nextIdleLookAt = now + 2000L + random.nextInt(2001);
+            }
+            desiredHead = idleLookYaw;
+            desiredPitch = idleLookPitch;
+            // Occasionally let the body follow the head to avoid extreme
+            // neck twists when looking back at the owner.
+            float offset = net.minecraft.util.Mth.wrapDegrees(desiredHead - bodyYaw);
+            if (Math.abs(offset) > 45) desiredBody = desiredHead - Math.copySign(45f, offset);
+        }
+
+        bodyYaw = approachAngle(bodyYaw, desiredBody, moving || target != null ? 12 : 4);
+        float headOffset = net.minecraft.util.Mth.clamp(
+                net.minecraft.util.Mth.wrapDegrees(desiredHead - bodyYaw), -60f, 60f);
+        companion.setYRot(bodyYaw);
+        companion.setYBodyRot(bodyYaw);
+        companion.setYHeadRot(approachAngle(companion.getYHeadRot(), bodyYaw + headOffset, 15));
+        companion.setXRot(approachAngle(companion.getXRot(), desiredPitch, 6));
+    }
+
+    private static float lookYaw(Vec3 direction, float fallback) {
+        if (direction.x * direction.x + direction.z * direction.z < 0.000001) return fallback;
+        return (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
+    }
+
+    private static float lookPitch(Vec3 direction) {
+        return net.minecraft.util.Mth.clamp((float) -Math.toDegrees(
+                Math.atan2(direction.y, Math.hypot(direction.x, direction.z))), -45f, 45f);
+    }
+
+    private static float approachAngle(float from, float to, float maxStep) {
+        return from + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(to - from), -maxStep, maxStep);
     }
 
     private void followOwner(ServerPlayer player, ServerLevel level) {
