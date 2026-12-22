@@ -33,6 +33,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     public static boolean dungeonPhase = false;
     public static long TIME_DILATION_TIMESTAMP = 0;
     public static long SUPERPOWER_COOLDOWN_REMAINING_MS = 0;
+    public static String WILDCARD_POWER_HUD_STATE = "";
     public static String GARDEN_BOOGEYMAN_HUD_STATE = "";
     public static String EVACUATION_HUD_STATE = "";
     public static long EVACUATION_HUD_UPDATED_AT = 0;
@@ -173,6 +174,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
         dungeonPhase = false;
         TIME_DILATION_TIMESTAMP = 0;
         SUPERPOWER_COOLDOWN_REMAINING_MS = 0;
+        WILDCARD_POWER_HUD_STATE = "";
         GARDEN_BOOGEYMAN_HUD_STATE = "";
         EVACUATION_HUD_STATE = "";
         EVACUATION_HUD_UPDATED_AT = 0;
