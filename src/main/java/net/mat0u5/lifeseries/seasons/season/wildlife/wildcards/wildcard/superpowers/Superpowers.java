@@ -34,10 +34,12 @@ public enum Superpowers {
     DUNGEON_MASTER,
     BLOODLUST,
     LIFE_LINK,
-    EGGUH;
+    EGGUH,
+    WILDCARD;
 
     @Nullable
     public Superpower getInstance(ServerPlayer player) {
+        if (this == WILDCARD) return new WildcardPower(player);
         if (this == LIFE_LINK) return new LifeLink(player);
         if (this == EGGUH) return new Egguh(player);
         if (this == DUNGEON_MASTER) return new DungeonMaster(player);
@@ -74,14 +76,14 @@ public enum Superpowers {
 
     public boolean isGardenPower() {
         return switch (this) {
-            case FALLEN_ANGEL, SPIRIT_BLOSSOM, CHECKPOINT, DUNGEON_MASTER, BLOODLUST, LIFE_LINK, EGGUH -> true;
+            case FALLEN_ANGEL, SPIRIT_BLOSSOM, CHECKPOINT, DUNGEON_MASTER, BLOODLUST, LIFE_LINK, EGGUH, WILDCARD -> true;
             default -> false;
         };
     }
 
     // Enable each entry only in the same change that adds its factory.
     public boolean isGardenImplemented() {
-        return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK;
+        return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK || this == WILDCARD;
     }
 
     public String getString() {
