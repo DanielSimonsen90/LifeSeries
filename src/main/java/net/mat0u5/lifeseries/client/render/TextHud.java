@@ -33,6 +33,7 @@ public class TextHud {
             yPos += renderGardenBoogeyman(client, context, yPos);
             yPos += renderLimitedLifeTimer(client, context, yPos);
             yPos += renderMimicryTimer(client, context, yPos);
+            yPos += renderWildcardPower(client, context, yPos);
             yPos += renderSuperpowerCooldown(client, context, yPos);
             yPos += SpiritHud.render(client, context, yPos);
             yPos += renderTriviaTimer(client, context, yPos);
@@ -236,6 +237,11 @@ public class TextHud {
         Component timerText = TextUtils.formatLoosely("{}Superpower cooldown:§f {}", (keyPressed?"§c§n":"§7") , Time.millis(millisLeft).format());
 
         return drawHudText(client, context, timerText, y);
+    }
+
+    public static int renderWildcardPower(Minecraft client, GuiGraphicsExtractor context, int y) {
+        if (client.player == null || LifeSeriesClient.WILDCARD_POWER_HUD_STATE.isEmpty()) return 0;
+        return drawHudText(client, context, Component.literal(LifeSeriesClient.WILDCARD_POWER_HUD_STATE), y);
     }
 
     public static int renderMimicryTimer(Minecraft client, GuiGraphicsExtractor context, int y) {

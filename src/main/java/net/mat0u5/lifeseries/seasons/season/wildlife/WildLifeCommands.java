@@ -825,7 +825,9 @@ public class WildLifeCommands extends CustomCommand {
     public int getSuperpower(CommandSourceStack source, ServerPlayer player) {
         if (checkBanned(source)) return -1;
         Superpowers superpower = SuperpowersWildcard.getSuperpower(player);
-        sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_SUPERPOWER_GET.get(player, superpower.getString()));
+        String name = SuperpowersWildcard.getWildcardAssignment(player) != null
+                ? "wildcard (" + superpower.getString() + ")" : superpower.getString();
+        sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_SUPERPOWER_GET.get(player, name));
         return 1;
     }
 

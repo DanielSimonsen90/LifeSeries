@@ -478,6 +478,16 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Listening Power Cooldown")
             .group("season.superpowers.listening");
 
+    // Wildcard
+    public final ConfigHeader SUPERPOWER_WILDCARD = ConfigHeader.register(this, "superpower_wildcard", "Wildcard")
+            .group("season.superpowers.wildcard").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDCARD_INTERVAL = ConfigurableValue.register(this, "superpower_wildcard_interval", 300, ConfigTypes.SECONDS)
+            .name("Power Rotation Interval").group("season.superpowers.wildcard");
+    public final ConfigurableValue<List<String>> SUPERPOWER_WILDCARD_BLACKLIST = ConfigurableValue.register(this, "superpower_wildcard_blacklist", List.of(), ConfigTypes.stringListOf(() -> Superpowers.getAllStr()))
+            .name("Excluded Rotation Powers")
+            .description("Additional exclusions from Wildcard rolls. Mimicry and Wildcard are always excluded; the global power blacklist also applies.")
+            .group("season.superpowers.wildcard");
+
     // Mimicry
     public final ConfigHeader SUPERPOWER_MIMICRY = ConfigHeader.register(this, "superpower_mimicry", "Mimicry")
             .group("season.superpowers.mimicry").groupHeader(true);

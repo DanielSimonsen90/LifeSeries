@@ -227,6 +227,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
 
         //String payload
+        SimplePackets.WILDCARD_POWER_HUD.setClientReceive(payload -> LifeSeriesClient.WILDCARD_POWER_HUD_STATE = payload.value());
         SimplePackets.GARDEN_BOOGEYMAN_HUD.setClientReceive(payload -> LifeSeriesClient.GARDEN_BOOGEYMAN_HUD_STATE = payload.value());
         SimplePackets.EVACUATION_HUD.setClientReceive(payload -> {
             LifeSeriesClient.EVACUATION_HUD_STATE = payload.value();
