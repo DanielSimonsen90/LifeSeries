@@ -66,7 +66,7 @@ public class Mimicry extends Superpower {
                 mimicPowerInstance = SuperpowersWildcard.getSuperpowerInstance(lookingAtPlayer);
                 Superpowers mimicPower = SuperpowersWildcard.getSuperpower(lookingAtPlayer);
                 if (!PlayerUtils.isFakePlayer(lookingAtPlayer) && mimicPower != null) {
-                    if (mimicPower == Superpowers.MIMICRY) {
+                    if (mimicPower == Superpowers.MIMICRY || mimicPower == Superpowers.WILDCARD) {
                         PlayerUtils.displayMessageToPlayer(player, ModifiableText.WILDLIFE_POWER_MIMIC_ERROR.get(), 65);
                         return;
                     }
