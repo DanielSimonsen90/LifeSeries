@@ -140,7 +140,9 @@ public class AstralProjection extends ToggleableSuperpower {
         startedLevel.addFreshEntity(clone);
 
         PlayerReference ref = PlayerReference.of(player);
+        var expectedClone = clone;
         TaskScheduler.scheduleTask(1, () -> {
+            if (clone != expectedClone || clone == null || clone.isRemoved()) return;
             ServerPlayer playerNew = ref.get();
             if (playerNew != null) {
                 clone.yHeadRot = playerNew.yHeadRot;
