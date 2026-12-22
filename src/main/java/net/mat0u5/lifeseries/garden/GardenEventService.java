@@ -333,15 +333,28 @@ public final class GardenEventService {
         return currentSeason.boogeymanManager.boogeymen.stream().anyMatch(x->!x.cured&&!x.failed&&!x.died);
     }
     private static List<List<UUID>> groups() {
-        List<ServerPlayer> alive=new ArrayList<>(livesManager.getNonRedPlayers());
-        alive.removeIf(p->!((IPlayer)p).ls$isAlive()||isDenied(p));
+        List<ServerPlayer> alive=livesManager.getAlivePlayers();
+        if(alive.size()<2) return List.of();
+
+        List<ServerPlayer> nonRed=new ArrayList<>(livesManager.getNonRedPlayers());
+        List<ServerPlayer> eligible=new ArrayList<>(nonRed);
+        eligible.removeIf(p->!alive.contains(p)||!((IPlayer)p).ls$isAlive()||isDenied(p));
+
         List<List<UUID>> groups=new ArrayList<>();
-        for(ServerPlayer p:alive) {
+        for(ServerPlayer p:eligible) {
+            List<UUID> group;
             if(currentSeason instanceof DoubleLife dl && DoubleLife.SOULBOUND_BOOGEYMAN.get()) {
                 ServerPlayer other=dl.getSoulmate(p);
-                if(other==null || !alive.contains(other)) continue;
-                groups.add(List.of(p.getUUID(),other.getUUID()));
-            } else groups.add(List.of(p.getUUID()));
+                if(other==null || !eligible.contains(other)) continue;
+                group=List.of(p.getUUID(),other.getUUID());
+            } else group=List.of(p.getUUID());
+
+            // Match the native cure rule: red victims are only valid when
+            // there is no other non-red player. A soulmate cannot be a victim.
+            boolean hasOtherNonRed=nonRed.stream().anyMatch(other->other!=p);
+            boolean hasVictim=alive.stream().anyMatch(other->
+                !group.contains(other.getUUID()) && (!hasOtherNonRed || !((IPlayer)other).ls$isOnLastLife(true)));
+            if(hasVictim) groups.add(group);
         }
         return groups;
     }
