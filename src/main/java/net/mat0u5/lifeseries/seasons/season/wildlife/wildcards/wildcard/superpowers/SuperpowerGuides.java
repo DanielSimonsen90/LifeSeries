@@ -34,16 +34,27 @@ public final class SuperpowerGuides {
         if (!player.isAlive() || player.isSpectator() || !((IPlayer) player).ls$isAlive() || ((IPlayer) player).ls$isWatcher()) {
             return fail(player, "Only living players can claim their superpower guide.");
         }
+        boolean rotating = SuperpowersWildcard.getWildcardAssignment(player) != null;
         Superpower power = SuperpowersWildcard.getAssignedSuperpowerInstance(player);
-        if (power == null || !power.getSuperpower().isGardenPower()) {
+        if (power == null || (!rotating && !power.getSuperpower().isGardenPower())) {
             return fail(player, "You do not have an assigned Garden superpower.");
         }
         if(power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.assignedAsLastHeart()) return claimLastHeart(player);
-        long remaining = remainingMillis(power, config);
+        long remaining = rotating ? 0 : remainingMillis(power, config);
         if (remaining > 0) {
             return fail(player, "Your guide unlocks in " + countdown(remaining) + ". Try experimenting first!");
         }
         Guide guide = describe(power.getSuperpower(), config, player.getScoreboardName());
+        if (rotating) {
+            var name = net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.WildcardPower.displayName(power);
+            var description = net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.WildcardPower.description(power);
+            if (guide == null) guide = guide(name, ChatFormatting.LIGHT_PURPLE, player.getScoreboardName(), "Your current Wildcard power.", chapter("How To Use", description), chapter("Power Settings", "Cooldown: " + time(Math.max(1, power.getCooldownMillis()/1000))));
+            else {
+                var pages = new java.util.ArrayList<>(guide.pages());
+                pages.set(0, name + "\n\nYour current Wildcard power.\n\n" + description);
+                guide = new Guide(guide.title(), guide.color(), pages);
+            }
+        }
         if (guide == null) return fail(player, "No guide is available for this power.");
         ItemStack book = createBook(guide);
         if (!player.getInventory().add(book)) return fail(player, "Make room in your inventory and try again.");
