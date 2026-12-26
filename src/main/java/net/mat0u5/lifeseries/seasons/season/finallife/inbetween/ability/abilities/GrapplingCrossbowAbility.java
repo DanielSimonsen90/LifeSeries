@@ -142,9 +142,7 @@ public class GrapplingCrossbowAbility extends ChargeAbility {
 			playSound(player, ModifiableSound.FINALLIFE_GRAPPLING_CROSSBOW_SHOOT, 1.1F);
 			return;
 		}
-		if (!hook.isHooked()) return;
-
-		if (player.isPassenger()) {
+		if (!hook.isHooked() || player.isPassenger()) {
 			removeHook();
 			return;
 		}

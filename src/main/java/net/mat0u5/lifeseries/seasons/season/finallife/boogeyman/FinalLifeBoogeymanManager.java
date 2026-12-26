@@ -9,6 +9,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeLivesManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
 import net.mat0u5.lifeseries.seasons.util.WatcherManager;
@@ -442,7 +443,7 @@ public class FinalLifeBoogeymanManager {
 		ServerPlayer sender = source.getPlayer();
 		if (sender == null || PermissionManager.isAdmin(sender)) return true;
 		for (ServerPlayer target : targets) {
-			if (target != sender && finalLife.finalLifeBoogeymanManager.isBoogeyman(target)) return false;
+			if (target != sender && (finalLife.finalLifeBoogeymanManager.isBoogeyman(target) || SummonAbility.isAwaitingSummon(target))) return false;
 		}
 		return true;
 	}

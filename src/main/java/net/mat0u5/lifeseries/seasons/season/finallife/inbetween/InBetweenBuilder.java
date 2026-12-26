@@ -8,8 +8,10 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StructureBlock;
@@ -305,6 +307,20 @@ public class InBetweenBuilder {
 						}
 					}
 				}
+			}
+		}
+	}
+
+	public void keepChunksLoaded() {
+		AABB region = getRegion();
+		for (int cx = SectionPos.blockToSectionCoord(region.minX); cx <= SectionPos.blockToSectionCoord(region.maxX); cx += 5) {
+			for (int cz = SectionPos.blockToSectionCoord(region.minZ); cz <= SectionPos.blockToSectionCoord(region.maxZ); cz += 5) {
+				ChunkPos center = new ChunkPos(cx + 2, cz + 2);
+				//? if <= 1.21.4 {
+				/*level.getChunkSource().addRegionTicket(TicketType.PORTAL, center, 2, center.getWorldPosition());
+				*///?} else {
+				level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, center, 2);
+				//?}
 			}
 		}
 	}

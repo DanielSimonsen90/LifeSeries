@@ -112,6 +112,7 @@ public class SimplePackets {
     public static final SimpleEmptyPacket SUPERPOWER_SHOW_COOLDOWN = new SimpleEmptyPacket("SUPERPOWER_SHOW_COOLDOWN");
     public static final SimpleEmptyPacket LIFESKINS_RELOAD_START = new SimpleEmptyPacket("LIFESKINS_RELOAD_START");
     public static final SimpleEmptyPacket IN_BETWEEN_LOADED = new SimpleEmptyPacket("IN_BETWEEN_LOADED");
+    public static final SimpleEmptyPacket IN_BETWEEN_CREDITS_EXIT = new SimpleEmptyPacket("IN_BETWEEN_CREDITS_EXIT");
     public static final SimpleEmptyPacket SHIELD_BASH = new SimpleEmptyPacket("SHIELD_BASH");
     public static final SimpleEmptyPacket AIR_JUMP = new SimpleEmptyPacket("AIR_JUMP");
     public static final SimpleEmptyPacket DASH = new SimpleEmptyPacket("DASH");

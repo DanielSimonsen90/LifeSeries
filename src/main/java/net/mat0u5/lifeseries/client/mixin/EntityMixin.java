@@ -4,6 +4,7 @@ import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.LifeSeriesClient;
 import net.mat0u5.lifeseries.client.features.abilities.InvisibilityClient;
+import net.mat0u5.lifeseries.client.features.abilities.SmokeScreenClient;
 import net.mat0u5.lifeseries.client.features.abilities.SummonClient;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenCreditsClient;
 import net.mat0u5.lifeseries.client.utils.interfaces.IClientEntity;
@@ -54,6 +55,13 @@ public class EntityMixin implements IClientEntity {
     private void overwriteInvis(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof AbstractClientPlayer player && InvisibilityClient.isTranslucent(player)) {
             cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true)
+    private void forceTeamColor(CallbackInfoReturnable<Integer> cir) {
+        if (SmokeScreenClient.isAffected((Entity) (Object) this)) {
+            cir.setReturnValue(0);
         }
     }
 

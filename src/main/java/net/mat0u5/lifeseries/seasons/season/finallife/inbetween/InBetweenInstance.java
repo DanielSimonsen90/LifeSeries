@@ -94,9 +94,15 @@ public class InBetweenInstance {
 		return result;
 	}
 
+	private void removeOldItems() {
+		level.getEntitiesOfClass(ItemEntity.class, inBetweenBuilder.getRegion(), item -> item.getAge() > age).forEach(ItemEntity::discard);
+	}
+
 	public void tick(ServerPlayer player) {
 		if (finished) return;
+		if (age % 100 == 0) inBetweenBuilder.keepChunksLoaded();
 		age++;
+		if (age % 10 == 0) removeOldItems();
 		if (loadedTicks >= 0) loadedTicks++;
 		for (ServerPlayer target : InBetweenManager.withSoulmate(player)) {
 			forceInBounds(target);

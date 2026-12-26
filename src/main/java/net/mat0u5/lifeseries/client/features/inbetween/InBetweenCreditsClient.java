@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.client.features.inbetween;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
 import net.mat0u5.matlib.client.render.RenderUtils;
@@ -21,6 +23,8 @@ public class InBetweenCreditsClient {
 	private static final double BOOGEY_TEXT_AS = 19.2;
 	private static final double BOOGEY_TEXT_FADE_OUT = 21;
 
+	private static final double EXIT_PRESS_SECONDS = 1;
+
 	private static final Identifier LOGO = Seasons.FINAL_LIFE.getLogo();
 	private record Page(double startTime, double endTime, String title, String subtitle) {}
 	private static final List<Page> EXTRA_PAGES = List.of(
@@ -33,6 +37,8 @@ public class InBetweenCreditsClient {
 	private static long start = -1;
 	private static List<String> texts = List.of();
 	private static boolean didHideHud = false;
+	private static long exitPress = -1;
+	private static boolean escapeReleased = true;
 
 	public static void onPacket(List<String> value) {
 		texts = value;
@@ -46,6 +52,7 @@ public class InBetweenCreditsClient {
 
 	public static void clear() {
 		start = -1;
+		exitPress = -1;
 		if (didHideHud) {
 			setHudHidden(false);
 		}
@@ -54,6 +61,28 @@ public class InBetweenCreditsClient {
 
 	public static boolean isActive() {
 		return start >= 0;
+	}
+
+	public static void onPausePressed() {
+		if (!Minecraft.getInstance().isWindowActive() || !escapeReleased) return;
+		escapeReleased = false;
+		if (getExitTextAlpha() > 0) SimplePackets.IN_BETWEEN_CREDITS_EXIT.sendToServer();
+		exitPress = System.nanoTime();
+	}
+
+	private static float getExitTextAlpha() {
+		if (exitPress < 0) return 0;
+		return (float) Math.max(0, 1 - (System.nanoTime() - exitPress) / 1.0E9 / EXIT_PRESS_SECONDS);
+	}
+
+	private static boolean isEscapeDown() {
+		//? if <= 1.21.6 {
+		/*return InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), InputConstants.KEY_ESCAPE);
+		*///?} else if <= 26.2 {
+		/*return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_ESCAPE);
+		*///?} else {
+		return InputConstants.isKeyDown(InputConstants.KEY_ESCAPE);
+		//?}
 	}
 
 	private static boolean isHudHidden() {
@@ -80,11 +109,15 @@ public class InBetweenCreditsClient {
 			clear();
 			return;
 		}
+		if (!isEscapeDown()) escapeReleased = true;
 		if (!isHudHidden()) {
 			setHudHidden(true);
 			didHideHud = true;
 		}
-		if (seconds < InBetweenFinalDeath.BLACK_SCREEN / 20.0) return;
+		if (seconds < InBetweenFinalDeath.BLACK_SCREEN / 20.0) {
+			drawExitText(graphics);
+			return;
+		}
 
 		int width = graphics.guiWidth();
 		int height = graphics.guiHeight();
@@ -128,8 +161,16 @@ public class InBetweenCreditsClient {
 			drawCreditsText(graphics, page.title(), height / 60f, 0.4f, alpha);
 			drawCreditsText(graphics, page.subtitle(), height / 115f, 0.6f, alpha);
 		}
+		drawExitText(graphics);
 		//? if <= 1.21.5
 		//graphics.pose().popPose();
+	}
+
+	private static void drawExitText(GuiGraphicsExtractor graphics) {
+		float alpha = getExitTextAlpha();
+		if (alpha < 0.02f) return;
+		RenderUtils.text("Press again to exit credits.", graphics.guiWidth() - 5, 5).anchorRight().withShadow()
+				.colored(Math.round(alpha * 255) << 24 | 0xFFFFFF).render(graphics, Minecraft.getInstance().font);
 	}
 
 	private static float getAlpha(double currentTime, double startFadeIn, double inSeconds, double startFadeOut, double outSeconds) {

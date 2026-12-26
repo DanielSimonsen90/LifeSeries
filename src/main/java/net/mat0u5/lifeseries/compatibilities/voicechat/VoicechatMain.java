@@ -69,7 +69,7 @@ public class VoicechatMain implements VoicechatPlugin {
     }
 
     private void onClientReceiveSound(ClientReceiveSoundEvent event) {
-        if (!ReverbEffect.isActive(event.getId()) && !MuffledEffect.isActive(event.getId())) return;
+        if (!ReverbEffect.isActive(event.getId()) && !MuffledEffect.isActive()) return;
         try {
             short[] audio = ReverbEffect.applyEffect(event.getId(), event.getRawAudio());
             event.setRawAudio(MuffledEffect.applyEffect(event.getId(), audio));

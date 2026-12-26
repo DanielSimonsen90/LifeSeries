@@ -752,7 +752,7 @@ public class FinalLifeConfig extends SeasonConfig {
 			.description("Controls whether this ability is enabled.")
 			.setNew(true)
 			.group("season.abilities.smokescreen").groupHeader(true);
-	public final ConfigurableValue<Integer> ABILITY_SMOKE_SCREEN_HEARTS = ConfigurableValue.register(this, "ability_smoke_screen_hearts", 1, ConfigTypes.PLAYER_HEARTS)
+	public final ConfigurableValue<Integer> ABILITY_SMOKE_SCREEN_HEARTS = ConfigurableValue.register(this, "ability_smoke_screen_hearts", 2, ConfigTypes.PLAYER_HEARTS)
 			.bounded(-10, 10)
 			.name("Ability Hearts")
 			.description("Controls how many hearts this ability will add/subtract.")

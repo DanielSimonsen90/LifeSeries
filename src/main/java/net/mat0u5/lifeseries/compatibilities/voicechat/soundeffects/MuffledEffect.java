@@ -1,7 +1,6 @@
 package net.mat0u5.lifeseries.compatibilities.voicechat.soundeffects;
 
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,8 +14,8 @@ public class MuffledEffect {
 	private static final float WET_GAIN = 0.8F;
 	private static final float FADE_OUT_SECONDS = 1;
 
-	private static final Map<UUID, Long> fadeOutStarts = new ConcurrentHashMap<>(); // -1 = in the smoke
-	private static volatile UUID self;
+	private static volatile boolean enabled = false;
+	private static volatile long fadeOutStart = -1;
 	private static final Map<UUID, Muffler> mufflers = new ConcurrentHashMap<>();
 
 	private static class Muffler {
@@ -48,23 +47,23 @@ public class MuffledEffect {
 		}
 	}
 
-	public static boolean isActive(UUID sender) {
-		return currentStrength(sender) > 0;
+	public static boolean isActive() {
+		return currentStrength() > 0;
 	}
 
-	private static float currentStrength(UUID sender) {
-		return Math.max(playerStrength(sender), playerStrength(self));
-	}
-
-	private static float playerStrength(UUID uuid) {
-		Long fadeOutStart = uuid == null ? null : fadeOutStarts.get(uuid);
-		if (fadeOutStart == null) return 0;
-		if (fadeOutStart < 0) return 1;
-		return Math.max(0, 1 - (System.nanoTime() - fadeOutStart)/1.0E9F / FADE_OUT_SECONDS);
+	private static float currentStrength() {
+		if (enabled) return 1;
+		if (fadeOutStart < 0) return 0;
+		float strength = 1 - (System.nanoTime() - fadeOutStart)/1.0E9F / FADE_OUT_SECONDS;
+		if (strength <= 0) {
+			fadeOutStart = -1;
+			return 0;
+		}
+		return strength;
 	}
 
 	public static short[] applyEffect(UUID sender, short[] audio) {
-		float strength = currentStrength(sender);
+		float strength = currentStrength();
 		if (strength <= 0 || audio == null || audio.length == 0) {
 			mufflers.remove(sender);
 			return audio;
@@ -81,15 +80,16 @@ public class MuffledEffect {
 		return result;
 	}
 
-	public static void setPlayers(Set<UUID> muffled, UUID selfUUID) {
-		self = selfUUID;
-		long now = System.nanoTime();
-		fadeOutStarts.replaceAll((uuid, fadeOutStart) -> fadeOutStart < 0 && !muffled.contains(uuid) ? Long.valueOf(now) : fadeOutStart);
-		muffled.forEach(uuid -> fadeOutStarts.put(uuid, -1L));
+	public static void setEnabled(boolean value) {
+		if (value == enabled) return;
+		enabled = value;
+		fadeOutStart = value ? -1 : System.nanoTime();
+		if (value) mufflers.clear();
 	}
 
 	public static void reset() {
-		fadeOutStarts.clear();
+		enabled = false;
+		fadeOutStart = -1;
 		mufflers.clear();
 	}
 }

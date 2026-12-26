@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
 
 import java.util.List;
 import java.util.Set;
@@ -30,14 +31,14 @@ public class SmokeScreenClient {
 	private static final float FADE_OUT_SECONDS = 0.2f;
 	private static long startTime = -1;
 	private static long endTime = -1;
+	private static Set<UUID> affectedPlayers = Set.of();
 
 	public static void onMuffledPayload(List<String> payload) {
-		Set<UUID> muffled = payload.stream().map(UUID::fromString).collect(Collectors.toSet());
+		affectedPlayers = payload.stream().map(UUID::fromString).collect(Collectors.toSet());
 		LocalPlayer player = Minecraft.getInstance().player;
-		UUID self = player == null ? null : player.getUUID();
-		MuffledEffect.setPlayers(muffled, self);
+		boolean affected = player != null && isAffected(player);
+		MuffledEffect.setEnabled(affected);
 
-		boolean affected = muffled.contains(self);
 		if (affected == (startTime >= 0 && endTime < 0)) return;
 		long now = System.nanoTime();
 		if (affected) {
@@ -47,6 +48,10 @@ public class SmokeScreenClient {
 		else if (startTime >= 0) {
 			endTime = now;
 		}
+	}
+
+	public static boolean isAffected(Entity entity) {
+		return affectedPlayers.contains(entity.getUUID());
 	}
 
 	public static void render(GuiGraphicsExtractor graphics) {
@@ -97,6 +102,7 @@ public class SmokeScreenClient {
 	public static void reset() {
 		startTime = -1;
 		endTime = -1;
+		affectedPlayers = Set.of();
 		MuffledEffect.reset();
 	}
 }

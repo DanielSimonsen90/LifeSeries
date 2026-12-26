@@ -355,7 +355,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
         SimplePackets.MIC_MUTED.setClientReceive(payload -> {
             if (CompatibilityManager.voicechatLoaded()) {
-                VoicechatClient.setMuted(payload.value());
+                VoicechatClient.setServerMuted(payload.value());
             }
         });
         SimplePackets.ADMIN_INFO.setClientReceive(payload -> LifeSeriesClient.isAdmin = payload.value());

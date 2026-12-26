@@ -20,6 +20,7 @@ import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.FinalLifeBoogeymanManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
@@ -205,6 +206,11 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
         SimplePackets.IN_BETWEEN_LOADED.setServerReceive((player, payload) -> {
             if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
                 InBetweenManager.onClientLoaded(player);
+            }
+        });
+        SimplePackets.IN_BETWEEN_CREDITS_EXIT.setServerReceive((player, payload) -> {
+            if (InBetweenManager.isInInBetween(player) && InBetweenFinalDeath.hasFinalDied(player)) {
+                InBetweenFinalDeath.exit(player);
             }
         });
         SimplePackets.SHIELD_BASH.setServerReceive((player, payload) -> {
