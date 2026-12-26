@@ -7,10 +7,15 @@ import net.mat0u5.lifeseries.resources.datapack.DynamicDatapackManager;
 import net.mat0u5.lifeseries.seasons.boogeyman.advanceddeaths.AdvancedDeathsManager;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeapon;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.ParryAbility;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretKeeper;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.morph.MorphManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.SnailSkins;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaSkins;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.util.SeasonChanger;
@@ -85,6 +90,7 @@ public class Events {
             currentSeason.onPlayerJoin(player);
             SessionTranscript.playerJoin(player);
         MorphManager.onPlayerJoin(player);
+        InBetweenManager.onPlayerJoin(player);
         DatapackIntegration.EVENT_PLAYER_JOIN.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
     }
 
@@ -114,7 +120,10 @@ public class Events {
     public static void onServerStopping(MinecraftServer server) {
         try {
             //ProfileManager.resetAll();
+            ThrownWeapon.returnAllWeapons();
+            InBetweenManager.onServerStopping();
             if (LifeSeries.modDisabled()) return;
+            if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) AbilityManager.saveStoredAbilities();
             currentSession.sessionEnd();
         } catch (Exception e) {
             e.printStackTrace();
@@ -128,6 +137,7 @@ public class Events {
 
     public static void onServerStart(MinecraftServer server) {
         DatapackManager.onServerStarted(server);
+        TriviaQuestionManager.createDefaultFiles();
         if (LifeSeries.modDisabled()) return;
         currentSeason.initialize();
         blacklist.reloadBlacklist();
@@ -161,6 +171,7 @@ public class Events {
                 LifeSeriesNetworkHandlerServer.onUpdatedConfig();
             }
             AdvancedDeathsManager.tick();
+            ThrownWeapon.onTick(server);
         }
     }
 
@@ -186,11 +197,22 @@ public class Events {
         AdvancedDeathsManager.onPlayerDeath(player);
     }
 
+    public static EventResult onPlayerPreDeath(ServerPlayer player, DamageSource source) {
+        if (isExcludedPlayer(player)) return EventResult.PASS;
+
+        if (!LifeSeries.isLogicalSide()) return EventResult.PASS;
+        return currentSeason.onPlayerPreDeath(player, source);
+    }
+
     public static InteractionResult onBlockUse(ServerPlayer player, Level level, ItemStack stack, InteractionHand hand, BlockHitResult hitResult) {
         if (LifeSeries.modDisabled()) return InteractionResult.PASS;
         if (isFakePlayer(player)) return InteractionResult.PASS;
 
         if (level instanceof ServerLevel serverLevel && LifeSeries.isLogicalSide()) {
+            if (InBetweenManager.shouldBlockInteractions(player)) {
+                PlayerUtils.updatePlayerInventory(player);
+                return InteractionResult.FAIL;
+            }
             if (currentSeason instanceof SecretLife) {
                 SecretKeeper.onBlockUse(player, serverLevel, hitResult);
             }
@@ -204,6 +226,10 @@ public class Events {
         if (isFakePlayer(player) || modDisabled()) return InteractionResult.PASS;
 
         if (level instanceof ServerLevel serverLevel && LifeSeries.isLogicalSide()) {
+            if (InBetweenManager.shouldBlockItemUse(player, player.getItemInHand(hand))) {
+                PlayerUtils.updatePlayerInventory(player);
+                return InteractionResult.FAIL;
+            }
             ItemStack itemStack = player.getItemInHand(hand);
             //? if >= 1.21.2 {
             if (itemStack.is(Items.FIREWORK_ROCKET)) {
@@ -226,6 +252,7 @@ public class Events {
 
         if (!LifeSeries.isLogicalSide()) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.PASS;
+        if (InBetweenManager.shouldBlockInteractions(player)) return InteractionResult.FAIL;
         if (currentSeason instanceof SecretLife && SecretKeeper.preventBlockBreak(player, pos)) {
             return InteractionResult.FAIL;
         }
@@ -238,6 +265,10 @@ public class Events {
 
         try {
             if (!LifeSeries.isLogicalSide()) return InteractionResult.PASS;
+            if (InBetweenManager.shouldBlockEntityInteraction(player, entity)) {
+                if (player instanceof ServerPlayer serverPlayer) PlayerUtils.updatePlayerInventory(serverPlayer);
+                return InteractionResult.FAIL;
+            }
             if (player instanceof ServerPlayer serverPlayer) {
                 currentSeason.onRightClickEntity(serverPlayer, level, hand, entity, hitResult);
             }
@@ -251,6 +282,8 @@ public class Events {
 
         try {
             if (!LifeSeries.isLogicalSide()) return InteractionResult.PASS;
+            if (InBetweenManager.shouldBlockInteractions(player)) return InteractionResult.FAIL;
+            if (ParryAbility.isDiscombobulated(player) || ParryAbility.isParrying(player)) return InteractionResult.FAIL;
             if (player instanceof ServerPlayer serverPlayer) {
                 currentSeason.onAttackEntity(serverPlayer, serverPlayer.level(), entity);
             }
