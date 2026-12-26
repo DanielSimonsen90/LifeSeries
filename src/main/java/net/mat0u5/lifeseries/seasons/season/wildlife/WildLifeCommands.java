@@ -7,6 +7,7 @@ import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.entity.snail.Snail;
+import net.mat0u5.lifeseries.entity.snail.server.SnailServerData;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
@@ -30,10 +31,9 @@ import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.other.ActionText;
-import net.mat0u5.matlib.utils.other.TextUtils;
 import net.mat0u5.matlib.utils.player.PermissionManager;
+import net.mat0u5.matlib.utils.other.TextUtils;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
@@ -43,7 +43,12 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
+
+//? if <= 26.3 {
+/*import net.minecraft.commands.SharedSuggestionProvider;
+*///?} else {
+import net.minecraft.commands.suggestions.SuggestionContext;
+//?}
 
 public class WildLifeCommands extends CustomCommand {
 
@@ -55,6 +60,11 @@ public class WildLifeCommands extends CustomCommand {
     @Override
     public Component getBannedText() {
         return Component.nullToEmpty("This command is only available when playing Wild Life.");
+    }
+
+    private boolean checkBannedTexturesAndNames(CommandSourceStack source) {
+        if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && !LifeSeries.modDisabled()) return false;
+        return checkBanned(source);
     }
 
     public List<String> getAdminCommands() {
@@ -72,7 +82,9 @@ public class WildLifeCommands extends CustomCommand {
                 .then(literal("list").executes(context -> ((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandList()))
                 .then(literal("dismiss").executes(context -> ((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandDismiss()))
                 .then(literal("summon").then(argument("mob",StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandSuggestions(),builder))
+                    //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
+                    .suggests((context,builder)->SuggestionContext.suggest(((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandSuggestions(),builder))
+                    //~}
                     .executes(context->((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandSummon(StringArgumentType.getString(context,"mob"))))));
         dispatcher.register(literal("egguh")
                 .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null && SuperpowersWildcard.getAssignedSuperpowerInstance(source.getPlayer()) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh)
@@ -82,7 +94,7 @@ public class WildLifeCommands extends CustomCommand {
                         .executes(context -> net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.respondToRequest(context.getSource().getPlayer(), StringArgumentType.getString(context,"request"), false)))));
         dispatcher.register(
             literal("wildcard")
-                .requires(PermissionManager::isAdmin)
+                .requires(requireAdmin())
                 .then(literal("list")
                     .executes(context -> listWildcards(
                         context.getSource())
@@ -94,23 +106,26 @@ public class WildLifeCommands extends CustomCommand {
                     )
                 )
                 .then(literal("activate")
-                    .then(argument("wildcard", StringArgumentType.greedyString())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(suggestionsActivateWildcard(), builder))
+                    .then(argument("wildcard", greedyStringArg())
+                        .suggests(suggestList(this::suggestionsActivateWildcard))
                         .executes(context -> activateWildcard(
                             context.getSource(), StringArgumentType.getString(context, "wildcard"))
                         )
                     )
                 )
                 .then(literal("deactivate")
-                    .then(argument("wildcard", StringArgumentType.greedyString())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(suggestionsDeactivateWildcard(), builder))
+                    .then(argument("wildcard", greedyStringArg())
+                        .suggests(suggestList(this::suggestionsDeactivateWildcard))
                         .executes(context -> deactivateWildcard(
                             context.getSource(), StringArgumentType.getString(context, "wildcard"))
                         )
                     )
                 )
                 .then(literal("choose")
-                    .requires(source -> (LifeSeriesNetworkHandlerServer.wasHandshakeSuccessful(source.getPlayer()) || (source.getEntity() == null)))
+                    // Checked in the method itself for >= 26.4
+                    //? if <= 26.3 {
+                    /*.requires(source -> (LifeSeriesNetworkHandlerServer.wasHandshakeSuccessful(source.getPlayer()) || (source.getEntity() == null)))
+                    *///?}
                     .executes(context -> chooseWildcard(
                         context.getSource())
                     )
@@ -142,15 +157,15 @@ public class WildLifeCommands extends CustomCommand {
             literal("snail")
                 .then(literal("names")
                     .then(literal("set")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                         .then(argument("player", EntityArgument.player())
-                            .then(argument("name", StringArgumentType.greedyString())
+                            .then(argument("name", greedyStringArg())
                                 .executes(context -> setSnailName(context.getSource(), EntityArgument.getPlayer(context, "player"), StringArgumentType.getString(context, "name")))
                             )
                         )
                     )
                     .then(literal("reset")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                         .then(argument("player", EntityArgument.players())
                             .executes(context -> resetSnailName(context.getSource(), EntityArgument.getPlayers(context, "player")))
                         )
@@ -161,13 +176,13 @@ public class WildLifeCommands extends CustomCommand {
                         )
                     )
                     .then(literal("request")
-                        .then(argument("name", StringArgumentType.greedyString())
+                        .then(argument("name", greedyStringArg())
                                 .executes(context -> requestSnailName(context.getSource(), StringArgumentType.getString(context, "name")))
                         )
                     )
                 )
                 .then(literal("textures")
-                    .requires(PermissionManager::isAdmin)
+                    .requires(requireAdmin())
                     .executes(context -> getSnailTexturesInfo(context.getSource()))
                     .then(literal("list")
                             .executes(context -> getSnailTextures(context.getSource(), false))
@@ -188,8 +203,8 @@ public class WildLifeCommands extends CustomCommand {
                             )
                             .then(literal("set")
                                     .then(argument("players", EntityArgument.players())
-                                            .then(argument("skin", StringArgumentType.greedyString())
-                                                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(PreBuiltSnailSkins.prebuiltSkins, builder))
+                                            .then(argument("skin", greedyStringArg())
+                                                    .suggests(suggestList(PreBuiltSnailSkins.prebuiltSkins))
                                                     .executes(context -> snailTexturesPreset(context.getSource(), EntityArgument.getPlayers(context, "players"), StringArgumentType.getString(context, "skin")))
                                             )
                                     )
@@ -207,7 +222,7 @@ public class WildLifeCommands extends CustomCommand {
                     )
                 )
                 .then(literal("control")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                         .then(literal("despawn")
                                 .then(argument("player", EntityArgument.players())
                                         .executes(context -> despawnSnailFor(
@@ -260,8 +275,8 @@ public class WildLifeCommands extends CustomCommand {
                 .then(literal("set")
                         .requires(PermissionManager::isAdmin)
                     .then(argument("player", EntityArgument.players())
-                        .then(argument("superpower", StringArgumentType.string())
-                            .suggests((context, builder) -> SharedSuggestionProvider.suggest(Superpowers.getImplementedStr(), builder))
+                        .then(argument("superpower", stringArg())
+                            .suggests(suggestList(Superpowers.getImplementedStr()))
                             .executes(context -> setSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player"), StringArgumentType.getString(context, "superpower")))
                         )
                     )
@@ -289,7 +304,7 @@ public class WildLifeCommands extends CustomCommand {
                         .requires(PermissionManager::isAdmin)
                         .then(argument("player", EntityArgument.players())
                                 .then(literal("set")
-                                        .then(argument("amount", IntegerArgumentType.integer(0))
+                                        .then(argument("amount", integerArg(0))
                                                 .executes(context -> setSuperpowerCooldown(context.getSource(), EntityArgument.getPlayers(context, "player"), IntegerArgumentType.getInteger(context, "amount")))
                                         )
                                 )
@@ -304,8 +319,8 @@ public class WildLifeCommands extends CustomCommand {
                 .then(literal("force")
                         .requires(PermissionManager::isAdmin)
                     .then(argument("player", EntityArgument.players())
-                        .then(argument("superpower", StringArgumentType.string())
-                            .suggests((context, builder) -> SharedSuggestionProvider.suggest(Superpowers.getImplementedStr(), builder))
+                        .then(argument("superpower", stringArg())
+                            .suggests(suggestList(Superpowers.getImplementedStr()))
                             .executes(context -> assignSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player"), StringArgumentType.getString(context, "superpower")))
                         )
                         .then(literal("reset")
@@ -322,21 +337,21 @@ public class WildLifeCommands extends CustomCommand {
         );
         dispatcher.register(
             literal("hunger")
-                .requires(PermissionManager::isAdmin)
+                .requires(requireAdmin())
                 .then(literal("randomizeFood")
                         .executes(context -> randomizeFood(context.getSource()))
                 )
         );
         dispatcher.register(
             literal("mobswap")
-                .requires(PermissionManager::isAdmin)
+                .requires(requireAdmin())
                 .then(literal("swap")
                         .executes(context -> mobSwapTrigger(context.getSource()))
                 )
         );
         dispatcher.register(
                 literal("zombie")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                         .then(argument("player", EntityArgument.players())
                                 .executes(context -> spawnZombies(context.getSource(), EntityArgument.getPlayers(context, "player"), null))
                                 .then(argument("location", Vec3Argument.vec3())
@@ -389,9 +404,9 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int snailTexturesPreset(CommandSourceStack source, Collection<ServerPlayer> targets, String name) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
 
-        if (targets.size() == 1 && SnailSkins.getAllSkins(true).contains(targets.iterator().next().getScoreboardName().toLowerCase(Locale.ROOT))) {
+        if (targets.size() == 1 && SnailSkins.getAllSkins(true).contains(SnailServerData.getSkinName(targets.iterator().next()))) {
             sendCommandFailure(source, ModifiableText.WILDLIFE_SNAIL_TEXTURES_PRESET_ERROR_CUSTOM.get());
             return -1;
         }
@@ -416,9 +431,9 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int snailTexturesPresetRandom(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
 
-        if (targets.size() == 1 && SnailSkins.getAllSkins(true).contains(targets.iterator().next().getScoreboardName().toLowerCase(Locale.ROOT))) {
+        if (targets.size() == 1 && SnailSkins.getAllSkins(true).contains(SnailServerData.getSkinName(targets.iterator().next()))) {
             sendCommandFailure(source, ModifiableText.WILDLIFE_SNAIL_TEXTURES_PRESET_ERROR_CUSTOM.get());
             return -1;
         }
@@ -438,7 +453,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int snailTexturesPresetReset(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
 
         for (ServerPlayer player : targets) {
             PreBuiltSnailSkins.resetPrebuiltSkin(player);
@@ -587,7 +602,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int requestSnailName(CommandSourceStack source, String name) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         ServerPlayer player = source.getPlayer();
         if (player == null) return -1;
 
@@ -598,7 +613,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int snailTexturesReload(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         ServerPlayer player = source.getPlayer();
         if (player == null) return -1;
 
@@ -610,7 +625,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int getSnailTexturesInfo(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         ServerPlayer player = source.getPlayer();
         if (player == null) return -1;
 
@@ -620,7 +635,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int getSnailPresetsInfo(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         ServerPlayer player = source.getPlayer();
         if (player == null) return -1;
 
@@ -630,7 +645,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int getSnailTextures(CommandSourceStack source, boolean containBuiltin) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         List<String> textures = SnailSkins.getAllSkins(containBuiltin);
         if (textures.isEmpty()) {
             sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_SNAIL_TEXTURES_NONE.get());
@@ -859,14 +874,14 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int setSnailName(CommandSourceStack source, ServerPlayer player, String name) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         Snails.setSnailName(player, name);
         sendCommandFeedback(source, ModifiableText.WILDLIFE_SNAIL_NAME_SET.get(player, name));
         return 1;
     }
 
     public int resetSnailName(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         for (ServerPlayer player : targets) {
@@ -885,7 +900,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int getSnailNames(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkBannedTexturesAndNames(source)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         if (targets.size() == 1) {

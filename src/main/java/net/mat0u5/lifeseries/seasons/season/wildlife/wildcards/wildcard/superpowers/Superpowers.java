@@ -123,11 +123,11 @@ public enum Superpowers {
         result.remove(NULL);
         result.removeIf(power -> power.isGardenPower() && !power.isGardenImplemented());
         //? if < 1.20.3 {
-        //result.remove(TIME_CONTROL);
-        //?}
+        /*result.remove(TIME_CONTROL);
+        *///?}
         //? if < 1.21 {
-        //result.remove(WIND_CHARGE);
-        //?}
+        /*result.remove(WIND_CHARGE);
+        *///?}
         //? if < 1.21.2 {
         /*result.remove(CREAKING);
         result.remove(FLIGHT);

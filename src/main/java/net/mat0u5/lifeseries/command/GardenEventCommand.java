@@ -9,9 +9,14 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
+
+//? if <= 26.3 {
+/*import net.minecraft.commands.SharedSuggestionProvider;
+*///?} else {
+import net.minecraft.commands.suggestions.SuggestionContext;
+//?}
 
 public final class GardenEventCommand extends CustomCommand {
     @Override public boolean isAllowed() { return true; }
@@ -55,9 +60,13 @@ public final class GardenEventCommand extends CustomCommand {
                 .then(literal("add").executes(c->execute(c.getSource(),()->GardenEventService.addPlayers(PlayerUtils.getAllFunctioningPlayers())))
                     .then(argument("targets",EntityArgument.players()).executes(c->execute(c.getSource(),()->GardenEventService.addPlayers(EntityArgument.getPlayers(c,"targets"))))))
                 .then(literal("set").then(argument("player",StringArgumentType.word())
-                    .suggests((c,b)-> {try{return SharedSuggestionProvider.suggest(GardenEventService.config().players.keySet(),b);}catch(Exception e){return b.buildFuture();}})
+                    //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
+                    .suggests((c,b)-> {try{return SuggestionContext.suggest(GardenEventService.config().players.keySet(),b);}catch(Exception e){return b.buildFuture();}})
+                    //~}
                     .then(literal("superpower").then(argument("power",StringArgumentType.word())
-                        .suggests((c,b)-> {var powers=new java.util.ArrayList<>(Superpowers.getImplementedStr());powers.add("random");return SharedSuggestionProvider.suggest(powers,b);})
+                        //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
+                        .suggests((c,b)-> {var powers=new java.util.ArrayList<>(Superpowers.getImplementedStr());powers.add("random");return SuggestionContext.suggest(powers,b);})
+                        //~}
                         .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"superpower",StringArgumentType.getString(c,"power"))))))
                     .then(literal("snailName").then(argument("name",StringArgumentType.greedyString())
                         .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"snailName",StringArgumentType.getString(c,"name")))))))))
@@ -66,7 +75,9 @@ public final class GardenEventCommand extends CustomCommand {
                 .then(literal("validate").executes(c->execute(c.getSource(),()->{net.mat0u5.lifeseries.garden.GardenEventConfig.load();return "Valid";})))
                 .then(literal("info")
                     .then(argument("section",StringArgumentType.word())
-                        .suggests((c,b)->SharedSuggestionProvider.suggest(List.of("players","boogeyman","doublelife","lastlife","wildlife"),b))
+                        //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
+                        .suggests((c,b)->SuggestionContext.suggest(List.of("players","boogeyman","doublelife","lastlife","wildlife"),b))
+                        //~}
                         .executes(c->execute(c.getSource(),()->GardenEventService.config().details(StringArgumentType.getString(c,"section"))))))));
     }
 }

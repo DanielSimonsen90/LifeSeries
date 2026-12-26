@@ -5,6 +5,8 @@ import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.entity.angrysnowman.AngrySnowman;
 import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
+import net.mat0u5.lifeseries.registries.EffectRegistry;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SuperPunch;
@@ -16,22 +18,28 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.world.entity.EquipmentSlot;
+import java.util.List;
+
 import static net.mat0u5.lifeseries.LifeSeries.blacklist;
+import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
 
 //? if >= 1.21.2 {
 import net.minecraft.world.entity.monster.creaking.Creaking;
-import java.util.List;
 //?}
 //? if = 1.21.2 {
 /*import java.util.function.DoubleSupplier;
@@ -39,7 +47,6 @@ import java.util.function.Predicate;
 *///?}
 //? if >= 1.21.9 {
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.AstralProjection;
-import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.world.entity.decoration.Mannequin;
 //?}
 //? if forge || neoforge {
@@ -48,9 +55,29 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.state.BlockState;
 *///?}
 
+//? if >= 26.4 {
+import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
+import net.mat0u5.lifeseries.seasons.util.WatcherManager;
+import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
+//?}
+
 @Mixin(value = LivingEntity.class, priority = 1)
 @MixinEnvironment(type = MixinEnvironment.Env.MAIN)
 public abstract class LivingEntityMixin {
+
+    /**
+     * In {@link PlayerMixin} for <= 26.3
+     */
+    //? if >= 26.4 {
+    @Inject(method = "canHealNaturally", at = @At("HEAD"), cancellable = true)
+    private void canFoodHeal(CallbackInfoReturnable<Boolean> cir) {
+        if (LifeSeries.isClientOrDisabled()) return;
+        if (currentSeason instanceof DoubleLife doubleLife && (Object) this instanceof ServerPlayer serverPlayer)  {
+            if (WatcherManager.isWatcher(serverPlayer)) return;
+            doubleLife.canFoodHeal(serverPlayer, cir);
+        }
+    }
+    //?}
 
     //? if <= 1.21 {
     /*@ModifyVariable(method = "hurt", at = @At("HEAD"), ordinal = 0, argsOnly = true)
@@ -121,10 +148,34 @@ public abstract class LivingEntityMixin {
         if (!weapon.is(Items.MACE)) return;
         if (!ItemStackUtils.hasCustomComponentEntry(weapon, "WindChargeSuperpower")) return;
         //? if <= 1.21 {
-        //cir.setReturnValue(entity.hurt(source, WindCharge.MAX_MACE_DAMAGE.get()));
-        //?} else
+        /*cir.setReturnValue(entity.hurt(source, WindCharge.MAX_MACE_DAMAGE.get()));
+        *///?} else
         cir.setReturnValue(entity.hurtServer(level, source, WindCharge.MAX_MACE_DAMAGE.get()));
         //?}
+    }
+
+    //? if <= 1.21 {
+    /*@ModifyVariable(method = "hurt", at = @At("HEAD"), argsOnly = true)
+    private float abilityDamage(float amount, DamageSource source, float originalAmount) {
+    *///?} else {
+    @ModifyVariable(method = "hurtServer", at = @At("HEAD"), argsOnly = true)
+    private float abilityDamage(float amount, ServerLevel level, DamageSource source, float originalAmount) {
+    //?}
+        if (LifeSeries.isClientOrDisabled()) return amount;
+        if (!((Object) this instanceof ServerPlayer player)) return amount;
+        return AbilityManager.modifyDamage(player, source, amount);
+    }
+
+    @Inject(method = "getDamageAfterArmorAbsorb", at = @At("HEAD"), cancellable = true)
+    private void ignoreArmor(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
+        if (LifeSeries.isClientOrDisabled() || !((Object) this instanceof ServerPlayer)) return;
+        if (AbilityManager.ignoresArmor(source)) cir.setReturnValue(amount);
+    }
+
+    @Inject(method = "getDamageAfterMagicAbsorb", at = @At("RETURN"), cancellable = true)
+    private void capDamage(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
+        if (LifeSeries.isClientOrDisabled() || !((Object) this instanceof ServerPlayer)) return;
+        cir.setReturnValue(AbilityManager.capDamageAfterArmor(source, cir.getReturnValue()));
     }
 
     //? if = 1.21.2 {
@@ -161,8 +212,8 @@ public abstract class LivingEntityMixin {
             if (blacklist.getBannedEffects().contains(effect.getEffect())) {
                 cir.setReturnValue(false);
                 //? if <= 1.21 {
-                //entity.onEffectRemoved(effect);
-                //?} else {
+                /*entity.onEffectRemoved(effect);
+                *///?} else {
                 entity.onEffectsRemoved(List.of(effect));
                 //?}
             }
@@ -191,10 +242,10 @@ public abstract class LivingEntityMixin {
 
 
     //? if <= 1.21 {
-    //@ModifyArg(method = "hurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;knockback(DDD)V"), index = 0)
-    //?} else if <= 26.1 {
-    //@ModifyArg(method = "hurtServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;knockback(DDD)V"), index = 0)
-    //?} else {
+    /*@ModifyArg(method = "hurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;knockback(DDD)V"), index = 0)
+    *///?} else if <= 26.1 {
+    /*@ModifyArg(method = "hurtServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;knockback(DDD)V"), index = 0)
+    *///?} else {
     @ModifyArg(method = "dealDefaultKnockback", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;knockback(DDDLnet/minecraft/world/damagesource/DamageSource;F)V"), index = 0)
     //?}
     private double modifyKnockback(double strength) {
@@ -238,35 +289,23 @@ public abstract class LivingEntityMixin {
     @Inject(method = "tick", at = @At("HEAD"))
     public void tickMannequin(CallbackInfo ci) {
         LivingEntity entity = (LivingEntity) (Object) this;
-        if (entity instanceof Mannequin mannequin && mannequin instanceof MannequinAccessor mannequinAccessor && mannequin.tickCount < 0) {
-            if (entity.tickCount % 20 == 0) {
-                boolean triggered = false;
-                ServerPlayer player = PlayerUtils.getPlayer(mannequinAccessor.ls$getMannequinProfile().partialProfile().id());
-                if (player != null) {
-                    if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.ASTRAL_PROJECTION)) {
-                        if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof AstralProjection projection) {
-                            projection.clone = mannequin;
-                            triggered = true;
-                        }
-                    }
-                }
-                if (!triggered) {
-                    entity.discard();
-                }
+        if (entity.tickCount % 20 == 1 && entity instanceof Mannequin mannequin && AstralProjection.isClone(mannequin)) {
+            AstralProjection projection = AstralProjection.getProjection(mannequin);
+            if (projection != null) {
+                projection.clone = mannequin;
+            }
+            else {
+                entity.discard();
             }
         }
     }
     @Inject(method = "hurtServer", at = @At("HEAD"))
     public void damageMannequin(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         LivingEntity entity = (LivingEntity) (Object) this;
-        if (entity instanceof Mannequin mannequin && mannequin instanceof MannequinAccessor mannequinAccessor && mannequin.tickCount < 0) {
-            ServerPlayer player = PlayerUtils.getPlayer(mannequinAccessor.ls$getMannequinProfile().partialProfile().id());
-            if (player != null) {
-                if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.ASTRAL_PROJECTION)) {
-                    if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof AstralProjection projection) {
-                        projection.onDamageClone(level, source, amount);
-                    }
-                }
+        if (entity instanceof Mannequin mannequin && AstralProjection.isClone(mannequin)) {
+            AstralProjection projection = AstralProjection.getProjection(mannequin);
+            if (projection != null) {
+                projection.onDamageClone(level, source, amount);
             }
         }
     }
@@ -274,8 +313,8 @@ public abstract class LivingEntityMixin {
 
 //? if forge || neoforge {
     /*//? if <= 1.21 {
-    //@Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFriction(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;)F"))
-    //?} else {
+    /^@Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFriction(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;)F"))
+    ^///?} else {
     @Redirect(method = "travelInAir", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFriction(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;)F"))
     //?}
     private float noSpecialFriction(BlockState instance, LevelReader levelReader, BlockPos blockPos, Entity thisEntity) {
@@ -287,8 +326,8 @@ public abstract class LivingEntityMixin {
     }
 *///?} else {
     //? if <= 1.21 {
-    //@Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getFriction()F"))
-    //?} else {
+    /*@Redirect(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getFriction()F"))
+    *///?} else {
     @Redirect(method = "travelInAir", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getFriction()F"))
     //?}
     private float noSpecialFriction(Block instance) {
@@ -299,4 +338,51 @@ public abstract class LivingEntityMixin {
         return instance.getFriction();
     }
 //?}
+
+    @Unique
+    private boolean ls$jumping;
+
+    @Inject(method = "getBlockSpeedFactor", at = @At("RETURN"), cancellable = true)
+    private void stickyFeetSpeed(CallbackInfoReturnable<Float> cir) {
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if ( EffectRegistry.hasStickyFeet(entity)) {
+            if (entity.onGround()) {
+                cir.setReturnValue(Math.min(cir.getReturnValue(), EffectRegistry.STICKY_FEET_SPEED_FACTOR));
+                return;
+            }
+            if (ls$jumping && !entity.hasEffect(MobEffects.LEVITATION)) {
+                cir.setReturnValue(Math.min(cir.getReturnValue(), EffectRegistry.STICKY_FEET_JUMP_SPEED_FACTOR));
+                return;
+            }
+        }
+    }
+
+    @Inject(method = "travel", at = @At("HEAD"))
+    private void preventVerticalMovement(CallbackInfo ci) {
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if (EffectRegistry.preventVerticalMovement(entity)) {
+            entity.setDeltaMovement(entity.getDeltaMovement().multiply(1, 0, 1));
+        }
+    }
+
+    @Inject(method = "jumpFromGround", at = @At("TAIL"))
+    private void stickyFeetJump(CallbackInfo ci) {
+        ls$jumping = true;
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void stickyFeetEffects(CallbackInfo ci) {
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if (entity.onGround()) ls$jumping = false;
+        EffectRegistry.tickStickyFeet(entity);
+    }
+
+    //? if <= 26.2 {
+    /*@ModifyArg(method = "handleEquipmentChanges", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundSetEquipmentPacket;<init>(ILjava/util/List;)V"), index = 1)
+    *///?} else {
+    @ModifyArg(method = "updatePlayersWithNewEquipment", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundSetEquipmentPacket;<init>(ILjava/util/List;)V"), index = 1)
+    //?}
+    private List<Pair<EquipmentSlot, ItemStack>> hideEquipmentChanges(List<Pair<EquipmentSlot, ItemStack>> equipment) {
+        return currentSeason.filterVisibleEquipment((LivingEntity) (Object) this, equipment);
+    }
 }

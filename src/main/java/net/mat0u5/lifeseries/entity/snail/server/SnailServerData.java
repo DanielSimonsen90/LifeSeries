@@ -5,7 +5,9 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.entity.PlayerBoundEntity;
 import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
+import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.FinalLifeBoogeymanManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcard;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.PreBuiltSnailSkins;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
@@ -28,6 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -83,6 +86,10 @@ public class SnailServerData implements PlayerBoundEntity {
         if (PlayerJoinTracker.isCurrentlyJoining(player.getUUID())) return false;
         if (player.isSpectator() && !SuperpowersWildcard.hasActivatedPower(player, Superpowers.ASTRAL_PROJECTION)) return false;
         return true;
+    }
+
+    public boolean prefersFlyingOver(Path groundPath, Vec3 targetPos) {
+        return false;
     }
 
     public int dontAttackFor = 0;
@@ -207,10 +214,10 @@ public class SnailServerData implements PlayerBoundEntity {
     public void chunkLoading() {
         if (snail.level() instanceof ServerLevel level) {
             //? if <= 1.21.4 {
-            //level.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(snail.blockPosition()), 2, snail.blockPosition());
-            //?} else if <= 1.21.11 {
-            //level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, LevelUtils.chunkPosFromBlockPos(snail.blockPosition()), 2);
-            //?}
+            /*level.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(snail.blockPosition()), 2, snail.blockPosition());
+            *///?} else if <= 1.21.11 {
+            /*level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, LevelUtils.chunkPosFromBlockPos(snail.blockPosition()), 2);
+            *///?}
         }
     }
 
@@ -223,8 +230,8 @@ public class SnailServerData implements PlayerBoundEntity {
 
         if (snail.level() instanceof ServerLevel level) {
             //? if <= 1.21 {
-            //snail.kill();
-            //?} else {
+            /*snail.kill();
+            *///?} else {
             snail.kill(level);
              //?}
         }
@@ -306,10 +313,16 @@ public class SnailServerData implements PlayerBoundEntity {
 
     public void updateSkin(Player player) {
         if (player == null) return;
-        String skinName = player.getScoreboardName().toLowerCase(Locale.ROOT);
-        if (SubInManager.isSubbingIn(player.getUUID())) {
-            skinName = OtherUtils.profileName(SubInManager.getSubstitutedPlayer(player.getUUID())).toLowerCase(Locale.ROOT);
+        snail.setSkinName(getSkinName(player));
+    }
+
+    public static String getSkinName(Player player) {
+        if (player instanceof ServerPlayer serverPlayer && FinalLifeBoogeymanManager.isFinalLifeBoogeyman(serverPlayer)) {
+            return PreBuiltSnailSkins.BOOGEYMAN_SKIN.toLowerCase(Locale.ROOT);
         }
-        snail.setSkinName(skinName);
+        if (SubInManager.isSubbingIn(player.getUUID())) {
+            return OtherUtils.profileName(SubInManager.getSubstitutedPlayer(player.getUUID())).toLowerCase(Locale.ROOT);
+        }
+        return player.getScoreboardName().toLowerCase(Locale.ROOT);
     }
 }

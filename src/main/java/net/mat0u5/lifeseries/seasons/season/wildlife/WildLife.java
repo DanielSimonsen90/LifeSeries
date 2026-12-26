@@ -65,6 +65,11 @@ public class WildLife extends Season {
     }
 
     @Override
+    public void onConfigFilesReset() {
+        TriviaWildcard.clearUsedQuestionConfigs();
+    }
+
+    @Override
     public LivesManager createLivesManager() {
         return new WildLifeLivesManager();
     }
@@ -232,7 +237,7 @@ public class WildLife extends Season {
         SuperpowersWildcard.setBlacklist(WildLifeConfig.get().WILDCARD_SUPERPOWERS_POWER_BLACKLIST.get());
         Callback.setBlacklist(WildLifeConfig.get().WILDCARD_CALLBACK_WILDCARDS_BLACKLIST.get());
         Callback.INITIAL_ACTIVATION_INTERVAL = 20 * WildLifeConfig.get().WILDCARD_CALLBACK_INITIAL_ACTIVATION_INTERVAL.get();
-        Callback.INITIAL_DEACTIVATION_INTERVAL = 30*20 * (Callback.INITIAL_ACTIVATION_INTERVAL / Callback.INITIAL_ACTIVATION_INTERVAL_DEFAULT);
+        Callback.INITIAL_DEACTIVATION_INTERVAL = (int)(30*20 * ((double)Callback.INITIAL_ACTIVATION_INTERVAL / (double)Callback.INITIAL_ACTIVATION_INTERVAL_DEFAULT));
 
         TimeControl.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_TIME_CONTROL.get();
         CreakingPower.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_CREAKING.get();
@@ -268,8 +273,8 @@ public class WildLife extends Season {
         if (damageSource.getDirectEntity() instanceof Player) {
             if (entity instanceof Warden || entity instanceof WitherBoss || entity instanceof EnderDragon) {
                 //? if <= 1.21 {
-                //entity.spawnAtLocation(Items.TOTEM_OF_UNDYING.getDefaultInstance());
-                 //?} else {
+                /*entity.spawnAtLocation(Items.TOTEM_OF_UNDYING.getDefaultInstance());
+                 *///?} else {
                 entity.spawnAtLocation((ServerLevel) entity.level(), Items.TOTEM_OF_UNDYING.getDefaultInstance());
                 //?}
             }
@@ -365,8 +370,8 @@ public class WildLife extends Season {
         Entity sourceEntity = source.getEntity();
         if (sourceEntity != null && SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPER_PUNCH)) {
             //? if <= 1.21 {
-            //sourceEntity.hurt(player.damageSources().thorns(player), (float) (double) SuperPunch.THORNS_DAMAGE.get());
-             //?} else {
+            /*sourceEntity.hurt(player.damageSources().thorns(player), (float) (double) SuperPunch.THORNS_DAMAGE.get());
+             *///?} else {
             sourceEntity.hurtServer(((IPlayer) player).ls$getServerLevel(), player.damageSources().thorns(player), (float) (double) SuperPunch.THORNS_DAMAGE.get());
             //?}
         }
@@ -414,6 +419,7 @@ public class WildLife extends Season {
 
     @Override
     public void onAttackEntity(ServerPlayer player, Level level, Entity entity) {
+        super.onAttackEntity(player, level, entity);
         if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerAttack(entity);
         if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.INVISIBILITY)) {
             if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Invisibility power) {

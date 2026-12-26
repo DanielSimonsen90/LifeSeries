@@ -1,9 +1,13 @@
 package net.mat0u5.lifeseries.mixin;
 
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
+import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.FinalLifeBoogeymanManager;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.GrapplingCrossbowAbility;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.TridentAbility;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLife;
@@ -30,11 +34,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
-import net.minecraft.network.protocol.game.*;
 
 //? if <= 1.20.3 {
-//import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
-//?} else {
+/*import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+*///?} else {
 import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket;
 //?}
 
@@ -43,6 +46,22 @@ import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket;
 public class ServerGamePacketListenerImplMixin {
     @Shadow
     public ServerPlayer player;
+    @Shadow
+    private int aboveGroundTickCount;
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void preventFlyingKick(CallbackInfo ci) {
+        if (LifeSeries.isClientOrDisabled()) return;
+        if (GrapplingCrossbowAbility.isHooked(player) || TridentAbility.isPullingIn(player)) {
+            aboveGroundTickCount = 0;
+        }
+    }
+
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void disguiseBeforeJoin(CallbackInfo ci) {
+        if (LifeSeries.isClientOrDisabled()) return;
+        FinalLifeBoogeymanManager.disguiseBeforeJoin(player);
+    }
 
     // Apply the server-authorized flag before vanilla movement validation;
     // never disable packet validation globally or change isSpectator().
@@ -97,8 +116,11 @@ public class ServerGamePacketListenerImplMixin {
     *///?} else if <= 1.20.3 {
     /*@Inject(method = "performChatCommand", at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/Commands;performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V"), cancellable = true)
     private void handleCommandExecution(ServerboundChatCommandPacket packet, LastSeenMessages lastSeenMessages, CallbackInfo ci) {
+    *///?} else if <= 26.3 {
+    /*@Inject(method = "performSignedChatCommand", at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/Commands;performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V"), cancellable = true)
+    private void handleCommandExecution(ServerboundChatCommandSignedPacket packet, LastSeenMessages lastSeenMessages, CallbackInfo ci) {
     *///?} else {
-    @Inject(method = "performSignedChatCommand", at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/Commands;performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V"), cancellable = true)
+    @Inject(method = "performSignedChatCommand", at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/Commands;performCommand(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/ParseBox$Result;Ljava/lang/String;)V"), cancellable = true)
     private void handleCommandExecution(ServerboundChatCommandSignedPacket packet, LastSeenMessages lastSeenMessages, CallbackInfo ci) {
     //?}
         if (LifeSeries.isClientOrDisabled()) return;
@@ -119,7 +141,15 @@ public class ServerGamePacketListenerImplMixin {
         if (TriviaWildcard.bots.containsKey(player.getUUID())) {
             TriviaBot bot = TriviaWildcard.bots.get(player.getUUID());
             if (bot.interactedWith() && !bot.submittedAnswer()) {
-                ((IPlayer) player).ls$message(ModifiableText.MUTED_TRIVIABOT.get());
+                ((IPlayer) player).ls$message(ModifiableText.WILDLIFE_TRIVIA_MUTED.get());
+                ci.cancel();
+                return true;
+            }
+        }
+        if (InBetweenTriviaManager.bots.containsKey(player.getUUID())) {
+            TriviaBot bot = InBetweenTriviaManager.bots.get(player.getUUID());
+            if (bot.interactedWith() && !bot.submittedAnswer()) {
+                ((IPlayer) player).ls$message(ModifiableText.FINALLIFE_TRIVIA_MUTED.get());
                 ci.cancel();
                 return true;
             }
@@ -149,8 +179,8 @@ public class ServerGamePacketListenerImplMixin {
     }
 
     //? if <= 1.20 {
-    //@Redirect(method = "onDisconnect", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
-    //?} else {
+    /*@Redirect(method = "onDisconnect", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
+    *///?} else {
     @Redirect(method = "removePlayerFromWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     //?}
     public void noLogoffMessage(PlayerList instance, Component message, boolean overlay) {
@@ -158,7 +188,7 @@ public class ServerGamePacketListenerImplMixin {
         if (LifeSeries.isClientOrDisabled()) {
             instance.broadcastSystemMessage(message, overlay);
         }
-        else {
+        else if (!FinalLifeBoogeymanManager.overwriteConnectionMessage(handler.player, false)) {
             PlayerUtils.broadcastToVisiblePlayers(handler.player, message);
         }
     }
@@ -170,5 +200,4 @@ public class ServerGamePacketListenerImplMixin {
             }
         }
     }
-
 }

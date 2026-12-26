@@ -26,14 +26,16 @@ import static net.mat0u5.matlib.MatLib.server;
 //? if > 1.20.5 && <= 1.21.6
 //import net.minecraft.network.DisconnectionDetails;
 //? if >= 1.21.9 {
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.mat0u5.lifeseries.mixin.MannequinAccessor;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 //? if <= 26.1 {
-//import net.minecraft.world.entity.EntityType;
-//?} else {
+/*import net.minecraft.world.entity.EntityType;
+*///?} else {
 import net.minecraft.world.entity.EntityTypes;
 //?}
 import net.minecraft.world.entity.EquipmentSlot;
@@ -43,6 +45,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 public class AstralProjection extends ToggleableSuperpower {
     public static final ConfigRef<Boolean> DAMAGE_CANCELS = ConfigRef.of(() -> WildLifeConfig.get().WILDCARD_SUPERPOWERS_ASTRAL_PROJECTION_DAMAGE_CANCELS);
     public static int COOLDOWN_MILLIS = 5000;
+    private static final String CLONE_TAG = "lifeseries_astral_projection";
 
     //? if <= 1.21.6 {
     /*@Nullable
@@ -129,7 +132,7 @@ public class AstralProjection extends ToggleableSuperpower {
             mannequinAccessor.ls$setDescription(Component.nullToEmpty("Astral Projection"));
             mannequinAccessor.ls$setHideDescription(true);
         }
-        clone.tickCount = -2_000_000;
+        clone.addTag(CLONE_TAG);
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             clone.setItemSlot(slot, player.getItemBySlot(slot));
         }
@@ -153,13 +156,13 @@ public class AstralProjection extends ToggleableSuperpower {
                 clone.setXRot(playerNew.getXRot());
                 clone.setDeltaMovement(velocity);
                 //? if <= 26.2 {
-                //clone.hurtMarked = true;
-                //?} else {
+                /*clone.hurtMarked = true;
+                *///?} else {
                 clone.syncVelocity = true;
                  //?}
                 //? if <= 1.21.9 {
-                //clone.hasImpulse = true;
-                 //?} else {
+                /*clone.hasImpulse = true;
+                 *///?} else {
                 clone.needsSync = true;
                 //?}
                 clone.snapTo(playerNew.position(), playerNew.getYRot(), playerNew.getXRot());
@@ -167,6 +170,27 @@ public class AstralProjection extends ToggleableSuperpower {
         });
         //?}
     }
+
+    //? if >= 1.21.9 {
+    public static boolean isClone(Mannequin mannequin) {
+        //? if <= 1.21.11 {
+        /*return mannequin.getTags().contains(CLONE_TAG);
+        *///?} else {
+        return mannequin.entityTags().contains(CLONE_TAG);
+        //?}
+    }
+
+    @Nullable
+    public static AstralProjection getProjection(Mannequin mannequin) {
+        if (!(mannequin instanceof MannequinAccessor mannequinAccessor)) return null;
+        ServerPlayer player = PlayerUtils.getPlayer(mannequinAccessor.ls$getMannequinProfile().partialProfile().id());
+        if (player == null) return null;
+        if (!SuperpowersWildcard.hasActivatedPower(player, Superpowers.ASTRAL_PROJECTION)) return null;
+        if (!(SuperpowersWildcard.getSuperpowerInstance(player) instanceof AstralProjection projection)) return null;
+        if (projection.clone == null || !projection.clone.getUUID().equals(mannequin.getUUID())) return null;
+        return projection;
+    }
+    //?}
 
     public void sendDisguisePacket() {
         //? if <= 1.21.6 {
@@ -189,8 +213,8 @@ public class AstralProjection extends ToggleableSuperpower {
             //? if <= 1.21.6 {
 
             /*//? if <= 1.20.5 {
-            //clone.connection.onDisconnect(Component.empty());
-            //?} else {
+            /^clone.connection.onDisconnect(Component.empty());
+            ^///?} else {
             clone.connection.onDisconnect(new DisconnectionDetails(Component.empty()));
             //?}
             LifeSeriesNetworkHandlerServer.sendPlayerDisguise(clone.getUUID().toString(), clone.getName().getString(), "", "");
@@ -210,15 +234,15 @@ public class AstralProjection extends ToggleableSuperpower {
 
 
     //? if <= 1.21 {
-    //public void onDamageClone(DamageSource source, float amount) {
-     //?} else {
+    /*public void onDamageClone(DamageSource source, float amount) {
+     *///?} else {
     public void onDamageClone(ServerLevel level, DamageSource source, float amount) {
     //?}
         ServerPlayer player = getPlayer();
         if (player != null) {
             //? if <= 1.21 {
-            //((IPlayer) player).ls$hurt(source, amount);
-             //?} else {
+            /*((IPlayer) player).ls$hurt(source, amount);
+             *///?} else {
             ((IPlayer) player).ls$hurt(level, source, amount);
             //?}
         }

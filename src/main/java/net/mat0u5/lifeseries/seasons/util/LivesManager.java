@@ -44,10 +44,12 @@ import static net.mat0u5.lifeseries.LifeSeries.*;
 import static net.mat0u5.lifeseries.seasons.util.WatcherManager.isWatcher;
 
 //? if <= 26.1 {
-//import net.minecraft.ChatFormatting;
-//?} else {
+/*import net.minecraft.ChatFormatting;
+*///?} else {
 import net.minecraft.world.scores.TeamColor;
 //?}
+//? if >= 26.4
+import net.minecraft.network.chat.Style;
 
 public class LivesManager {
     public static final String SCOREBOARD_NAME = "Lives";
@@ -137,6 +139,14 @@ public class LivesManager {
     }
 
     public int defaultTeamCanKill(String teamName) {
+        if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+            if (teamName.equals("lives_2")) {
+                return 3;
+            }
+            if (teamName.equals("lives_3") || teamName.equals("lives_4")) {
+                return 5;
+            }
+        }
         if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
             if (teamName.equals("lives_2")) {
                 return 3;
@@ -284,12 +294,12 @@ public class LivesManager {
         //?}
     }
 
-    private TeamColor parseColor(@Nullable String name) {
+    public static TeamColor parseColor(@Nullable String name) {
         TeamColor color = null;
         if (name != null) {
             //? if <= 26.1 {
-            //color = TeamColor.getByName(name);
-            //?} else {
+            /*color = TeamColor.getByName(name);
+            *///?} else {
             color = TeamColor.byName(name);
             //?}
         }
@@ -304,10 +314,10 @@ public class LivesManager {
     //~ if >= 26.2 'ChatFormatting' -> 'TeamColor' {
     public TeamColor getColorForLives(ServerPlayer player) {
         var team = player.getTeam();
-        if (currentSeason.TEAMS_SYSTEM_DISABLED.get() && team != null) {
+        if (currentSeason.isTeamsSystemDisabledFor(player) && team != null) {
             //? if <= 26.1 {
-            //return team.getColor();
-            //?} else {
+            /*return team.getColor();
+            *///?} else {
             return team.getColor().orElse(TeamColor.WHITE);
             //?}
         }
@@ -400,11 +410,15 @@ public class LivesManager {
         return nullTeam;
     }
 
+    public String getLivesScoreboardName(ServerPlayer player) {
+        return SubInManager.getLivesName(player);
+    }
+
     @Nullable
     public Integer getPlayerLives(ServerPlayer player) {
         if (player == null) return null;
         if (isWatcher(player)) return null;
-        return ScoreboardUtils.getScore(player, SCOREBOARD_NAME);
+        return ScoreboardUtils.getScore(getLivesScoreboardName(player), SCOREBOARD_NAME);
     }
 
     public boolean hasAssignedLives(ServerPlayer player) {
@@ -429,7 +443,7 @@ public class LivesManager {
 
     public void resetPlayerLife(ServerPlayer player) {
         boolean livesChanged = ((IPlayer) player).ls$getLives() != null;
-        ScoreboardUtils.resetScore(player, SCOREBOARD_NAME);
+        ScoreboardUtils.resetScore(getLivesScoreboardName(player), SCOREBOARD_NAME);
         currentSeason.reloadPlayerTeam(player);
         currentSeason.assignDefaultLives(player);
 
@@ -483,7 +497,7 @@ public class LivesManager {
         int lives = currentLives + amount;
         if (lives < 0) lives = 0;
         SessionTranscript.addRecordIfMissing(player);
-        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(player, SCOREBOARD_NAME, lives);
+        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(getLivesScoreboardName(player), SCOREBOARD_NAME, lives);
     }
 
     public void receiveLifeFromOtherPlayer(Component playerName, ServerPlayer target, boolean isRevive) {
@@ -511,7 +525,7 @@ public class LivesManager {
         Integer livesBefore = getPlayerLives(player);
         boolean livesChanged = !Objects.equals(lives, livesBefore);
         SessionTranscript.addRecordIfMissing(player);
-        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(player, SCOREBOARD_NAME, lives);
+        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(getLivesScoreboardName(player), SCOREBOARD_NAME, lives);
         if (lives <= 0 && !ignoreFinalDeath) {
             playerLostAllLives(player, livesBefore);
         }
@@ -676,18 +690,20 @@ public class LivesManager {
         return players;
     }
 
-    public boolean canChangeLivesNaturally(ServerPlayer player) {
+    public boolean canChangeLives(ServerPlayer player) {
+        if (isExcludedFromLivesSystem(player)) return false;
+        return canChangeLivesNoExclusions(player);
+    }
+
+    public boolean canChangeLivesNoExclusions(ServerPlayer player) {
         if (ONLY_CHANGE_LIVES_IN_SESSION.get() && currentSession != null && !AdvancedDeathsManager.hasQueuedDeath(player)) {
             return currentSession.statusStarted();
         }
         return true;
     }
 
-    public boolean canChangeLivesNaturally() {
-        if (ONLY_CHANGE_LIVES_IN_SESSION.get() && currentSession != null) {
-            return currentSession.statusStarted();
-        }
-        return true;
+    public boolean isExcludedFromLivesSystem(ServerPlayer player) {
+        return false;
     }
 
     public boolean anyPlayersOnLives(int lives) {
@@ -902,7 +918,7 @@ public class LivesManager {
     public Component modifyBroadcastDeathMessage(Component original) {
         try {
             MutableComponent result = Component.empty();
-            for (Component part : original.toFlatList()) {
+            for (Component part : toFlatList(original)) {
                 result.append(part);
                 //? if <= 1.21.4 {
                 /*if (part.getStyle().getClickEvent() != null && part.getStyle().getClickEvent().getAction() == ClickEvent.Action.SUGGEST_COMMAND) {
@@ -929,7 +945,7 @@ public class LivesManager {
         try {
             MutableComponent result = Component.empty();
             int partNum = 0;
-            for (Component part : original.toFlatList()) {
+            for (Component part : toFlatList(original)) {
                 if (partNum == 0) {
                     //? if <= 1.21.4 {
                     /*if (part.getStyle().getClickEvent() != null && part.getStyle().getClickEvent().getAction() == ClickEvent.Action.SUGGEST_COMMAND) {
@@ -951,6 +967,21 @@ public class LivesManager {
             return Tuple.of(removed, result);
         }catch(Exception ignored) {}
         return Tuple.of(false, original);
+    }
+
+    private static List<Component> toFlatList(Component component) {
+        //? if <= 26.3 {
+        /*return component.toFlatList();
+         *///?} else {
+        List<Component> result = new ArrayList<>();
+        component.visitWithoutResult((style, contents) -> {
+            if (!contents.isEmpty()) {
+                result.add(Component.literal(contents).withStyle(style));
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+        return result;
+        //?}
     }
 
     public Component getDeathMessageAdd(ServerPlayer player) {

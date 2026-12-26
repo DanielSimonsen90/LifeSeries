@@ -6,6 +6,7 @@ import com.mojang.datafixers.util.Either;
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
+import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.BoogeymanAnonymizer;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
@@ -16,6 +17,7 @@ import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.NicknameManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.OutgoingChatMessage;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
@@ -32,6 +34,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -64,6 +67,11 @@ public class ServerPlayerMixin implements IPlayer {
     }
     //?}
 
+
+    @ModifyVariable(method = "sendChatMessage", at = @At("HEAD"), argsOnly = true)
+    private OutgoingChatMessage disguiseBoogeymanChat(OutgoingChatMessage message) {
+        return BoogeymanAnonymizer.disguiseChat((ServerPlayer) (Object) this, message);
+    }
 
     @Inject(method = "onEffectAdded", at = @At("TAIL"))
     private void onStatusEffectApplied(MobEffectInstance effect, Entity source, CallbackInfo ci) {
@@ -187,16 +195,16 @@ public class ServerPlayerMixin implements IPlayer {
     @Unique @Override
     public void ls$hurt(DamageSource source, float amount) {
         //? if <= 1.21 {
-        //ls$get().hurt(source, amount);
-        //?} else {
+        /*ls$get().hurt(source, amount);
+        *///?} else {
         ls$get().hurtServer(ls$getServerLevel(), source, amount);
          //?}
     }
     @Unique @Override
     public void ls$hurt(ServerLevel level, DamageSource source, float amount) {
         //? if <= 1.21 {
-        //ls$get().hurt(source, amount);
-        //?} else {
+        /*ls$get().hurt(source, amount);
+        *///?} else {
         ls$get().hurtServer(level, source, amount);
          //?}
     }
@@ -204,8 +212,8 @@ public class ServerPlayerMixin implements IPlayer {
     @Unique @Override
     public ServerLevel ls$getServerLevel() {
         //? if <= 1.21.5 {
-        //return ls$get().serverLevel();
-        //?} else {
+        /*return ls$get().serverLevel();
+        *///?} else {
         return ls$get().level();
          //?}
     }
@@ -214,8 +222,8 @@ public class ServerPlayerMixin implements IPlayer {
     public void ls$playNotifySound(SoundEvent sound, SoundSource soundSource, float volume, float pitch) {
         ServerPlayer self = ls$get();
         //? if <= 1.21.9 {
-        //self.playNotifySound(sound, soundSource, volume, pitch);
-        //?} else {
+        /*self.playNotifySound(sound, soundSource, volume, pitch);
+        *///?} else {
         self.connection
                 .send(
                         new ClientboundSoundPacket(
@@ -240,8 +248,8 @@ public class ServerPlayerMixin implements IPlayer {
 
     @Inject(method = "startSleepInBed", at = @At("HEAD"), cancellable = true)
     //? if <= 26.2 {
-    //private void cancelStartSleep(BlockPos blockPos, CallbackInfoReturnable<Either<Player.BedSleepingProblem, Unit>> cir) {
-    //?} else {
+    /*private void cancelStartSleep(BlockPos blockPos, CallbackInfoReturnable<Either<Player.BedSleepingProblem, Unit>> cir) {
+    *///?} else {
     private void cancelStartSleep(AbstractBedBlock bedBlock, BlockState bedBlockState, BedRule rule, BlockPos pos, CallbackInfoReturnable<Either<Player.BedSleepingProblem, Unit>> cir) {
     //?}
         if (LifeSeries.isLogicalNonDisabled() && LifeSeries.isSeason(Seasons.NICE_LIFE)) {

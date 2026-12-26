@@ -3,9 +3,29 @@ package net.mat0u5.lifeseries.client.network;
 import com.google.auto.service.AutoService;
 import io.netty.buffer.Unpooled;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.client.features.abilities.AbilitiesClient;
+import net.mat0u5.lifeseries.client.features.abilities.AbilityChargesClient;
+import net.mat0u5.lifeseries.client.features.abilities.DashClient;
+import net.mat0u5.lifeseries.client.features.abilities.ParryClient;
+import net.mat0u5.lifeseries.client.features.abilities.SecondWindClient;
+import net.mat0u5.lifeseries.client.features.abilities.ShieldBashClient;
+import net.mat0u5.lifeseries.client.features.abilities.ThrowWeaponsClient;
+import net.mat0u5.lifeseries.client.features.abilities.TridentClient;
+import net.mat0u5.lifeseries.client.features.abilities.InvisibilityClient;
+import net.mat0u5.lifeseries.client.features.abilities.SmokeScreenClient;
+import net.mat0u5.lifeseries.client.features.abilities.SnailProtectClient;
+import net.mat0u5.lifeseries.client.features.abilities.SummonClient;
 import net.mat0u5.lifeseries.client.utils.ClientSeasonChanger;
 import net.mat0u5.lifeseries.client.LifeSeriesClient;
 import net.mat0u5.lifeseries.client.compatibilities.VoicechatClient;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenChoicesClient;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenCreditsClient;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenEffectsClient;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenMemoryCache;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenSoundsClient;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenTransition;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenTriviaClient;
+import net.mat0u5.lifeseries.client.features.inbetween.InBetweenWindowsClient;
 import net.mat0u5.lifeseries.client.features.LifeSkinsClient;
 import net.mat0u5.lifeseries.client.features.Morph;
 import net.mat0u5.lifeseries.client.features.SnailSkinsClient;
@@ -48,7 +68,6 @@ import net.mat0u5.matlib.client.services.RegistrableClient;
 import net.mat0u5.matlib.client.utils.SharedClientInfo;
 import net.mat0u5.matlib.events.OptionalEventReturn;
 import net.mat0u5.matlib.utils.other.RegistryUtils;
-import net.mat0u5.matlib.utils.other.VersionTrackedMods;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -70,8 +89,8 @@ import java.util.List;
 import java.util.UUID;
 
 //? if <= 1.20 {
-//import net.minecraft.network.protocol.login.ServerboundCustomQueryPacket;
-//?} else {
+/*import net.minecraft.network.protocol.login.ServerboundCustomQueryPacket;
+*///?} else {
 import net.minecraft.network.protocol.login.ServerboundCustomQueryAnswerPacket;
 import net.mat0u5.matlib.network.packets.CustomQueryPacket;
 //?}
@@ -104,6 +123,20 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
         LifeSeries.LOGGER.info("[Dungeon Master] Dedicated menu receiver initialized");
         //String list payload
+        SimplePackets.ACTIVE_ABILITIES.setClientReceive(payload -> AbilitiesClient.onActiveAbilitiesPayload(payload.value()));
+        SimplePackets.HEALTH_VISION.setClientReceive(payload -> AbilitiesClient.onHealthVisionPayload(payload.value()));
+        SimplePackets.SECOND_WIND.setClientReceive(payload -> SecondWindClient.onPayload(payload.value()));
+        SimplePackets.SHIELD_BASH_COOLDOWN.setClientReceive(payload -> ShieldBashClient.onCooldownPayload(payload.value()));
+        SimplePackets.ABILITY_CHARGES.setClientReceive(payload -> AbilityChargesClient.onChargesPayload(payload.value()));
+        SimplePackets.SMOKE_SCREEN_MUFFLED.setClientReceive(payload -> SmokeScreenClient.onMuffledPayload(payload.value()));
+        SimplePackets.TRIDENT_COOLDOWN.setClientReceive(payload -> TridentClient.onCooldownPayload(payload.value()));
+        SimplePackets.TRIDENT_SPIN.setClientReceive(payload -> TridentClient.onSpinPayload(payload.value()));
+        SimplePackets.TRIDENT_LEADS.setClientReceive(payload -> TridentClient.onLeadsPayload(payload.value()));
+        SimplePackets.THROW_WEAPON_COOLDOWN.setClientReceive(payload -> ThrowWeaponsClient.onCooldownPayload(payload.value()));
+        SimplePackets.PARRY.setClientReceive(payload -> ParryClient.onParryPayload(payload.value()));
+        SimplePackets.DASH_GHOSTS.setClientReceive(payload -> DashClient.onDashGhostsPayload(payload.number()));
+        SimplePackets.SUMMON_SUN.setClientReceive(payload -> SummonClient.onSunPayload(payload.number()));
+        SimplePackets.SHOULDER_SNAILS_INFO.setClientReceive(payload -> SnailProtectClient.onShoulderSnailsPayload(payload.value()));
         SimplePackets.NICELIFE_LIVE_VOTING.setClientReceive(payload -> {
             LifeSeriesClient.liveVoting.clear();
             for (String string : payload.value()) {
@@ -123,6 +156,30 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
         SimplePackets.PREBUILT_SNAILSKINS.setClientReceive(payload -> {
             SnailSkinsClient.handlePrebuiltAssignPacket(payload.value());
+        });
+        SimplePackets.IN_BETWEEN_WINDOWS.setClientReceive(payload -> {
+            InBetweenWindowsClient.onWindowsPacket(payload.value());
+        });
+        SimplePackets.IN_BETWEEN_MEMORY_FILES.setClientReceive(payload -> {
+            InBetweenMemoryCache.onFilesPacket(payload.value());
+        });
+        SimplePackets.IN_BETWEEN_PATH_YAW.setClientReceive(payload -> {
+            InBetweenEffectsClient.setPathYaw(payload.number());
+        });
+        SimplePackets.IN_BETWEEN_TRANSITION.setClientReceive(payload -> {
+            InBetweenTransition.onPacket(payload.value());
+        });
+        SimplePackets.IN_BETWEEN_TRIVIA.setClientReceive(payload -> {
+            InBetweenTriviaClient.onPacket(payload.value());
+        });
+        SimplePackets.IN_BETWEEN_SOUNDS.setClientReceive(payload -> {
+            InBetweenSoundsClient.onPacket(payload.value());
+        });
+        SimplePackets.IN_BETWEEN_CHOICE_LABELS.setClientReceive(payload -> {
+            InBetweenChoicesClient.onLabelsPacket(payload.value());
+        });
+        SimplePackets.IN_BETWEEN_CREDITS.setClientReceive(payload -> {
+            InBetweenCreditsClient.onPacket(payload.value());
         });
         SimplePackets.LVL1_CLAMPED_ENCHANTS.setClientReceive(payload -> {
             LifeSeriesClient.lvl1ClampedEnchants = payload.value();
@@ -152,8 +209,8 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
             EntityType<?> morphType = null;
             if (!morphTypeStr.equalsIgnoreCase("null") && !morphUUIDStr.isEmpty()) {
                 //? if <= 1.21 {
-                //morphType = BuiltInRegistries.ENTITY_TYPE.get(IdentifierHelper.parse(morphTypeStr));
-                 //?} else {
+                /*morphType = BuiltInRegistries.ENTITY_TYPE.get(IdentifierHelper.parse(morphTypeStr));
+                 *///?} else {
                 morphType = BuiltInRegistries.ENTITY_TYPE.getValue(IdentifierHelper.parse(morphTypeStr));
                 //?}
             }
@@ -215,6 +272,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
             }
             else {
                 LifeSeriesClient.invisiblePlayers.put(uuid, number);
+                InvisibilityClient.onInvisible(uuid);
             }
         });
         SimplePackets.ACTIVE_WILDCARDS.setClientReceive(payload -> {
@@ -237,6 +295,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
             LifeSeriesClient.SPIRIT_HUD_STATE = payload.value();
             LifeSeriesClient.SPIRIT_HUD_UPDATED_AT = System.currentTimeMillis();
         });
+        SimplePackets.ABILITY_GAIN_MESSAGE.setClientReceive(payload -> AbilitiesClient.onAbilityGainMessagePacket(payload.value()));
         SimplePackets.TEAM_NAME.setClientReceive(payload -> LifeSeriesClient.teamName = payload.value());
         SimplePackets.TEAM_COLOR.setClientReceive(payload -> LifeSeriesClient.teamColor = payload.value());
         SimplePackets.CURRENT_SEASON.setClientReceive(payload -> {
@@ -260,8 +319,8 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
                 totemItem = AnimationUtils.getSecretLifeTotemItem(payload.value().equalsIgnoreCase("task_red"));
             }
             //? if <= 26.2 {
-            //Minecraft.getInstance().gameRenderer.displayItemActivation(totemItem);
-            //?} else {
+            /*Minecraft.getInstance().gameRenderer.displayItemActivation(totemItem);
+            *///?} else {
             Minecraft.getInstance().player.displayItemActivation(totemItem);
             //?}
         });
@@ -284,11 +343,19 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         SimplePackets.ANIMAL_DISGUISE_ARMOR.setClientReceive(payload -> Morph.showArmor = payload.value());
         SimplePackets.ANIMAL_DISGUISE_HANDS.setClientReceive(payload -> Morph.showHandItems = payload.value());
         SimplePackets.NICELIFE_DISABLE_SNOW.setClientReceive(payload -> LifeSeriesClient.NICELIFE_DISABLE_SNOW = payload.value());
-        SimplePackets.SERVER_MINIMAL_ARMOR.setClientReceive(payload -> LifeSeriesClient.SERVER_MINIMAL_ARMOR = payload.value());
+        SimplePackets.SERVER_MINIMAL_ARMOR.setClientReceive(payload -> {
+            boolean newValue = payload.value();
+            if (!LifeSeriesClient.RECEIVED_SERVER_MINIMAL_ARMOR || LifeSeriesClient.SERVER_MINIMAL_ARMOR != newValue) {
+                LifeSeriesClient.SERVER_MINIMAL_ARMOR = newValue;
+                LifeSeriesClient.RECEIVED_SERVER_MINIMAL_ARMOR = true;
+                LifeSeriesResourcePacks.checkClientPacks();
+            }
+        });
         SimplePackets.SNOWY_NETHER.setClientReceive(payload -> {
             boolean newValue = payload.value();
-            if (LifeSeriesClient.NICELIFE_SNOWY_NETHER != newValue) {
+            if (!LifeSeriesClient.RECEIVED_SNOWY_NETHER || LifeSeriesClient.NICELIFE_SNOWY_NETHER != newValue) {
                 LifeSeriesClient.NICELIFE_SNOWY_NETHER = newValue;
+                LifeSeriesClient.RECEIVED_SNOWY_NETHER = true;
                 LifeSeriesResourcePacks.checkClientPacks();
             }
         });
@@ -311,10 +378,11 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
         SimplePackets.MIC_MUTED.setClientReceive(payload -> {
             if (CompatibilityManager.voicechatLoaded()) {
-                VoicechatClient.setMuted(payload.value());
+                VoicechatClient.setServerMuted(payload.value());
             }
         });
         SimplePackets.ADMIN_INFO.setClientReceive(payload -> LifeSeriesClient.isAdmin = payload.value());
+        SimplePackets.BOOGEYMAN_HEARTBEAT.setClientReceive(payload -> LifeSeriesClient.BOOGEYMAN_HEARTBEAT = payload.value());
         SimplePackets.TRIPLE_JUMP.setClientReceive(payload -> LifeSeriesClient.tripleJumpActive = payload.value());
         SimplePackets.MOD_DISABLED.setClientReceive(payload -> LifeSeriesClient.modDisabledServerSide = payload.value());
 
@@ -441,6 +509,9 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         else if (customPacketPayload instanceof LifeSkinsTexturePayload payload) {
             client.execute(() -> LifeSkinsClient.handleTexture(payload.skinName(), payload.teamName(), payload.slim(), payload.textureData()));
         }
+        else if (customPacketPayload instanceof InBetweenMemoryPayload payload) {
+            client.execute(() -> InBetweenMemoryCache.onFilePartPayload(payload.hash(), payload.totalSize(), payload.offset(), payload.data()));
+        }
         else {
             return false;
         }
@@ -452,8 +523,8 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         LifeSeriesClient.sideTitle = payload.text();
         Minecraft client = Minecraft.getInstance();
         //? if <= 26.2 {
-        //if (client.gui instanceof GuiAccessor hudAccessor) {
-        //?} else {
+        /*if (client.gui instanceof GuiAccessor hudAccessor) {
+        *///?} else {
         if (client.gui.hud instanceof GuiAccessor hudAccessor) {
         //?}
             TextHud.sideTitleRemainTicks = hudAccessor.ls$titleFadeInTicks() + hudAccessor.ls$titleStayTicks() + hudAccessor.ls$titleFadeOutTicks();
@@ -507,8 +578,8 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
                 responseBuf.writeInt(LifeSeriesNetworkHandlerServer.OLD_PRELOGIN_TRANSACTION_ID);
 
                 //? if <= 1.20 {
-                //return OptionalEventReturn.of(new ServerboundCustomQueryPacket(packet.getTransactionId(), responseBuf));
-                //?} else {
+                /*return OptionalEventReturn.of(new ServerboundCustomQueryPacket(packet.getTransactionId(), responseBuf));
+                *///?} else {
                 CustomQueryPacket answerPayload = new CustomQueryPacket(responseBuf);
                 return OptionalEventReturn.of(new ServerboundCustomQueryAnswerPacket(packet.transactionId(), answerPayload));
                 //?}

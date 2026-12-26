@@ -555,7 +555,7 @@ public class DungeonMaster extends Superpower {
         }
 
         bodyYaw = approachAngle(bodyYaw, desiredBody, moving || target != null ? 12 : 4);
-        float headOffset = net.minecraft.util.Mth.clamp(
+        float headOffset = net.mat0u5.lifeseries.utils.other.OtherUtils.clamp(
                 net.minecraft.util.Mth.wrapDegrees(desiredHead - bodyYaw), -60f, 60f);
         companion.setYRot(bodyYaw);
         companion.setYBodyRot(bodyYaw);
@@ -569,12 +569,12 @@ public class DungeonMaster extends Superpower {
     }
 
     private static float lookPitch(Vec3 direction) {
-        return net.minecraft.util.Mth.clamp((float) -Math.toDegrees(
+        return net.mat0u5.lifeseries.utils.other.OtherUtils.clamp((float) -Math.toDegrees(
                 Math.atan2(direction.y, Math.hypot(direction.x, direction.z))), -45f, 45f);
     }
 
     private static float approachAngle(float from, float to, float maxStep) {
-        return from + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(to - from), -maxStep, maxStep);
+        return from + net.mat0u5.lifeseries.utils.other.OtherUtils.clamp(net.minecraft.util.Mth.wrapDegrees(to - from), -maxStep, maxStep);
     }
 
     private void followOwner(ServerPlayer player, ServerLevel level) {

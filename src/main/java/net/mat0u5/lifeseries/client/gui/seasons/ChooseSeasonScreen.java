@@ -29,7 +29,7 @@ public class ChooseSeasonScreen extends DefaultScreen {
     private List<SeasonRegion> seasonRegions = new ArrayList<>();
 
     public ChooseSeasonScreen(boolean hasSelectedBefore) {
-        super(Component.literal("Choose Season Screen"), 320, 185);
+        super(Component.literal("Choose Season Screen"), 360, 185);
         this.hasSelectedBefore = hasSelectedBefore;
     }
 
@@ -128,8 +128,8 @@ public class ChooseSeasonScreen extends DefaultScreen {
             }
         }
         //? if <= 1.21.6 {
-        //return super.mouseClicked(mouseX, mouseY, button);
-        //?} else {
+        /*return super.mouseClicked(mouseX, mouseY, button);
+        *///?} else {
         return super.mouseClicked(click, doubled);
         //?}
     }
