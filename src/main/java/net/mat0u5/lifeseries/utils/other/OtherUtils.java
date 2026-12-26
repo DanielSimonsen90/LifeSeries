@@ -6,6 +6,8 @@ import net.mat0u5.lifeseries.events.Events;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.other.Time;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -14,6 +16,12 @@ import static net.mat0u5.matlib.MatLib.server;
 
 //? if >= 1.20.3
 import net.minecraft.server.ServerTickRateManager;
+
+//? if <= 1.20.3 {
+/*import net.minecraft.world.item.ArmorItem;
+ *///?} else {
+import net.minecraft.tags.ItemTags;
+//?}
 
 public class OtherUtils extends net.mat0u5.matlib.utils.other.OtherUtils {
 
@@ -39,6 +47,7 @@ public class OtherUtils extends net.mat0u5.matlib.utils.other.OtherUtils {
         }catch(Exception e) {}
         return null;
     }
+
     public static String formatTimeArgumentFromSeconds(int totalSeconds) {
         if (totalSeconds == 0) {
             return "0";
@@ -82,7 +91,11 @@ public class OtherUtils extends net.mat0u5.matlib.utils.other.OtherUtils {
 
         if (frozen) {
             if (serverTickRateManager.isSprinting()) {
-                serverTickRateManager.stopSprinting();
+                //? if <= 26.3 {
+                /*serverTickRateManager.stopSprinting();
+                *///?} else {
+                serverTickRateManager.stopSprinting(null);
+                //?}
             }
 
             if (serverTickRateManager.isSteppingForward()) {
@@ -101,4 +114,17 @@ public class OtherUtils extends net.mat0u5.matlib.utils.other.OtherUtils {
         //?}
     }
 
+
+    public static boolean isArmorSlot(EquipmentSlot slot) {
+        return slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+    }
+
+    public static boolean isHelmet(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        //? if <= 1.20.3 {
+        /*return stack.getItem() instanceof ArmorItem armorItem && armorItem.getEquipmentSlot() == EquipmentSlot.HEAD;
+         *///?} else {
+        return stack.is(ItemTags.HEAD_ARMOR);
+        //?}
+    }
 }

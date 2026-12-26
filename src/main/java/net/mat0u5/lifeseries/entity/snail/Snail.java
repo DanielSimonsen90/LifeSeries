@@ -75,18 +75,19 @@ public class Snail extends Monster {
     public SnailSounds sounds = new SnailSounds(this);
     public SnailPathfinding pathfinding = new SnailPathfinding(this);
     public SnailClientData clientData = new SnailClientData(this);
+    public boolean standStill = false;
 
     public Snail(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
         //? if <= 26.2 {
-        //this.setInvulnerable(true);
-        //?} else {
+        /*this.setInvulnerable(true);
+        *///?} else {
         this.setPermanentlyInvulnerable(true);
         //?}
         setPersistenceRequired();
         //? if <= 1.20.3 {
-        //this.setMaxUpStep(1.2F);
-        //?}
+        /*this.setMaxUpStep(1.2F);
+        *///?}
         if (!level.isClientSide()) {
             this.setSnailFlying(true);
             this.pathfinding.updateNavigation();
@@ -138,6 +139,15 @@ public class Snail extends Monster {
         serverData.tick();
         clientData.tick();
         super.tick();
+    }
+
+    @Override
+    public void travel(Vec3 input) {
+        if (isStandingStill()) {
+            input = Vec3.ZERO;
+            setDeltaMovement(getDeltaMovement().multiply(0.5, isSnailFlying() ? 0.5 : 1, 0.5));
+        }
+        super.travel(input);
     }
 
     public boolean isPaused() {
@@ -374,6 +384,9 @@ public class Snail extends Monster {
         this.entityData.set(playerDead, value);
     }
 
+    public boolean isStandingStill() {
+        return standStill && isSnailAttacking();
+    }
     public boolean isSnailAttacking() {
         return this.entityData.get(attacking);
     }

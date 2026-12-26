@@ -19,11 +19,12 @@ public class Registries {
 	public static void register() {
 		MobRegistry.registerMobs();
 		ParticleRegistry.registerParticles();
+		EffectRegistry.registerEffects();
 		registerEvents();
 		registerCommands();
 		//? if <= 1.20.2 {
-		//registerCustomResourcepack();
-		//?}
+		/*registerCustomResourcepack();
+		*///?}
 		Season.registerEvents();
 		SecretLife.registerSecretLifeEvents();
 		Blacklist.registerEvents();
@@ -48,6 +49,7 @@ public class Registries {
 		ServerPlayerEvents.CLICK_BLOCK.register(Events::onBlockUse);
 		ServerPlayerEvents.ITEM_USE.register(Events::onItemUse);
 		ServerPlayerEvents.CLICK_ENTITY.register(Events::onRightClickEntity);
+		ServerPlayerEvents.PRE_DEATH.register(Events::onPlayerPreDeath);
 		CommonPlayerEvents.ATTACK_ENTITY.register(Events::onAttackEntity);
 		CommonPlayerEvents.UPDATE_INVENTORY.register(Events::onUpdatedInventory);
 	}

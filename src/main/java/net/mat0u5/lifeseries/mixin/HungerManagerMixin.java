@@ -4,6 +4,7 @@ import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SaturationAbility;
 import net.mat0u5.lifeseries.utils.interfaces.IHungerManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.food.FoodData;
@@ -27,6 +28,8 @@ public class HungerManagerMixin implements IHungerManager {
     private int foodLevel;
     @Shadow
     private float saturationLevel;
+    @Shadow
+    private int tickTimer;
 
     @Unique
     private ServerPlayer ls$player;
@@ -80,11 +83,12 @@ public class HungerManagerMixin implements IHungerManager {
 
     @Inject(method = "tick", at = @At("TAIL"))
     //? if <= 1.21 {
-    //private void updateTail(Player player, CallbackInfo ci) {
-    //?} else {
+    /*private void updateTail(Player player, CallbackInfo ci) {
+    *///?} else {
     private void updateTail(ServerPlayer player, CallbackInfo ci) {
     //?}
         if (LifeSeries.isClientOrDisabled()) return;
+        if (ls$player != null) tickTimer = SaturationAbility.modifyTickTimer(ls$player, foodLevel, tickTimer);
         if (ls$prevFoodLevel != foodLevel || ls$prevSaturationLevel != saturationLevel) {
             ls$emitUpdate();
         }

@@ -3,7 +3,10 @@ package net.mat0u5.lifeseries.entity.triviabot.server;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.entity.PlayerBoundEntity;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
+import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
@@ -62,7 +65,9 @@ public class TriviaBotServerData implements PlayerBoundEntity {
 
     public void tick() {
         if (bot.level().isClientSide()) return;
+        if (bot.isRemoved()) return;
         bot.setSantaBot(LifeSeries.isSeason(Seasons.NICE_LIFE));
+        bot.setInBetweenBot(LifeSeries.isSeason(Seasons.FINAL_LIFE));
         if (despawnChecks()) return;
         bot.pathfinding.tick();
         bot.triviaHandler.tick();
@@ -94,6 +99,17 @@ public class TriviaBotServerData implements PlayerBoundEntity {
                     return true;
                 }
             }
+            else if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+                if (!InBetweenManager.isInInBetween(player)) {
+                    if (player != null) SimplePackets.STOP_TRIVIA_SOUNDS.sendToClient(player);
+                    despawn();
+                    return true;
+                }
+                if (!InBetweenTriviaManager.bots.containsValue(bot)) {
+                    despawn();
+                    return true;
+                }
+            }
             else {
                 despawn();
                 return true;
@@ -116,8 +132,8 @@ public class TriviaBotServerData implements PlayerBoundEntity {
     public void chunkLoading() {
         if (bot.level() instanceof ServerLevel level) {
             //? if <= 1.21.4 {
-            //level.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(bot.blockPosition()), 2, bot.blockPosition());
-            //?} else {
+            /*level.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(bot.blockPosition()), 2, bot.blockPosition());
+            *///?} else {
             level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, LevelUtils.chunkPosFromBlockPos(bot.blockPosition()), 2);
             //?}
         }
@@ -125,12 +141,13 @@ public class TriviaBotServerData implements PlayerBoundEntity {
 
     public void despawn() {
         if (getBoundPlayerUUID() != null) {
-            TriviaWildcard.bots.remove(getBoundPlayerUUID());
+            TriviaWildcard.bots.remove(getBoundPlayerUUID(), bot);
+            InBetweenTriviaManager.bots.remove(getBoundPlayerUUID(), bot); // Only if a newer bot didn't replace it
         }
         if (!bot.level().isClientSide()) {
             //? if <= 1.21 {
-            //bot.kill();
-            //?} else {
+            /*bot.kill();
+            *///?} else {
             bot.kill((ServerLevel) bot.level());
              //?}
         }

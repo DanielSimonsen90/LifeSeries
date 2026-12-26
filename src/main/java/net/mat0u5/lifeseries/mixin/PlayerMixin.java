@@ -2,20 +2,25 @@ package net.mat0u5.lifeseries.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
+import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Superspeed;
-import net.mat0u5.lifeseries.seasons.util.WatcherManager;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayerUsername;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.lifeseries.utils.player.NicknameManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
@@ -30,8 +35,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
 
 //? if <= 1.20.5 {
-//import net.minecraft.world.item.enchantment.FrostWalkerEnchantment;
-//?} else {
+/*import net.minecraft.world.item.enchantment.FrostWalkerEnchantment;
+*///?} else {
 import net.minecraft.core.Vec3i;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
@@ -49,15 +54,23 @@ import net.minecraft.world.level.gamerules.GameRule;
 /*import net.mat0u5.lifeseries.seasons.season.wildlife.morph.MorphComponent;
 import net.mat0u5.lifeseries.seasons.season.wildlife.morph.MorphManager;
 import net.minecraft.world.entity.EntityDimensions;
-import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.EntityType;
+*///?}
+
+//? if <= 26.3 {
+/*import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
+import net.mat0u5.lifeseries.seasons.util.WatcherManager;
 *///?}
 
 @Mixin(value = Player.class, priority = 1)
 @MixinEnvironment(type = MixinEnvironment.Env.MAIN)
 public abstract class PlayerMixin implements IPlayerUsername {
 
-    @Inject(method = "isHurt", at = @At("HEAD"), cancellable = true)
+    /**
+     * In {@link LivingEntityMixin} for <= 26.3
+     */
+    //? if <= 26.3 {
+    /*@Inject(method = "isHurt", at = @At("HEAD"), cancellable = true)
     private void canFoodHeal(CallbackInfoReturnable<Boolean> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
         if (currentSeason instanceof DoubleLife doubleLife)  {
@@ -68,7 +81,22 @@ public abstract class PlayerMixin implements IPlayerUsername {
                 doubleLife.canFoodHeal(serverPlayer, cir);
             }
         }
+        if (currentSeason instanceof FinalLife && (Object) this instanceof ServerPlayer serverPlayer && SummonAbility.preventsFoodHeal(serverPlayer)) {
+            cir.setReturnValue(false);
+        }
     }
+
+    @WrapOperation(method = "actuallyHurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setHealth(F)V"))
+    private void preventHealthLoss(Player player, float health, Operation<Void> original, @Local(argsOnly = true) DamageSource source) {
+        if (!LifeSeries.isClientOrDisabled() && currentSeason instanceof FinalLife && player instanceof ServerPlayer serverPlayer) {
+            if (health < player.getHealth() && AbilityManager.preventHealthLoss(serverPlayer, source, health)) {
+                return;
+            }
+        }
+        original.call(player, health);
+    }
+    *///?}
+
     //? if <= 1.20.3 {
     /*@Inject(method = "getStandingEyeHeight", at = @At("HEAD"), cancellable = true)
     public void getBaseDimensions(Pose pose, EntityDimensions entityDimensions, CallbackInfoReturnable<Float> cir) {
@@ -87,8 +115,8 @@ public abstract class PlayerMixin implements IPlayerUsername {
 
     //? if <= 1.21.6 {
     /*//? if <= 1.20.3 {
-    //@Inject(method = "getDimensions", at = @At("HEAD"), cancellable = true)
-    //?} else {
+    /^@Inject(method = "getDimensions", at = @At("HEAD"), cancellable = true)
+    ^///?} else {
     @Inject(method = "getDefaultDimensions", at = @At("HEAD"), cancellable = true)
     //?}
     public void getBaseDimensions(Pose pose, CallbackInfoReturnable<EntityDimensions> cir) {
@@ -105,6 +133,21 @@ public abstract class PlayerMixin implements IPlayerUsername {
         }
     }
     *///?}
+
+    @Inject(method = "updatePlayerPose", at = @At("HEAD"), cancellable = true)
+    private void keepPose(CallbackInfo ci) {
+        if (SummonAbility.isBeingSummoned((Player) (Object) this)) ci.cancel();
+    }
+
+    @Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
+    private void noDamageLanding(CallbackInfoReturnable<Boolean> cir) {
+        if (SummonAbility.preventsFallDamage((Player) (Object) this)) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "isImmobile", at = @At("HEAD"), cancellable = true)
+    private void makeImmpbile(CallbackInfoReturnable<Boolean> cir) {
+        if (SummonAbility.isBeingSummoned((Player) (Object) this)) cir.setReturnValue(true);
+    }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void updateHitbox(CallbackInfo ci) {
@@ -129,8 +172,8 @@ public abstract class PlayerMixin implements IPlayerUsername {
         if (!SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPERSPEED)) return;
 
         //? if <= 1.20.5 {
-        //FrostWalkerEnchantment.onEntityMoved(entity, entity.level(), entity.blockPosition(), Superspeed.FROST_WALKER_LEVEL.get());
-        //?} else {
+        /*FrostWalkerEnchantment.onEntityMoved(entity, entity.level(), entity.blockPosition(), Superspeed.FROST_WALKER_LEVEL.get());
+        *///?} else {
         ls$frostWalker.apply(((IPlayer) player).ls$getServerLevel(), Superspeed.FROST_WALKER_LEVEL.get(), null, player, player.position());
         //?}
     }

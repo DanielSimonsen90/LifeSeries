@@ -94,6 +94,11 @@ public class DoubleLife extends Season {
     }
 
     @Override
+    public void onConfigFilesReset() {
+        soulmateConfig = getSoulmateConfig();
+    }
+
+    @Override
     public BoogeymanManager createBoogeymanManager() {
         return new DoubleLifeBoogeymanManager();
     }
@@ -184,8 +189,8 @@ public class DoubleLife extends Season {
     public void removeSoulmateTags() {
         for (ServerPlayer player : PlayerUtils.getAllPlayers()) {
             //? if <= 1.21.11 {
-            //List<String> tagsCopy = new ArrayList<>(player.getTags());
-            //?} else {
+            /*List<String> tagsCopy = new ArrayList<>(player.getTags());
+            *///?} else {
             List<String> tagsCopy = new ArrayList<>(player.entityTags());
             //?}
             for (String tag : tagsCopy) {
@@ -582,27 +587,36 @@ public class DoubleLife extends Season {
         if (SOULBOUND_INVENTORIES.get() && server != null && !keepInventory) {
             soulmate.getInventory().clearContent();
         }
+        killSoulmate(player, soulmate);
 
+        TaskScheduler.scheduleTask(1, this::checkForEnding);
+    }
+
+    public static void killSoulmate(ServerPlayer player, ServerPlayer soulmate) {
         //? if <=1.21 {
         /*DamageSource damageSource = new DamageSource( soulmate.level().registryAccess()
                 .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(SOULMATE_DAMAGE));
         soulmate.setLastHurtByMob(player);
         soulmate.setLastHurtByPlayer(player);
+        boolean invulnerable = soulmate.isInvulnerableTo(damageSource);
         soulmate.hurt(damageSource, 1000);
          *///?} else {
         DamageSource damageSource = new DamageSource( ((IPlayer) soulmate).ls$getServerLevel().registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SOULMATE_DAMAGE));
         soulmate.setLastHurtByMob(player);
         //? if <= 1.21.4 {
-        //soulmate.setLastHurtByPlayer(player);
-        //?} else {
+        /*soulmate.setLastHurtByPlayer(player);
+        *///?} else {
         soulmate.setLastHurtByPlayer(player, 100);
         //?}
+        boolean invulnerable = soulmate.isInvulnerableTo(((IPlayer) soulmate).ls$getServerLevel(), damageSource);
         soulmate.hurtServer(((IPlayer) soulmate).ls$getServerLevel(), damageSource, 1000);
         //?}
-
-
-        TaskScheduler.scheduleTask(1, this::checkForEnding);
+        if (invulnerable && soulmate.isAlive()) {
+            soulmate.getCombatTracker().recordDamage(damageSource, soulmate.getHealth());
+            soulmate.setHealth(0);
+            soulmate.die(damageSource);
+        }
     }
 
     public void syncAllPlayers() {

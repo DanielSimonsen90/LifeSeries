@@ -32,8 +32,8 @@ public class DoubleLifeConfig extends SeasonConfig {
             "fire_aspect",
             "knockback",
             //? if <= 1.20.3 {
-            //"sweeping",
-            //?} else {
+            /*"sweeping",
+            *///?} else {
             "sweeping_edge",
             //?}
 
@@ -105,6 +105,7 @@ public class DoubleLifeConfig extends SeasonConfig {
             .description("Controls whether soulmates can hit each other.")
             .group("season");
     public final ConfigurableValue<Double> SOULMATES_ASSIGN_MINUTE = ConfigurableValue.register(this, "soulmates_assign_time", 1.0, ConfigTypes.MINUTES)
+            .bounded(0.0, null)
             .name("Soulmates Assign Time")
             .description("How many minutes after the session starts the soulmates get assigned.")
             .group("season");
@@ -119,8 +120,8 @@ public class DoubleLifeConfig extends SeasonConfig {
         removeEntry(NO_SEASON_SPECIFIC);
         removeEntry(DEATH_TITLE_MATCH_DEATH_MESSAGE);
         //? if < 1.21.6 {
-        //removeEntry(SOULMATE_LOCATOR_BAR);
-        //?}
+        /*removeEntry(SOULMATE_LOCATOR_BAR);
+        *///?}
 
         ENABLE_START_TELEPORT.defaultValue(true);
         CUSTOM_ENCHANTER_ALGORITHM.defaultValue(true);

@@ -247,6 +247,8 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 				"discord_url" to prop("mod.discord_url"),
 				"dependencies" to dependencies
 			)
+			inputs.properties(props)
+			inputs.property("breaks", breaks)
 
 			when {
 				isFabric -> {
@@ -568,7 +570,8 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			replace ("net.minecraft.world.entity.monster.WitherSkeleton", "net.minecraft.world.entity.monster.skeleton.WitherSkeleton")
 			replace ("net.minecraft.world.entity.animal.horse.TraderLlama", "net.minecraft.world.entity.animal.equine.TraderLlama")
 			replace ("net.minecraft.world.entity.npc.WanderingTrader;", "net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;")
-	
+			replace ("net.minecraft.world.entity.projectile.AbstractArrow;", "net.minecraft.world.entity.projectile.arrow.AbstractArrow;")
+
 			replace ("GameRules.RULE_DAYLIGHT", "GameRules.ADVANCE_TIME")
 			replace ("GameRules.RULE_KEEPINVENTORY", "GameRules.KEEP_INVENTORY")
 			replace ("GameRules.RULE_ANNOUNCE_ADVANCEMENTS", "GameRules.SHOW_ADVANCEMENT_MESSAGES")
@@ -579,7 +582,6 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		}
 		stonecutter.replacements.string(stonecutter.eval(stonecutter.current.version, ">=26.1"), "!renames_26_1") {
 			replace ("GuiGraphics", "GuiGraphicsExtractor")
-			replace (".renderItem(", ".item(")
 			replace ("renderEntityInInventoryFollowsMouse(", "extractEntityInInventoryFollowsMouse(")
 			replace ("ClientCommandManager.argument", "ClientCommands.argument")
 			replace ("ClientCommandManager.literal", "ClientCommands.literal")
@@ -596,6 +598,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		}
 		stonecutter.replacements.string(stonecutter.eval(stonecutter.current.version, ">=26.1"), "renames_26_1_volatile") {
 			replace ("render(", "extractRenderState(")
+			replace (".renderItem(", ".item(")
 			replace ("renderListItems(", "extractListItems(")
 			replace ("renderContent(", "extractContent(")
 			replace ("renderBackground(", "extractBackground(")
@@ -606,8 +609,29 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			replace ("EntityType.", "EntityTypes.")
 			replace ("EntityType.Builder", "EntityType.Builder")
 		}
-		stonecutter.replacements.string(stonecutter.eval(stonecutter.current.version, ">=26.3"), "!renames_26_3") {
+		stonecutter.replacements.string(stonecutter.eval(stonecutter.current.version, "=26.3"), "!renames_26_3_exact") {
 			replace ("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
+		}
+		stonecutter.replacements.string(stonecutter.eval(stonecutter.current.version, ">=26.4"), "!renames_26_4") {
+			replace ("net.minecraft.client.renderer.RenderPipelines", "net.minecraft.client.renderer.pipeline.RenderPipelines")
+		}
+
+		val is26_4 = stonecutter.eval(stonecutter.current.version, ">=26.4")
+		val isPre26_1 = stonecutter.eval(stonecutter.current.version, "<26.1")
+		val isPre1_20_2 = stonecutter.eval(stonecutter.current.version, "<=1.20")
+		stonecutter.replacements.string(is26_4, "renames_26_4_volatile") {
+			fun replaceSignature(legacy: String, pre26_4: String, modern: String) {
+				if (is26_4) {
+					replace (legacy, modern)
+					replace (pre26_4, modern)
+				}
+				else replace (if (isPre26_1) legacy else pre26_4, modern)
+			}
+			replaceSignature("render(GuiGraphics context, int mouseX, int mouseY, float tickDelta)", "extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta)", "extractRenderState(GuiGraphicsExtractor context)")
+			replaceSignature(if (isPre1_20_2) "renderBackground(GuiGraphics context)" else "renderBackground(GuiGraphics context, int mouseX, int mouseY, float tickDelta)", "extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta)", "extractBackground(GuiGraphicsExtractor context)")
+			replaceSignature("renderListItems(GuiGraphics context, int mouseX, int mouseY, float tickDelta)", "extractListItems(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta)", "extractListItems(GuiGraphicsExtractor context)")
+			replaceSignature("renderContent(GuiGraphics context, int mouseX, int mouseY, float tickDelta)", "extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta)", "extractContent(GuiGraphicsExtractor context)")
+			replaceSignature("render(context, mouseX, mouseY, tickDelta)", "extractRenderState(context, mouseX, mouseY, tickDelta)", "extractRenderState(context)")
 		}
 	}
 }

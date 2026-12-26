@@ -79,6 +79,9 @@ public class NiceLife extends Season {
     public static boolean reachedSunset = false;
     public static boolean reachedPreSunset = false;
     public static boolean redWinter = false;
+    public static final Vec3 RED_WINTER_SKY = new Vec3(15, -140, -255);
+    public static final Vec3 RED_WINTER_FOG = new Vec3(40, -104, -163);
+    public static final Vec3 RED_WINTER_CLOUDS = new Vec3(-255, -255, -255);
     public static Time naughtyListGlowTimeInterval = Time.seconds(60);
     public static Time naughtyListGlowTime = Time.seconds(5);
     public static Time timePassed = Time.zero();
@@ -102,6 +105,11 @@ public class NiceLife extends Season {
     }
 
     @Override
+    public void onConfigFilesReset() {
+        NiceLifeTriviaManager.clearUsedQuestionConfig();
+    }
+
+    @Override
     public void switchOutOfSeason(Seasons changedTo) {
         super.switchOutOfSeason(changedTo);
         if (server == null) return;
@@ -113,8 +121,8 @@ public class NiceLife extends Season {
         Season.setCloudColor(null, false);
         ServerLevel overworld = server.overworld();
         //? if <= 1.21.11 {
-        //overworld.setWeatherParameters(96000, 0, false, false);
-        //?} else {
+        /*overworld.setWeatherParameters(96000, 0, false, false);
+        *///?} else {
         server.setWeatherParameters(96000, 0, false, false);
          //?}
     }
@@ -170,8 +178,8 @@ public class NiceLife extends Season {
         }
         ServerLevel overworld = server.overworld();
         //? if <= 1.21.11 {
-        //overworld.setWeatherParameters(DISABLE_SNOW?1000:0, DISABLE_SNOW?0:1000, !DISABLE_SNOW, false);
-        //?} else {
+        /*overworld.setWeatherParameters(DISABLE_SNOW?1000:0, DISABLE_SNOW?0:1000, !DISABLE_SNOW, false);
+        *///?} else {
         server.setWeatherParameters(DISABLE_SNOW?1000:0, DISABLE_SNOW?0:1000, !DISABLE_SNOW, false);
         //?}
 
@@ -192,8 +200,8 @@ public class NiceLife extends Season {
 
         if (triviaCannotStartFor.isSmallerThan(Time.zero())) {
             //? if <= 1.21.9 {
-            //int percentage = overworld.getGameRules().getInt(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
-             //?} else {
+            /*int percentage = overworld.getGameRules().getInt(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+             *///?} else {
             int percentage = overworld.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
             //?}
             if (isMidnight() && currentSession.statusStarted() && areEnoughSleeping(percentage, nonSleepingPlayers)) {
@@ -323,9 +331,9 @@ public class NiceLife extends Season {
             SimplePackets.FAKE_THUNDER.sendToAllClients(7);
         });
         TaskScheduler.scheduleTask(20 + 224, () -> {
-            Season.setSkyColor(new Vec3(15, -140, -255), false);
-            Season.setFogColor(new Vec3(40, -104, -163), false);
-            Season.setCloudColor(new Vec3(-255, -255, -255), true);
+            Season.setSkyColor(RED_WINTER_SKY, false);
+            Season.setFogColor(RED_WINTER_FOG, false);
+            Season.setCloudColor(RED_WINTER_CLOUDS, true);
         });
     }
 
@@ -398,8 +406,8 @@ public class NiceLife extends Season {
     public boolean isTimeBetween(int minTime, int maxTime) {
         if (server == null) return false;
         //? if <= 1.21.11 {
-        //long dayTime = server.overworld().getDayTime() % 24000L;
-        //?} else {
+        /*long dayTime = server.overworld().getDayTime() % 24000L;
+        *///?} else {
         long dayTime = server.overworld().getOverworldClockTime() % 24000L;
         //?}
         return dayTime >= minTime && dayTime <= maxTime;
@@ -465,8 +473,8 @@ public class NiceLife extends Season {
         }
 
         //? if <= 1.21 {
-        //Biome.Precipitation precipitation = biome.getPrecipitationAt(belowPos);
-        //?} else {
+        /*Biome.Precipitation precipitation = biome.getPrecipitationAt(belowPos);
+        *///?} else {
         Biome.Precipitation precipitation = biome.getPrecipitationAt(belowPos, level.getSeaLevel());
          //?}
         if (precipitation != Biome.Precipitation.NONE) {
@@ -495,8 +503,8 @@ public class NiceLife extends Season {
     private static final Set<Block> snowReplacableBlocks = Set.of(
         Blocks.SNOW
         //? if <= 1.20.2 {
-        //,Blocks.GRASS
-        //?} else {
+        /*,Blocks.GRASS
+        *///?} else {
         ,Blocks.SHORT_GRASS
         //?}
         ,Blocks.TALL_GRASS
