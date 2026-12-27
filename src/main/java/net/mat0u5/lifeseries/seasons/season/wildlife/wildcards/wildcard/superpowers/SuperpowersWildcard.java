@@ -8,6 +8,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Mimicry;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.WildcardPower;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Necromancy;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -56,7 +57,7 @@ public class SuperpowersWildcard extends Wildcard {
 
     public static void onTick() {
         Necromancy.tickManuallyRessurectedPlayers();
-        playerSuperpowers.values().forEach(Superpower::tick);
+        playerSuperpowers.values().forEach(power -> { power.tick(); power.tickCooldownSound(); power.tickGuideReminder(); });
     }
 
     public static void resetSuperpower(ServerPlayer player) {
@@ -68,11 +69,17 @@ public class SuperpowersWildcard extends Wildcard {
         playerSuperpowers.remove(uuid);
         Necromancy.checkRessurectedPlayersReset();
         DatapackIntegration.deactivateSuperpower(player);
+        refreshPowerCommands(player);
     }
 
+    public static void refreshPowerCommands(ServerPlayer player) {
+        var server=net.mat0u5.matlib.MatLib.server;
+        if(server!=null) server.getCommands().sendCommands(player);
+    }
     public static void resetAllSuperpowers() {
         playerSuperpowers.values().forEach(Superpower::turnOff);
         playerSuperpowers.clear();
+        PlayerUtils.getAllPlayers().forEach(SuperpowersWildcard::refreshPowerCommands);
         Necromancy.checkRessurectedPlayersReset();
         DatapackIntegration.initSuperpowers();
     }
@@ -102,6 +109,8 @@ public class SuperpowersWildcard extends Wildcard {
             if (instance != null) {
                 playerSuperpowers.put(player.getUUID(), instance);
                 DatapackIntegration.activateSuperpower(player, power);
+                refreshPowerCommands(player);
+                if (instance instanceof WildcardPower rotating) rotating.tick();
             }
         }
         if (!WILDCARD_SUPERPOWERS_DISABLE_INTRO_THEME.get()) {
@@ -118,6 +127,9 @@ public class SuperpowersWildcard extends Wildcard {
 
         List<Superpowers> implemented = new ArrayList<>(Superpowers.getImplemented());
         blacklistedPowers.forEach(implemented::remove);
+        if (!WildLifeConfig.get().WILDCARD_SUPERPOWERS_GARDEN_RANDOM.get()) {
+            implemented.removeIf(Superpowers::isGardenPower);
+        }
         if (CompatibilityManager.voicechatLoaded() && !VoicechatMain.isConnectedToSVC(player.getUUID())) {
             implemented.remove(Superpowers.LISTENING);
         }
@@ -156,7 +168,7 @@ public class SuperpowersWildcard extends Wildcard {
             queue.add(power);
         }
 
-        return queue.get(0);
+        return queue.isEmpty() ? Superpowers.NULL : queue.get(0);
     }
 
     public static void setSuperpower(ServerPlayer player, Superpowers superpower) {
@@ -167,6 +179,8 @@ public class SuperpowersWildcard extends Wildcard {
         if (instance != null) {
             playerSuperpowers.put(player.getUUID(), instance);
             DatapackIntegration.activateSuperpower(player, superpower);
+            refreshPowerCommands(player);
+            if (instance instanceof WildcardPower rotating) rotating.tick();
         }
         if (!WILDCARD_SUPERPOWERS_DISABLE_INTRO_THEME.get()) {
             ModifiableSound.WILDLIFE_SUPERPOWERS.play(player, 0.2f, 1);
@@ -180,7 +194,8 @@ public class SuperpowersWildcard extends Wildcard {
                 Superpower power = playerSuperpowers.get(player.getUUID());
                 Superpower.KeyPressResult result = power.onKeyPressed();
                 if (result == Superpower.KeyPressResult.STOLEN) {
-                    Mimicry.displayStolenPowerActionbar(power, player);
+                    Superpower effective = getSuperpowerInstance(player);
+                    Mimicry.displayStolenPowerActionbar(effective != null ? effective : power, player);
                 }
                 return result;
             }
@@ -199,6 +214,10 @@ public class SuperpowersWildcard extends Wildcard {
     public static boolean hasActivePower(ServerPlayer player, Superpowers superpower) {
         if (!playerSuperpowers.containsKey(player.getUUID())) return false;
         Superpower power = playerSuperpowers.get(player.getUUID());
+        if (power instanceof WildcardPower rotating && superpower != Superpowers.WILDCARD) {
+            Superpower rolled = rotating.getRolledPower();
+            return rolled != null && rolled.getSuperpower() == superpower;
+        }
         if (power instanceof Mimicry mimicry && superpower != Superpowers.MIMICRY) {
             return mimicry.getMimickedPower().getSuperpower() == superpower;
         }
@@ -208,6 +227,10 @@ public class SuperpowersWildcard extends Wildcard {
     public static boolean hasActivatedPower(ServerPlayer player, Superpowers superpower) {
         if (!hasActivePower(player, superpower)) return false;
         Superpower power = playerSuperpowers.get(player.getUUID());
+        if (power instanceof WildcardPower rotating && superpower != Superpowers.WILDCARD) {
+            Superpower rolled = rotating.getRolledPower();
+            return rolled != null && rolled.active;
+        }
         if (power instanceof Mimicry mimicry && superpower != Superpowers.MIMICRY) {
             return mimicry.getMimickedPower().active;
         }
@@ -225,6 +248,9 @@ public class SuperpowersWildcard extends Wildcard {
     public static Superpowers getSuperpower(ServerPlayer player) {
         if (playerSuperpowers.containsKey(player.getUUID())) {
             Superpower power = playerSuperpowers.get(player.getUUID());
+            if (power instanceof WildcardPower rotating && rotating.getRolledPower() != null) {
+                return rotating.getRolledPower().getSuperpower();
+            }
             if (power instanceof Mimicry mimicry) {
                 return mimicry.getMimickedPower().getSuperpower();
             }
@@ -233,10 +259,25 @@ public class SuperpowersWildcard extends Wildcard {
         return Superpowers.NULL;
     }
 
+    /** Stable assignment, even while Wildcard has a different effective power. */
+    @Nullable
+    public static WildcardPower getWildcardAssignment(ServerPlayer player) {
+        Superpower power = playerSuperpowers.get(player.getUUID());
+        return power instanceof WildcardPower rotating ? rotating : null;
+    }
+
+    /** Access the current assigned/rolled ability, but not a temporarily mimicked power. */
+    @Nullable
+    public static Superpower getAssignedSuperpowerInstance(ServerPlayer player) {
+        Superpower assigned = playerSuperpowers.get(player.getUUID());
+        return assigned instanceof WildcardPower rotating ? rotating.getRolledPower() : assigned;
+    }
+
     @Nullable
     public static Superpower getSuperpowerInstance(ServerPlayer player) {
         if (!playerSuperpowers.containsKey(player.getUUID())) return null;
         Superpower power = playerSuperpowers.get(player.getUUID());
+        if (power instanceof WildcardPower rotating) return rotating.getRolledPower() != null ? rotating.getRolledPower() : rotating;
         if (power instanceof Mimicry mimicry) {
             return mimicry.getMimickedPower();
         }

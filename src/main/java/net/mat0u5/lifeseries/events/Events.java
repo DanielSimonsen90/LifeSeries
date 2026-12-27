@@ -128,11 +128,15 @@ public class Events {
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
+            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
+            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
+            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
             TaskScheduler.clearTasks();
         }
     }
 
     public static void onServerStarting(MinecraftServer server) {
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.startServer(server);
     }
 
     public static void onServerStart(MinecraftServer server) {
@@ -147,6 +151,8 @@ public class Events {
     }
 
     public static void onServerTickEnd(MinecraftServer server) {
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverTick(server);
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverTick(server);
         skipNextTickReload = false;
         if (!LifeSeries.isLogicalSide()) return;
         if (LifeSeries.modDisabled()) return;
@@ -159,6 +165,7 @@ public class Events {
         *///?} else {
         boolean gameFrozen = server.tickRateManager().isFrozen();
         //?}
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.tick(server, gameFrozen);
         TaskScheduler.onTick(gameFrozen);
         if (LifeSeries.currentSession != null) {
             LifeSeries.currentSession.tick(server);
@@ -186,6 +193,7 @@ public class Events {
 
     public static EventResult onEntityDropItems(LivingEntity entity, DamageSource source) {
         if (isClientOrDisabled() || isFakePlayer(entity)) return EventResult.PASS;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.isSummon(entity)) return EventResult.DENY;
         return currentSeason.modifyEntityDrops(entity, source);
     }
 
@@ -213,6 +221,8 @@ public class Events {
                 PlayerUtils.updatePlayerInventory(player);
                 return InteractionResult.FAIL;
             }
+            InteractionResult egguh = net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.useBlock(player, serverLevel, hitResult.getBlockPos());
+            if (egguh != InteractionResult.PASS) return egguh;
             if (currentSeason instanceof SecretLife) {
                 SecretKeeper.onBlockUse(player, serverLevel, hitResult);
             }
@@ -253,6 +263,7 @@ public class Events {
         if (!LifeSeries.isLogicalSide()) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.PASS;
         if (InBetweenManager.shouldBlockInteractions(player)) return InteractionResult.FAIL;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.protectedBlock(level, pos)) return InteractionResult.FAIL;
         if (currentSeason instanceof SecretLife && SecretKeeper.preventBlockBreak(player, pos)) {
             return InteractionResult.FAIL;
         }
@@ -270,6 +281,7 @@ public class Events {
                 return InteractionResult.FAIL;
             }
             if (player instanceof ServerPlayer serverPlayer) {
+                if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.isPackage(entity)) return net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.interact(serverPlayer,entity);
                 currentSeason.onRightClickEntity(serverPlayer, level, hand, entity, hitResult);
             }
         } catch(Exception e) {
@@ -285,6 +297,7 @@ public class Events {
             if (InBetweenManager.shouldBlockInteractions(player)) return InteractionResult.FAIL;
             if (ParryAbility.isDiscombobulated(player) || ParryAbility.isParrying(player)) return InteractionResult.FAIL;
             if (player instanceof ServerPlayer serverPlayer) {
+                if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.isPackage(entity)) return InteractionResult.FAIL;
                 currentSeason.onAttackEntity(serverPlayer, serverPlayer.level(), entity);
             }
         } catch(Exception e) {

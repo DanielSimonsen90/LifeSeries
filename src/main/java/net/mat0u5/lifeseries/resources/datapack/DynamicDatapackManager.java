@@ -138,17 +138,46 @@ public class DynamicDatapackManager {
         lootTableErrors.clear();
         try {
             copyTable(server, configTrivia, datapackFolder.resolve(DATAPACK_TABLE_TRIVIA), LOCAL_TABLE_TRIVIA);
-			copyTable(server, configNiceLifeTrivia, datapackFolder.resolve(DATAPACK_TABLE_NICELIFE_TRIVIA), LOCAL_TABLE_NICELIFE_TRIVIA);
-			copyTable(server, configFinalLifeTrivia1, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA1), LOCAL_TABLE_FINALLIFE_TRIVIA1);
-			copyTable(server, configFinalLifeTrivia2, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA2), LOCAL_TABLE_FINALLIFE_TRIVIA2);
-			copyTable(server, configFinalLifeTrivia3, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA3), LOCAL_TABLE_FINALLIFE_TRIVIA3);
+            copyTable(server, configNiceLifeTrivia, datapackFolder.resolve(DATAPACK_TABLE_NICELIFE_TRIVIA), LOCAL_TABLE_NICELIFE_TRIVIA);
+            copyTable(server, configFinalLifeTrivia1, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA1), LOCAL_TABLE_FINALLIFE_TRIVIA1);
+            copyTable(server, configFinalLifeTrivia2, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA2), LOCAL_TABLE_FINALLIFE_TRIVIA2);
+            copyTable(server, configFinalLifeTrivia3, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA3), LOCAL_TABLE_FINALLIFE_TRIVIA3);
             copyTable(server, configTask, datapackFolder.resolve(DATAPACK_TABLE_TASK), LOCAL_TABLE_TASK);
             copyTable(server, configTaskHard, datapackFolder.resolve(DATAPACK_TABLE_TASK_HARD), null);
             copyTable(server, configTaskRed, datapackFolder.resolve(DATAPACK_TABLE_TASK_RED), null);
+            writeTriviaTiers(datapackFolder.resolve(DATAPACK_TABLE_TRIVIA), datapackFolder);
         } catch (Exception e) {
             e.printStackTrace();
             LifeSeries.LOGGER.error("Error copying loot tables: {}", e.getMessage());
         }
+    }
+
+    private static void writeTriviaTiers(Path source, Path datapackFolder) throws java.io.IOException {
+        var original=com.google.gson.JsonParser.parseString(Files.readString(source)).getAsJsonObject();
+        var gson=new com.google.gson.GsonBuilder().setPrettyPrinting().create();
+        for(String tier:java.util.List.of("easy","normal","hard")) {
+            var table=original.deepCopy();
+            var pools=table.getAsJsonArray("pools");
+            for(var pool:pools) {
+                var entries=pool.getAsJsonObject().getAsJsonArray("entries");
+                for(int i=entries.size()-1;i>=0;i--) {
+                    var entry=entries.get(i).getAsJsonObject();
+                    if(!entry.has("name") || !triviaTier(entry.get("name").getAsString()).equals(tier)) entries.remove(i);
+                }
+            }
+            for(int i=pools.size()-1;i>=0;i--) if(pools.get(i).getAsJsonObject().getAsJsonArray("entries").isEmpty()) pools.remove(i);
+            Files.writeString(datapackFolder.resolve(DATAPACK_LOOTTABLE+"/trivia_reward_loottable_"+tier+".json"),gson.toJson(table));
+        }
+    }
+
+    public static String triviaTier(String name) {
+        return switch(name) {
+            case "minecraft:powered_rail","minecraft:golden_carrot","minecraft:wind_charge","minecraft:pufferfish_bucket",
+                 "minecraft:iron_block","minecraft:sculk_sensor","minecraft:sculk_shrieker","minecraft:arrow","minecraft:poisonous_potato" -> "easy";
+            case "minecraft:netherite_chestplate","minecraft:netherite_leggings","minecraft:netherite_boots",
+                 "minecraft:mace","minecraft:trident","minecraft:end_crystal" -> "hard";
+            default -> "normal";
+        };
     }
 
     private static void copyTable(MinecraftServer server, File config, Path target, String bundledTable) throws IOException {

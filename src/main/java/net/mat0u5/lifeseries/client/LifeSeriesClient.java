@@ -35,9 +35,16 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     public static Seasons clientCurrentSeason = LifeSeries.DEFAULT_SEASON;
     public static SessionStatus clientSessionStatus = SessionStatus.NOT_STARTED;
     public static List<Wildcards> clientActiveWildcards = new ArrayList<>();
+    public static boolean dungeonPhase = false;
     public static long TIME_DILATION_TIMESTAMP = 0;
-    public static long SUPERPOWER_COOLDOWN_TIMESTAMP = 0;
-    public static long MIMICRY_COOLDOWN_TIMESTAMP = 0;
+    public static long SUPERPOWER_COOLDOWN_REMAINING_MS = 0;
+    public static String WILDCARD_POWER_HUD_STATE = "";
+    public static String GARDEN_BOOGEYMAN_HUD_STATE = "";
+    public static String EVACUATION_HUD_STATE = "";
+    public static long EVACUATION_HUD_UPDATED_AT = 0;
+    public static String SPIRIT_HUD_STATE = "";
+    public static long SPIRIT_HUD_UPDATED_AT = 0;
+    public static long MIMICRY_COOLDOWN_REMAINING_MS = 0;
     public static long CURSE_SLIDING = 0;
     public static boolean NICELIFE_SNOWY_NETHER = true;
     public static boolean NICELIFE_DISABLE_SNOW = false;
@@ -136,6 +143,12 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     }
 
     @Override
+    public boolean isDungeonPhasing(net.minecraft.world.entity.player.Player player) {
+        return dungeonPhase && player == net.minecraft.client.Minecraft.getInstance().player
+                && clientCurrentSeason == Seasons.WILD_LIFE && !modDisabledServerSide && player.isAlive();
+    }
+
+    @Override
     public boolean isReplay() {
         return isReplay;
     }
@@ -182,9 +195,16 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
         clientCurrentSeason = Seasons.UNASSIGNED;
         clientSessionStatus = SessionStatus.NOT_STARTED;
         clientActiveWildcards = new ArrayList<>();
+        dungeonPhase = false;
         TIME_DILATION_TIMESTAMP = 0;
-        SUPERPOWER_COOLDOWN_TIMESTAMP = 0;
-        MIMICRY_COOLDOWN_TIMESTAMP = 0;
+        SUPERPOWER_COOLDOWN_REMAINING_MS = 0;
+        WILDCARD_POWER_HUD_STATE = "";
+        GARDEN_BOOGEYMAN_HUD_STATE = "";
+        EVACUATION_HUD_STATE = "";
+        EVACUATION_HUD_UPDATED_AT = 0;
+        SPIRIT_HUD_STATE = "";
+        SPIRIT_HUD_UPDATED_AT = 0;
+        MIMICRY_COOLDOWN_REMAINING_MS = 0;
         CURSE_SLIDING = 0;
         NICELIFE_SNOWY_NETHER = true;
         NICELIFE_DISABLE_SNOW = false;

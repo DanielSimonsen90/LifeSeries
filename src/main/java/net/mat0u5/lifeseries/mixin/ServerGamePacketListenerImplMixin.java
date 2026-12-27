@@ -63,6 +63,16 @@ public class ServerGamePacketListenerImplMixin {
         FinalLifeBoogeymanManager.disguiseBeforeJoin(player);
     }
 
+    // Apply the server-authorized flag before vanilla movement validation;
+    // never disable packet validation globally or change isSpectator().
+    @Inject(method = "handleMovePlayer", at = @At("HEAD"))
+    private void gardenPhaseMovementPacket(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+        if (LifeSeries.isClientOrDisabled()) return;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.phasing(player)) {
+            player.noPhysics = true;
+        }
+    }
+
     @Inject(method = "broadcastChatMessage", at = @At("HEAD"), cancellable = true)
     private void onHandleDecoratedMessage(PlayerChatMessage message, CallbackInfo ci) {
         if (LifeSeries.isClientOrDisabled()) return;

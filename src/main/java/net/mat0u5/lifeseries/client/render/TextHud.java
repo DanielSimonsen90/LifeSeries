@@ -30,11 +30,15 @@ public class TextHud {
         }
 
         if (!LifeSeries.modDisabled()) {
+            EvacuationHud.render(client, context);
             yPos += renderGameNotBroken(client, context, yPos);
             yPos += renderSessionTimer(client, context, yPos);
+            yPos += renderGardenBoogeyman(client, context, yPos);
             yPos += renderLimitedLifeTimer(client, context, yPos);
             yPos += renderMimicryTimer(client, context, yPos);
+            yPos += renderWildcardPower(client, context, yPos);
             yPos += renderSuperpowerCooldown(client, context, yPos);
+            yPos += SpiritHud.render(client, context, yPos);
             yPos += renderTriviaTimer(client, context, yPos);
         }
 
@@ -133,6 +137,11 @@ public class TextHud {
         }
     }
 
+    public static int renderGardenBoogeyman(Minecraft client, GuiGraphicsExtractor context, int y) {
+        if(client.player==null || client.player.isSpectator() || LifeSeriesClient.GARDEN_BOOGEYMAN_HUD_STATE.isEmpty()) return 0;
+        return drawHudText(client,context,Component.literal("Boogeyman curse: "+LifeSeriesClient.GARDEN_BOOGEYMAN_HUD_STATE).withStyle(net.minecraft.ChatFormatting.RED),y);
+    }
+
     public static long lastSessionSeconds = 0;
     public static long sessionSeconds = -1;
     public static boolean sessionSecondChanged = true;
@@ -221,26 +230,26 @@ public class TextHud {
     public static int renderSuperpowerCooldown(Minecraft client, GuiGraphicsExtractor context, int y) {
         if (ClientKeybinds.superpower != null && ClientKeybinds.superpower.isDown()) lastPressedSuperpowerKey = System.currentTimeMillis();
 
-        if (LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP == 0) return 0;
-        long currentMillis = System.currentTimeMillis();
-        if (currentMillis >= LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP) return 0;
-        long millisLeft = roundTime(LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP) - currentMillis;
+        long millisLeft = LifeSeriesClient.SUPERPOWER_COOLDOWN_REMAINING_MS;
+        if (millisLeft <= 0) return 0;
         if (millisLeft > 10000000) return 0;
 
         long pressedAgo = System.currentTimeMillis() - lastPressedSuperpowerKey;
         boolean keyPressed = pressedAgo < 500;
-        if (pressedAgo > 6000) return 0;
 
         Component timerText = TextUtils.formatLoosely("{}Superpower cooldown:§f {}", (keyPressed?"§c§n":"§7") , Time.millis(millisLeft).format());
 
         return drawHudText(client, context, timerText, y);
     }
 
+    public static int renderWildcardPower(Minecraft client, GuiGraphicsExtractor context, int y) {
+        if (client.player == null || LifeSeriesClient.WILDCARD_POWER_HUD_STATE.isEmpty()) return 0;
+        return drawHudText(client, context, Component.literal(LifeSeriesClient.WILDCARD_POWER_HUD_STATE), y);
+    }
+
     public static int renderMimicryTimer(Minecraft client, GuiGraphicsExtractor context, int y) {
-        if (LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP == 0) return 0;
-        long currentMillis = System.currentTimeMillis();
-        if (currentMillis >= LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP) return 0;
-        long millisLeft = roundTime(LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP) - currentMillis;
+        long millisLeft = LifeSeriesClient.MIMICRY_COOLDOWN_REMAINING_MS;
+        if (millisLeft <= 0) return 0;
         if (millisLeft > 10000000) return 0;
 
         Component timerText = TextUtils.formatLoosely("§7Mimic power cooldown: §f{}", Time.millis(millisLeft).format());

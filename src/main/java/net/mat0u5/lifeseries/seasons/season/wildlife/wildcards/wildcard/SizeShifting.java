@@ -46,17 +46,45 @@ public class SizeShifting extends Wildcard {
     }
 
     public static void onHoldingJump(ServerPlayer player) {
+        if(net.mat0u5.lifeseries.garden.GardenEventService.finale()) return;
         if (WildLifeTriviaHandler.cursedGigantificationPlayers.contains(player.getUUID())) return;
         if (player.isSpectator()) return;
         if (((IPlayer) player).ls$isWatcher()) return;
         //? if > 1.20.3 {
-        addPlayerSize(player, SIZE_CHANGE_STEP * SIZE_CHANGE_MULTIPLIER.get());
+        if (net.mat0u5.lifeseries.garden.GardenEventService.active() &&
+                !net.mat0u5.lifeseries.LifeSeries.currentSession.statusStarted()) return;
+        // Changing the player's collision box mid-jump causes server/client
+        // movement corrections on steps. Let normal airborne movement finish.
+        if (!player.onGround() && !player.isInWater()) return;
+        if (player.isPassenger()) return;
+        double current = getPlayerSize(player);
+        double proposed = Math.min(MAX_SIZE_HARD, Math.min(MAX_SIZE.get(),
+                current + SIZE_CHANGE_STEP * SIZE_CHANGE_MULTIPLIER.get()));
+        if (Wildcard.isFinale()) proposed = Math.min(proposed, MAX_SIZE_NERFED);
+        if (proposed <= current) return;
+        if (!canGrow(player, current, proposed)) return;
+        setPlayerSize(player, proposed);
         //?}
     }
 
     //? if > 1.20.3 {
     public static double getPlayerSize(ServerPlayer player) {
         return AttributeUtils.SCALE.of(player).get();
+    }
+
+    private static boolean canGrow(ServerPlayer player, double previous, double next) {
+        var box = player.getBoundingBox();
+        double ratio = next / previous;
+        double halfX = box.getXsize() * ratio / 2;
+        double halfZ = box.getZsize() * ratio / 2;
+        // Preserve the actual pose and feet position instead of assuming
+        // a standing player, including players who are swimming.
+        var grown = new net.minecraft.world.phys.AABB(
+                player.getX() - halfX, box.minY, player.getZ() - halfZ,
+                player.getX() + halfX, box.minY + box.getYsize() * ratio, player.getZ() + halfZ);
+        var level = ((IPlayer) player).ls$getServerLevel();
+        return level.getWorldBorder().isWithinBounds(grown)
+                && level.noCollision(player, grown);
     }
 
     public static void addPlayerSize(ServerPlayer player, double amount) {
@@ -83,8 +111,41 @@ public class SizeShifting extends Wildcard {
         AttributeUtils.SCALE.of(player).set(size);
     }
 
+    private static final java.util.Map<java.util.UUID,Double> gardenSteps=new java.util.HashMap<>();
+    public static void restoreGardenSize(ServerPlayer player) {
+        double size=getPlayerSize(player);
+        if(Math.abs(size-1)<0.000001) { gardenSteps.remove(player.getUUID()); return; }
+        if(MorphManager.getOrCreateComponent(player).isMorphed()) return;
+        double step=gardenSteps.computeIfAbsent(player.getUUID(),id->Math.abs(size-1)/1200.0);
+        double next=size<1?Math.min(1,size+step):Math.max(1,size-step);
+        if(next>size) {
+            var box=player.getBoundingBox();
+            double ratio=next/size;
+            double halfX=box.getXsize()*ratio/2, halfZ=box.getZsize()*ratio/2;
+            double height=1.8*next;
+            var level=((IPlayer)player).ls$getServerLevel();
+            var proposed=new net.minecraft.world.phys.AABB(player.getX()-halfX,box.minY,player.getZ()-halfZ,
+                    player.getX()+halfX,box.minY+height,player.getZ()+halfZ);
+            if(!level.noCollision(player,proposed)) {
+                var crawl=new net.minecraft.world.phys.AABB(player.getX()-0.3*next,box.minY,player.getZ()-0.3*next,
+                        player.getX()+0.3*next,box.minY+0.6*next,player.getZ()+0.3*next);
+                if(!level.noCollision(player,crawl)) return;
+                player.setPose(net.minecraft.world.entity.Pose.SWIMMING);
+                player.refreshDimensions();
+            }
+        }
+        setPlayerSizeUnchecked(player,next);
+        player.refreshDimensions();
+        if(next==1) gardenSteps.remove(player.getUUID());
+    }
+
     public static void resetSizesTick(boolean isActive) {
         for (ServerPlayer player : PlayerUtils.getAllPlayers()) {
+            if(net.mat0u5.lifeseries.garden.GardenEventService.finale()) {
+                if(net.mat0u5.lifeseries.LifeSeries.currentSession.statusStarted()) restoreGardenSize(player);
+                continue;
+            }
+            gardenSteps.remove(player.getUUID());
             boolean isWatcher = ((IPlayer) player).ls$isWatcher();
             boolean isDeadSpectator = player.isSpectator() && ((IPlayer) player).ls$isDead();
             if (!isActive || isDeadSpectator || isWatcher) {

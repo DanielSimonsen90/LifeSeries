@@ -10,6 +10,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityM
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SuperPunch;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.WindCharge;
 import net.mat0u5.matlib.utils.world.ItemStackUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -79,6 +80,34 @@ public abstract class LivingEntityMixin {
     //?}
 
     //? if <= 1.21 {
+    /*@ModifyVariable(method = "hurt", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    private float gardenCatFallDamage(float amount, DamageSource source, float originalAmount) {
+    *///?} else {
+    @ModifyVariable(method = "hurtServer", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    private float gardenCatFallDamage(float amount, ServerLevel level, DamageSource source, float originalAmount) {
+    //?}
+        if (LifeSeries.isClientOrDisabled()) return amount;
+        return net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.modifyFallDamage((LivingEntity) (Object) this, source, SpiritBlossom.modifyCatFallDamage((LivingEntity) (Object) this, source, net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.modifyChickenFallDamage((LivingEntity) (Object) this, source, amount)));
+    }
+
+    // Minecraft's tick freeze still ticks players. Freeze vanilla effect
+    // durations and periodic applications while a Garden session is paused.
+    @Inject(method = "tickEffects", at = @At("HEAD"), cancellable = true)
+    private void gardenPauseEffects(CallbackInfo ci) {
+        if (!LifeSeries.isClientOrDisabled()
+                && net.mat0u5.lifeseries.garden.GardenEventService.active()
+                && LifeSeries.currentSession.statusPaused()) ci.cancel();
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void gardenSpiritTick(CallbackInfo ci) {
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.tickSummon(entity) || net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.SpiritBlossom.tickBeegs(entity)) {
+            ci.cancel();
+        }
+    }
+
+    //? if <= 1.21 {
     /*@Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     public void hurt(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
      *///?} else {
@@ -88,6 +117,23 @@ public abstract class LivingEntityMixin {
         if (LifeSeries.isClientOrDisabled()) return;
 
         LivingEntity entity = (LivingEntity) (Object) this;
+        // Vex phasing permits occupying solid blocks, but does not grant general invulnerability.
+        if (entity instanceof ServerPlayer phasingPlayer
+                && source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
+                && net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.phasing(phasingPlayer)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (entity instanceof ServerPlayer player && source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
+                && SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master
+                && master.consumeSlimeLanding(player)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster.ownerDamage(entity, source) || SpiritBlossom.isBeegsOwnerDamage(entity, source)) {
+            cir.setReturnValue(false);
+            return;
+        }
         //? if >= 1.21.2 {
         if (entity instanceof Creaking creaking) {
             creaking.hurtTime = 20;
@@ -218,6 +264,12 @@ public abstract class LivingEntityMixin {
             return SuperPunch.KNOCKBACK_STRENGTH.get();
         }
         return strength;
+    }
+
+    @Inject(method = "checkTotemDeathProtection", at = @At("RETURN"), cancellable = true)
+    private void garden$lastHeart(DamageSource source, CallbackInfoReturnable<Boolean> cir) {
+        if(LifeSeries.isClientOrDisabled() || Boolean.TRUE.equals(cir.getReturnValue())) return;
+        if((Object)this instanceof ServerPlayer player && SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.preventFatal(player)) cir.setReturnValue(true);
     }
 
     @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"))

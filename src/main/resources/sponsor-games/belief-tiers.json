@@ -1,0 +1,42 @@
+[
+  {
+    "tier": 1,
+    "name": "Introduction",
+    "minStacks": 2,
+    "maxStacks": 3,
+    "quantityMultiplier": 1,
+    "color": "#AAAAAA"
+  },
+  {
+    "tier": 2,
+    "name": "Interest",
+    "minStacks": 3,
+    "maxStacks": 4,
+    "quantityMultiplier": 1.25,
+    "color": "#55FF55"
+  },
+  {
+    "tier": 3,
+    "name": "Believer",
+    "minStacks": 4,
+    "maxStacks": 5,
+    "quantityMultiplier": 1.5,
+    "color": "#5555FF"
+  },
+  {
+    "tier": 4,
+    "name": "Favourite",
+    "minStacks": 5,
+    "maxStacks": 6,
+    "quantityMultiplier": 1.75,
+    "color": "#AA00AA"
+  },
+  {
+    "tier": 5,
+    "name": "Champion",
+    "minStacks": 6,
+    "maxStacks": 7,
+    "quantityMultiplier": 2,
+    "color": "#FFAA00"
+  }
+]

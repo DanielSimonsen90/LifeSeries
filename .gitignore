@@ -43,3 +43,7 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# Local Garden event data
+**/config/lifeseries/garden-event.json
+**/config/lifeseries/garden-event-*.tmp

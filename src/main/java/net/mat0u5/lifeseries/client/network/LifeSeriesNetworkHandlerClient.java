@@ -109,6 +109,19 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         //Long payload
         SimplePackets.CURSE_SLIDING.setClientReceive(payload -> LifeSeriesClient.CURSE_SLIDING = payload.number());
 
+        SimplePackets.DUNGEON_PHASE.setClientReceive(payload -> {
+            LifeSeriesClient.dungeonPhase = payload.value();
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null) {
+                player.noPhysics = payload.value() || player.isSpectator();
+                if (payload.value()) {
+                    player.getAbilities().mayfly = true;
+                    player.getAbilities().flying = true;
+                    player.resetFallDistance();
+                }
+            }
+        });
+        LifeSeries.LOGGER.info("[Dungeon Master] Dedicated menu receiver initialized");
         //String list payload
         SimplePackets.ACTIVE_ABILITIES.setClientReceive(payload -> AbilitiesClient.onActiveAbilitiesPayload(payload.value()));
         SimplePackets.HEALTH_VISION.setClientReceive(payload -> AbilitiesClient.onHealthVisionPayload(payload.value()));
@@ -272,6 +285,16 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
 
         //String payload
+        SimplePackets.WILDCARD_POWER_HUD.setClientReceive(payload -> LifeSeriesClient.WILDCARD_POWER_HUD_STATE = payload.value());
+        SimplePackets.GARDEN_BOOGEYMAN_HUD.setClientReceive(payload -> LifeSeriesClient.GARDEN_BOOGEYMAN_HUD_STATE = payload.value());
+        SimplePackets.EVACUATION_HUD.setClientReceive(payload -> {
+            LifeSeriesClient.EVACUATION_HUD_STATE = payload.value();
+            LifeSeriesClient.EVACUATION_HUD_UPDATED_AT = System.currentTimeMillis();
+        });
+        SimplePackets.SPIRIT_HUD.setClientReceive(payload -> {
+            LifeSeriesClient.SPIRIT_HUD_STATE = payload.value();
+            LifeSeriesClient.SPIRIT_HUD_UPDATED_AT = System.currentTimeMillis();
+        });
         SimplePackets.ABILITY_GAIN_MESSAGE.setClientReceive(payload -> AbilitiesClient.onAbilityGainMessagePacket(payload.value()));
         SimplePackets.TEAM_NAME.setClientReceive(payload -> LifeSeriesClient.teamName = payload.value());
         SimplePackets.TEAM_COLOR.setClientReceive(payload -> LifeSeriesClient.teamColor = payload.value());
@@ -390,12 +413,12 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         });
 
         //Long payloads
-        SimplePackets.SUPERPOWER_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.SUPERPOWER_COOLDOWN_TIMESTAMP = payload.number());
+        SimplePackets.SUPERPOWER_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.SUPERPOWER_COOLDOWN_REMAINING_MS = payload.number());
         SimplePackets.SHOW_VIGNETTE.setClientReceive(payload -> {
             if (VersionControl.isDevVersion()) LifeSeries.LOGGER.info("[PACKET_CLIENT] Showing vignette for {}", payload.number());
             VignetteRenderer.showVignetteFor(0.35f, payload.number());
         });
-        SimplePackets.MIMICRY_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.MIMICRY_COOLDOWN_TIMESTAMP = payload.number());
+        SimplePackets.MIMICRY_COOLDOWN.setClientReceive(payload -> LifeSeriesClient.MIMICRY_COOLDOWN_REMAINING_MS = payload.number());
         SimplePackets.TIME_DILATION.setClientReceive(payload -> LifeSeriesClient.TIME_DILATION_TIMESTAMP = payload.number());
         SimplePackets.SESSION_TIMER.setClientReceive(payload -> {
             LifeSeriesClient.sessionTime = payload.number();
@@ -462,6 +485,17 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         }
         else if (customPacketPayload instanceof TriviaQuestionPayload payload) {
             client.execute(() -> Trivia.receiveTrivia(payload));
+        }
+        else if (customPacketPayload instanceof DungeonMenuPayload payload) {
+            LifeSeries.LOGGER.info("[Dungeon Master] Received dedicated menu with {} rows", payload.rows().size());
+            client.execute(() -> {
+                try {
+                    RenderUtils.setScreen(new net.mat0u5.lifeseries.client.gui.other.DungeonMasterScreen(payload.rows()));
+                    LifeSeries.LOGGER.info("[Dungeon Master] Menu opened");
+                } catch (RuntimeException e) {
+                    LifeSeries.LOGGER.error("[Dungeon Master] Failed to open menu", e);
+                }
+            });
         }
         else if (customPacketPayload instanceof VoteScreenPayload payload) {
             client.execute(() -> handleVoteScreen(payload));

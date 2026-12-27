@@ -29,10 +29,17 @@ public class HungerManagerMixin implements IHungerManager {
     @Shadow
     private float saturationLevel;
     @Shadow
+    private float exhaustionLevel;
     private int tickTimer;
 
     @Unique
     private ServerPlayer ls$player;
+
+    @Unique
+    @Override
+    public void ls$setExhaustionLevel(float exhaustionLevel) {
+        this.exhaustionLevel = exhaustionLevel;
+    }
 
     @Unique
     @Override

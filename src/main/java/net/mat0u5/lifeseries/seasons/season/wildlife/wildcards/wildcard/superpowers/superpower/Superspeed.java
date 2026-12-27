@@ -97,15 +97,29 @@ public class Superspeed extends ToggleableSuperpower {
         super.deactivate();
     }
 
+    private static final java.util.Map<java.util.UUID, Object> speedTransitions = new java.util.HashMap<>();
+
     public static void slowlySetSpeed(ServerPlayer player, double speed, int ticks) {
         if (server == null) return;
         double currentSpeed = AttributeUtils.MOVEMENT_SPEED.of(player).get();
         double step = (speed - currentSpeed) / ticks;
         PlayerReference ref = PlayerReference.of(player);
+        var id = player.getUUID();
+        Object generation = new Object();
+        speedTransitions.put(id, generation);
         for (int i = 0; i < ticks; i++) {
             int finalI = i;
-            TaskScheduler.scheduleTask(i, () -> AttributeUtils.MOVEMENT_SPEED.of(ref.get()).set(currentSpeed + (step * finalI)));
+            TaskScheduler.scheduleTask(i, () -> {
+                if (speedTransitions.get(id) != generation) return;
+                ServerPlayer current = ref.get();
+                if (current != null) AttributeUtils.MOVEMENT_SPEED.of(current).set(currentSpeed + (step * finalI));
+            });
         }
-        TaskScheduler.scheduleTask(ticks+1, () -> AttributeUtils.MOVEMENT_SPEED.of(ref.get()).set(speed));
+        TaskScheduler.scheduleTask(ticks+1, () -> {
+            if (speedTransitions.remove(id, generation)) {
+                ServerPlayer current = ref.get();
+                if (current != null) AttributeUtils.MOVEMENT_SPEED.of(current).set(speed);
+            }
+        });
     }
 }

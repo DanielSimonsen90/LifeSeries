@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower;
 
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
@@ -65,7 +66,7 @@ public class Mimicry extends Superpower {
                 mimicPowerInstance = SuperpowersWildcard.getSuperpowerInstance(lookingAtPlayer);
                 Superpowers mimicPower = SuperpowersWildcard.getSuperpower(lookingAtPlayer);
                 if (!PlayerUtils.isFakePlayer(lookingAtPlayer) && mimicPower != null) {
-                    if (mimicPower == Superpowers.MIMICRY) {
+                    if (mimicPower == Superpowers.MIMICRY || mimicPower == Superpowers.WILDCARD) {
                         PlayerUtils.displayMessageToPlayer(player, ModifiableText.WILDLIFE_POWER_MIMIC_ERROR.get(), 65);
                         return;
                     }
@@ -90,7 +91,7 @@ public class Mimicry extends Superpower {
         super.activate();
         sendCooldownPacket();
         if (DISABLE_OTHER_POWER.get() && mimicPowerInstance != null) {
-            mimicPowerInstance.stolenUntil = System.currentTimeMillis() + COOLDOWN_MILLIS;
+            mimicPowerInstance.stolenUntil = SuperpowerCooldownService.now() + COOLDOWN_MILLIS;
         }
     }
 
@@ -115,19 +116,20 @@ public class Mimicry extends Superpower {
     @Override
     public void tick() {
         if (mimic == null) return;
-        if (System.currentTimeMillis() >= cooldown) {
+        if (SuperpowerCooldownService.now() >= cooldown) {
             mimic.turnOff();
-            SimplePackets.MIMICRY_COOLDOWN.sendToClient(System.currentTimeMillis()-1000, getPlayer());
+            if (getPlayer() != null) SimplePackets.MIMICRY_COOLDOWN.sendToClient(0L, getPlayer());
             mimic = null;
         }
         if (mimic == null) return;
         mimic.tick();
+        mimic.tickCooldownSound();
     }
 
     @Override
     public void turnOff() {
         super.turnOff();
-        SimplePackets.MIMICRY_COOLDOWN.sendToClient(System.currentTimeMillis()-1000, getPlayer());
+        if (getPlayer() != null) SimplePackets.MIMICRY_COOLDOWN.sendToClient(0L, getPlayer());
     }
 
     public Superpower getMimickedPower() {
@@ -137,11 +139,12 @@ public class Mimicry extends Superpower {
 
     @Override
     public void sendCooldownPacket() {
-        SimplePackets.MIMICRY_COOLDOWN.sendToClient(cooldown, getPlayer());
+        ServerPlayer player = getPlayer();
+        if (player != null) SimplePackets.MIMICRY_COOLDOWN.sendToClient(SuperpowerCooldownService.remaining(cooldown), player);
     }
 
     public static void displayStolenPowerActionbar(Superpower power, ServerPlayer player) {
-        Time time = Time.millis(power.stolenUntil - System.currentTimeMillis());
+        Time time = Time.millis(power.stolenUntil - SuperpowerCooldownService.now());
         int showFor = Math.min(60, time.getTicks());
         PlayerUtils.displayMessageToPlayer(player, ModifiableText.WILDLIFE_SUPERPOWERS_STOLEN.get(time.format()), showFor);
         if (showFor > 20) {

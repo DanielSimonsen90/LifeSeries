@@ -33,6 +33,7 @@ public class DoubleLifeLivesManager extends LivesManager {
 
     @Override
     public Map<ServerPlayer, Integer> getFinalRandomLives(List<ServerPlayer> players) {
+        if (net.mat0u5.lifeseries.garden.GardenEventService.fixedStartingLives()!=null) return super.getFinalRandomLives(players);
         if (!(currentSeason instanceof DoubleLife doubleLife) || !doubleLife.SOULBOUND_LIVES.get()) return super.getFinalRandomLives(players);
 
         Map<UUID, Integer> livesUUID = new HashMap<>();

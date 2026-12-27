@@ -4,6 +4,9 @@ import net.mat0u5.matlib.network.packets.simple.instances.*;
 
 public class SimplePackets {
 
+    public static final SimpleBooleanPacket DUNGEON_PHASE = new SimpleBooleanPacket("DUNGEON_PHASE");
+    public static final SimpleStringPacket DUNGEON_SELECT = new SimpleStringPacket("DUNGEON_SELECT");
+    public static final SimpleEmptyPacket DUNGEON_DISMISS = new SimpleEmptyPacket("DUNGEON_DISMISS");
     public static final SimpleStringListPacket LIMITED_LIFE_TIMER = new SimpleStringListPacket("LIMITED_LIFE_TIMER");
     public static final SimpleStringListPacket SEASON_INFO = new SimpleStringListPacket("SEASON_INFO");
     public static final SimpleStringListPacket MORPH = new SimpleStringListPacket("MORPH");
@@ -51,6 +54,10 @@ public class SimplePackets {
     public static final SimpleStringPacket SELECTED_WILDCARD = new SimpleStringPacket("SELECTED_WILDCARD");
     public static final SimpleStringPacket SET_SEASON = new SimpleStringPacket("SET_SEASON");
     public static final SimpleStringPacket SUBMIT_VOTE = new SimpleStringPacket("SUBMIT_VOTE");
+    public static final SimpleStringPacket WILDCARD_POWER_HUD = new SimpleStringPacket("WILDCARD_POWER_HUD");
+    public static final SimpleStringPacket GARDEN_BOOGEYMAN_HUD = new SimpleStringPacket("GARDEN_BOOGEYMAN_HUD");
+    public static final SimpleStringPacket EVACUATION_HUD = new SimpleStringPacket("EVACUATION_HUD");
+    public static final SimpleStringPacket SPIRIT_HUD = new SimpleStringPacket("SPIRIT_HUD");
     public static final SimpleStringPacket TEAM_NAME = new SimpleStringPacket("TEAM_NAME");
     public static final SimpleStringPacket TEAM_COLOR = new SimpleStringPacket("TEAM_COLOR");
     public static final SimpleStringPacket TRIVIA_GUI_TYPE = new SimpleStringPacket("TRIVIA_GUI_TYPE");

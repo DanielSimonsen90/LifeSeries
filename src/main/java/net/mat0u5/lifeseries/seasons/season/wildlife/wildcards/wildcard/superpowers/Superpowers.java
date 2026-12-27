@@ -27,10 +27,26 @@ public enum Superpowers {
     TRIPLE_JUMP,
     INVISIBILITY,
     SUPERSPEED,
-    NECROMANCY;
+    NECROMANCY,
+    FALLEN_ANGEL,
+    SPIRIT_BLOSSOM,
+    CHECKPOINT,
+    DUNGEON_MASTER,
+    BLOODLUST,
+    LIFE_LINK,
+    EGGUH,
+    WILDCARD;
 
     @Nullable
     public Superpower getInstance(ServerPlayer player) {
+        if (this == WILDCARD) return new WildcardPower(player);
+        if (this == LIFE_LINK) return new LifeLink(player);
+        if (this == EGGUH) return new Egguh(player);
+        if (this == DUNGEON_MASTER) return new DungeonMaster(player);
+        if (this == SPIRIT_BLOSSOM) return new SpiritBlossom(player);
+        if (this == BLOODLUST) return new Bloodlust(player);
+        if (this == FALLEN_ANGEL) return new FallenAngel(player);
+        if (this == CHECKPOINT) return new Checkpoint(player);
         if (this == ASTRAL_PROJECTION) return new AstralProjection(player);
         if (this == PLAYER_DISGUISE) return new PlayerDisguise(player);
         if (this == ANIMAL_DISGUISE) return new AnimalDisguise(player);
@@ -56,6 +72,18 @@ public enum Superpowers {
             if (this == LISTENING) return new Listening(player);
         }
         return null;
+    }
+
+    public boolean isGardenPower() {
+        return switch (this) {
+            case FALLEN_ANGEL, SPIRIT_BLOSSOM, CHECKPOINT, DUNGEON_MASTER, BLOODLUST, LIFE_LINK, EGGUH, WILDCARD -> true;
+            default -> false;
+        };
+    }
+
+    // Enable each entry only in the same change that adds its factory.
+    public boolean isGardenImplemented() {
+        return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK || this == WILDCARD;
     }
 
     public String getString() {
@@ -86,12 +114,14 @@ public enum Superpowers {
         for (Superpowers superpower : getImplemented()) {
             result.add(superpower.getString());
         }
+        result.sort(String::compareTo);
         return result;
     }
 
     public static List<Superpowers> getAll() {
         List<Superpowers> result = new ArrayList<>(List.of(Superpowers.values()));
         result.remove(NULL);
+        result.removeIf(power -> power.isGardenPower() && !power.isGardenImplemented());
         //? if < 1.20.3 {
         /*result.remove(TIME_CONTROL);
         *///?}
@@ -110,6 +140,7 @@ public enum Superpowers {
         for (Superpowers superpower : getAll()) {
             result.add(superpower.getString());
         }
+        result.sort(String::compareTo);
         return result;
     }
 

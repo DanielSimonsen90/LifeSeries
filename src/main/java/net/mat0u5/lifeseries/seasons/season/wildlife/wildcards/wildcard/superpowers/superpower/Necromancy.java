@@ -36,6 +36,8 @@ public class Necromancy extends Superpower {
     private static final List<UUID> queuedRessurectedPlayers = new ArrayList<>();
     public static final List<UUID> clearedPlayers = new ArrayList<>();
     private List<UUID> perPlayerRessurections = new ArrayList<>();
+    private final List<UUID> pendingResurrections = new ArrayList<>();
+    private long castGeneration;
 
     public Necromancy(ServerPlayer player) {
         super(player);
@@ -70,31 +72,43 @@ public class Necromancy extends Superpower {
             affectedPlayer.addEffect(blindness);
         }
 
+        cancelPendingResurrections();
         for (ServerPlayer deadPlayer : getDeadSpectatorPlayers()) {
             queuedRessurectedPlayers.add(deadPlayer.getUUID());
+            pendingResurrections.add(deadPlayer.getUUID());
         }
 
+        long cast = castGeneration;
         TaskScheduler.scheduleTask(Time.seconds(5), () -> {
+            if (cast != castGeneration) return;
             ServerPlayer updatedPlayer = getPlayer();
             if (updatedPlayer != null) {
                 ServerLevel updatedPlayerLevel = ((IPlayer) updatedPlayer).ls$getServerLevel();
                 List<ServerPlayer> deadPlayers = getDeadSpectatorPlayers();
                 for (ServerPlayer deadPlayer : deadPlayers) {
+                    if (!pendingResurrections.contains(deadPlayer.getUUID())) continue;
                     BlockPos tpTo = LevelUtils.getCloseBlockPos(updatedPlayerLevel, updatedPlayer.blockPosition(), 3, 2, true);
                     LevelUtils.teleport(deadPlayer, updatedPlayerLevel, tpTo);
                     ressurectedPlayers.add(deadPlayer.getUUID());
                     perPlayerRessurections.add(deadPlayer.getUUID());
-                    queuedRessurectedPlayers.remove(deadPlayer.getUUID());
                     manuallyRessurectedPlayers.remove(deadPlayer.getUUID());
                     zombieSpawn(deadPlayer);
                 }
             }
+            cancelPendingResurrections();
         });
         super.activate();
     }
 
+    private void cancelPendingResurrections() {
+        castGeneration++;
+        for (UUID uuid : pendingResurrections) queuedRessurectedPlayers.remove(uuid);
+        pendingResurrections.clear();
+    }
+
     @Override
     public void deactivate() {
+        cancelPendingResurrections();
         super.deactivate();
         List<UUID> deadAgain = new ArrayList<>();
         for (ServerPlayer player : livesManager.getDeadPlayers()) {

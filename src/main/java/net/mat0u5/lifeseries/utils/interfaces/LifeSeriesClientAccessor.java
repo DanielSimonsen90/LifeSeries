@@ -6,6 +6,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import java.util.List;
 
 public interface LifeSeriesClientAccessor {
+    default boolean isDungeonPhasing(net.minecraft.world.entity.player.Player player) { return false; }
     boolean isReplay();
     boolean isDisabledServerSide();
     Seasons getCurrentSeason();

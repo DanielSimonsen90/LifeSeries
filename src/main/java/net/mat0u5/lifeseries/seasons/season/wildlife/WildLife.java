@@ -119,6 +119,10 @@ public class WildLife extends Season {
         boolean wasAllowedToAttack = isAllowedToAttack(killer, victim, false);
         boolean wasBoogeyCure = boogeymanManager.isBoogeymanThatCanBeCured(killer, victim);
         super.onPlayerKilledByPlayer(victim, killer);
+        if ((wasAllowedToAttack || wasBoogeyCure) && !PlayerUtils.isFakePlayer(victim)
+                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof Bloodlust bloodlust) {
+            bloodlust.onKill(victim, true);
+        }
         if (((IPlayer) victim).ls$isOnAtLeastLives(4, false) && wasAllowedToAttack && !wasBoogeyCure) {
             if (Necromancy.isRessurectedPlayer(killer)) {
                 if (WildLifeConfig.get().WILDCARD_SUPERPOWERS_ZOMBIES_REVIVE_BY_KILLING_DARK_GREEN.get()) {
@@ -134,6 +138,18 @@ public class WildLife extends Season {
                     }
                 }
             }
+        }
+    }
+
+    @Override
+    public void onMobDeath(LivingEntity entity, DamageSource source) {
+        super.onMobDeath(entity, source);
+        if (source.getEntity() instanceof ServerPlayer killer
+                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof DungeonMaster master) master.onKill(entity);
+        if (entity instanceof Snail || entity instanceof net.mat0u5.lifeseries.entity.triviabot.TriviaBot) return;
+        if (source.getEntity() instanceof ServerPlayer killer
+                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof Bloodlust bloodlust) {
+            bloodlust.onKill(entity, false);
         }
     }
 
@@ -174,6 +190,7 @@ public class WildLife extends Season {
     @Override
     public void addSessionActions() {
         super.addSessionActions();
+        if (net.mat0u5.lifeseries.garden.GardenEventService.wildlife()) return;
         currentSession.addSessionActionIfTime(
                 new SessionAction.Invisible(Time.minutes(WildcardManager.ACTIVATE_WILDCARD_MINUTE.get()-2), "Wildcard activate 2 minute warning") {
                     @Override
@@ -251,6 +268,7 @@ public class WildLife extends Season {
 
     @Override
     public EventResult modifyEntityDrops(LivingEntity entity, DamageSource damageSource) {
+        if (DungeonMaster.isSummon(entity)) return EventResult.DENY;
         EventResult original = super.modifyEntityDrops(entity, damageSource);
         if (damageSource.getDirectEntity() instanceof Player) {
             if (entity instanceof Warden || entity instanceof WitherBoss || entity instanceof EnderDragon) {
@@ -292,7 +310,11 @@ public class WildLife extends Season {
         AttributeUtils.JUMP_STRENGTH.of(player).reset();
 
         Superpower power = SuperpowersWildcard.getSuperpowerInstance(player);
-        if (power != null) {
+        if (power instanceof Bloodlust bloodlust) {
+            bloodlust.onDeath();
+        } else if (power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink && !((IPlayer)player).ls$isDead()) {
+            // Preserve a living holder's bond across ordinary deaths.
+        } else if (power != null) {
             power.deactivate();
         }
     }
@@ -302,7 +324,7 @@ public class WildLife extends Season {
         super.onPlayerDisconnect(player);
 
         Superpower power = SuperpowersWildcard.getSuperpowerInstance(player);
-        if (power != null) {
+        if (power != null && !(power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink)) {
             power.deactivate();
         }
     }
@@ -325,6 +347,11 @@ public class WildLife extends Season {
     public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
         if (LifeSeries.isClientOrDisabled()) return;
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.retaliate(player, source, amount);
+        if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerDamaged(source);
+        if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof SpiritBlossom blossom) {
+            blossom.onDamage();
+        }
         if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.PLAYER_DISGUISE)) {
             if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof PlayerDisguise power) {
                 power.onTakeDamage();
@@ -353,6 +380,8 @@ public class WildLife extends Season {
     @Override
     public EventResult onPrePlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         EventResult original = super.onPrePlayerDamage(player, source, amount);
+        if(source.getEntity() instanceof ServerPlayer attacker && net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.linked(player,attacker)) return EventResult.DENY;
+        // Slime landing cancellation is handled at LivingEntity damage entry.
         if (source.is(DamageTypes.FALL) ||source.is(DamageTypes.STALAGMITE) || source.is(DamageTypes.FLY_INTO_WALL)) {
             if (SuperpowersWildcard.hasActivePower(player, Superpowers.FLIGHT)) {
                 if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Flight power) {
@@ -391,6 +420,7 @@ public class WildLife extends Season {
     @Override
     public void onAttackEntity(ServerPlayer player, Level level, Entity entity) {
         super.onAttackEntity(player, level, entity);
+        if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerAttack(entity);
         if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.INVISIBILITY)) {
             if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Invisibility power) {
                 power.onAttack();
@@ -406,6 +436,7 @@ public class WildLife extends Season {
     @Override
     public void onPlayerRespawn(ServerPlayer player) {
         super.onPlayerRespawn(player);
+        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.onRespawn(player);
         if (!Snails.snails.isEmpty() && Snails.canHaveSnail(player)) {
             List<Snail> snails = Snails.snails.get(player.getUUID());
             if (snails == null) return;

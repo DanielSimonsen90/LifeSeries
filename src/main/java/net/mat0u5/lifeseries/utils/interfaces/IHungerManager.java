@@ -6,4 +6,5 @@ public interface IHungerManager {
 
     void ls$setFoodLevel(int foodLevel);
     void ls$setSaturationLevel(float saturationLevel);
+    void ls$setExhaustionLevel(float exhaustionLevel);
 }
