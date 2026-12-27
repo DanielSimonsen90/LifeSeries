@@ -28,6 +28,7 @@ public final class TwistRuntime {
     /** Called when the actual session starts, not when countdown begins. */
     public void start() {
         if (started) throw new IllegalStateException("Session already running");
+        clock.reset();
         events.nextGeneration();
         started = true;
         clock.start();
