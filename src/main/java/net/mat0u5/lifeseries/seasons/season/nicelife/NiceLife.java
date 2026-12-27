@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.nicelife;
 
+import net.mat0u5.lifeseries.seasons.twist.SnowfallRules;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.compatibilities.CompatibilityManager;
 import net.mat0u5.lifeseries.compatibilities.voicechat.VoicechatMain;
@@ -119,12 +120,7 @@ public class NiceLife extends Season {
         Season.setSkyColor(null, false);
         Season.setFogColor(null, false);
         Season.setCloudColor(null, false);
-        ServerLevel overworld = server.overworld();
-        //? if <= 1.21.11 {
-        /*overworld.setWeatherParameters(96000, 0, false, false);
-        *///?} else {
-        server.setWeatherParameters(96000, 0, false, false);
-         //?}
+        NiceLifeWeather.clear(server);
     }
 
     @Override
@@ -145,17 +141,9 @@ public class NiceLife extends Season {
     }
 
     public void updateSnowTick() {
-        double chance = snowLayerTickChance;
-
-        if (redWinter) {
-            chance *= 5;
-        }
-        if (currentMaxSnowLayers >= 8) {
-            chance *= 3;
-        }
-
-        precipitationTicks = Math.max(1, (int) Math.ceil(chance));
-        chancePerTick = chance / precipitationTicks;
+        SnowfallRules.Sampling sampling = SnowfallRules.sample(snowLayerTickChance, redWinter, currentMaxSnowLayers);
+        precipitationTicks = sampling.attempts();
+        chancePerTick = sampling.chancePerAttempt();
     }
 
     @Override
@@ -168,20 +156,13 @@ public class NiceLife extends Season {
             snowTicks.tick();
             if (snowTicks.isLargerThan(SNOW_LAYER_INCREASE_INTERVAL)) {
                 snowTicks = Time.zero();
-                currentMaxSnowLayers++;
-                if (currentMaxSnowLayers > 8) {
-                    currentMaxSnowLayers = 1;
-                }
+                currentMaxSnowLayers = SnowfallRules.nextLayerLimit(currentMaxSnowLayers);
                 updateSnowTick();
                 seasonConfig.setProperty("current_snow_layers", String.valueOf(currentMaxSnowLayers));
             }
         }
         ServerLevel overworld = server.overworld();
-        //? if <= 1.21.11 {
-        /*overworld.setWeatherParameters(DISABLE_SNOW?1000:0, DISABLE_SNOW?0:1000, !DISABLE_SNOW, false);
-        *///?} else {
-        server.setWeatherParameters(DISABLE_SNOW?1000:0, DISABLE_SNOW?0:1000, !DISABLE_SNOW, false);
-        //?}
+        NiceLifeWeather.apply(server, DISABLE_SNOW);
 
         List<String> nonSleepingPlayers = new ArrayList<>();
 
@@ -273,7 +254,8 @@ public class NiceLife extends Season {
 
     @Override
     public void checkAdvanceTime() {
-        boolean advanceTime = !isMidnight() && (currentSession.statusStarted() || !ONLY_ADVANCE_TIME_IN_SESSION.get());
+        boolean advanceTime = SnowfallRules.advanceDaylight(isMidnight(), currentSession.statusStarted(),
+                ONLY_ADVANCE_TIME_IN_SESSION.get());
         OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, advanceTime);
     }
 

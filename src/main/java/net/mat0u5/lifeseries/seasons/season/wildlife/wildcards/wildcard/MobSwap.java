@@ -9,7 +9,6 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
-import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.mat0u5.matlib.utils.other.Time;
@@ -163,6 +162,8 @@ public class MobSwap extends Wildcard {
 
     @Override
     public void deactivate() {
+        mobcapAnimal = -1;
+        fastAnimalSpawn = false;
         killNonNamedMobs();
         super.deactivate();
     }
@@ -221,7 +222,7 @@ public class MobSwap extends Wildcard {
         killNonNamedMobs();
         mobcapAnimal = 0;
 
-        TaskScheduler.scheduleTask(120, () -> {
+        scheduleOwned(120, () -> {
             mobcapAnimal = spawnMobs;
             fastAnimalSpawn = true;
         });
@@ -230,24 +231,24 @@ public class MobSwap extends Wildcard {
 
         PlayerListReference ref = PlayerListReference.of(players);
         for (int i = timeForSpawning; i > 120; i -= 20) {
-            TaskScheduler.scheduleTask(i, () -> {
+            scheduleOwned(i, () -> {
                 ModifiableSound.WILDLIFE_MOBSWAP_SPAWN.play(ref.get());
             });
         }
 
         for (int delay : eggSounds) {
-            TaskScheduler.scheduleTask(timeForSpawning + delay, () -> {
+            scheduleOwned(timeForSpawning + delay, () -> {
                 ModifiableSound.WILDLIFE_MOBSWAP_SPAWN.play(ref.get());
             });
         }
 
-        TaskScheduler.scheduleTask(timeForSpawning + 140, () -> {
+        scheduleOwned(timeForSpawning + 140, () -> {
             mobcapAnimal = -1;
             fastAnimalSpawn = false;
             WildcardManager.showDots();
         });
 
-        TaskScheduler.scheduleTask(timeForSpawning + 240, () -> {
+        scheduleOwned(timeForSpawning + 240, () -> {
             var listNew = ref.get();
             ModifiableSound.WILDLIFE_MOBSWAP_SWAP_1.play(listNew, 0.2f, 1);
             ModifiableSound.WILDLIFE_MOBSWAP_SWAP_2.play(listNew, 0.2f, 1);

@@ -17,30 +17,34 @@ This is the merge gate for Phase 3. A checked box means implemented **and verifi
 ## Legacy gameplay extraction
 - [ ] Executable characterization/regression tests for all existing presets and Garden Life sessions.
   - [x] Local Fabric 1.21.11 probes exercised scoreboard reads, writes, resets and Trivia Bot strategy selection across all eleven presets, plus Garden Life start and stop in Double, Last and Wild Life.
+  - [x] Local Fabric probes completed a Wild Life Callback rotation and finale and a Garden Wild Life finale through the last survivor.
   - [ ] Add repeatable gameplay coverage for each preset’s distinct mechanics and for Garden Life play through the finale.
 - [ ] Extract Count-Based Lives and Time-Based Lives as independent twists; preserve preset behavior.
   - [x] Characterize and extract shared score arithmetic, configured life teams, and Limited Life timer thresholds and charge cadence. Legacy managers call the extracted rules.
   - [x] Count- and time-based twists own their score operations through the existing world scoreboard. Verified saved countdown phase, pause, offline charging, and score retention after deactivation.
-  - [ ] Verify preset-specific death, kill and gifting behavior in Minecraft.
+  - [x] Verified life or time gifts and natural-death losses in Last Life and Limited Life in Minecraft.
+  - [ ] Verify remaining preset-specific death and kill behavior in Minecraft.
 - [ ] Extract Soulmate Bond, linked deaths and canonical kill-credit handling.
   - [x] Extract linked damage and shared direct/recent kill credit. Verified that linked damage skips player kill credit in Double Life.
   - [x] Extract symmetric pair updates, replacement, removal, and deduplication. Verified overlapping, invalid, and unchanged pair proposals.
   - [ ] Verify substitution and saved pair recovery scenarios in Minecraft.
 - [ ] Extract Boogeyman, Secret Society and Secret Tasks; preserve objective interactions.
   - [x] Extract the objective lifecycle and Secret Tasks session scheduling and reporting. Verified Boogeyman and Society actions, Past Life executor selection, and Secret Life task registration in Minecraft.
-  - [ ] Verify objective interactions through assignment, kill or completion, and failure.
+  - [x] Verified that an eligible kill cures the Boogeyman in Minecraft.
+  - [ ] Verify remaining objective interactions through assignment, kill or completion, and failure.
 - [ ] Extract abilities, grants and In-Between transitions without changing Final Life behavior.
   - [x] Extract ability grant ownership and In-Between visit and choice state. Verified duplicate grant suppression, persisted keybinds, and In-Between entry and exit in Minecraft.
   - [ ] Verify the Final Life death-to-choice flow with a selected ability and linked Summon players.
 - [ ] Unify Trivia Bot with distinct scheduled, nighttime and In-Between strategies.
   - [x] Use one strategy selector for bot handlers and presentation. Verified all three choices on Fabric 1.21.11.
   - [ ] Verify scheduling, voting, rewards and In-Between encounters.
-- [ ] Extract Wild Life wildcard implementations and rotation/finale handling.
+- [x] Extract Wild Life wildcard implementations and rotation/finale handling.
   - [x] Extract legacy wildcard selection, Callback rotation intervals, and finale thresholds. Verified exclusions, the most recent wildcard exemption, and timing boundaries.
-  - [ ] Extract individual wildcard lifecycles and verify a full Callback and Garden finale.
-- [ ] Extract world/environment modifiers and shared tick-speed arbitration.
+  - [x] Scope deferred wildcard work to activation and session lifetimes. Verified cleanup, a full Callback finale, and a Garden Wild Life finale.
+- [x] Extract world/environment modifiers and shared tick-speed arbitration.
   - [x] Use shared tick-rate access for Time Control and Time Dilation. Extract and verify the legacy speed curve, daylight compensation, and default-rate restoration.
-  - [ ] Verify overlapping tick-rate changes and extract remaining world modifier lifecycles.
+  - [x] Extract Nice Life snowfall rules and weather application. Verified weather application and reset in Minecraft.
+  - [x] Verify overlapping tick-rate changes. The newest active Time Control override takes priority while Time Dilation updates the baseline.
 
 ## Verification and release gate
 - [ ] Confirm every existing preset still behaves as before.

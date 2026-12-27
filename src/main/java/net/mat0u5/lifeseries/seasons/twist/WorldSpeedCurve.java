@@ -15,7 +15,7 @@ public final class WorldSpeedCurve {
         return (serverRate - 20) / 2.0f;
     }
 
-    public static boolean shouldRestoreDefault(boolean timeDilation, int timeControlTicks, float currentRate) {
-        return !timeDilation && timeControlTicks <= 0 && currentRate != 20;
+    public static boolean shouldRestoreDefault(boolean timeDilation, boolean temporarySpeed, float currentRate) {
+        return !timeDilation && !temporarySpeed && currentRate != 20;
     }
 }

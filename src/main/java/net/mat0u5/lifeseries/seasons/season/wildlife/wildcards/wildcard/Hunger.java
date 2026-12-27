@@ -187,7 +187,8 @@ public class Hunger extends Wildcard {
     }
     @Override
     public void activate() {
-        TaskScheduler.scheduleTask(Time.seconds(5), () -> {
+        renewCallbacks();
+        scheduleOwned(Time.seconds(5).getTicks(), () -> {
             shuffleVersion = rnd.nextInt(0,100);
             shuffledBefore = false;
             lastVersion = -1;
@@ -217,9 +218,9 @@ public class Hunger extends Wildcard {
         if (shuffledBefore) {
             ModifiableSound.WILDLIFE_HUNGER_NEW_RULES_START.play(players);
             PlayerUtils.sendTitleWithSubtitleToPlayers(players, ModifiableText.WILDLIFE_HUNGER_RANDOMIZE_TITLE.get(), ModifiableText.WILDLIFE_HUNGER_RANDOMIZE_SUBTITLE.get(), 0, 140, 0);
-            TaskScheduler.scheduleTask(Time.seconds(2), WildcardManager::showDots);
+            scheduleOwned(Time.seconds(2).getTicks(), WildcardManager::showDots);
             PlayerListReference ref = PlayerListReference.of(players);
-            TaskScheduler.scheduleTask(Time.seconds(7), () -> {
+            scheduleOwned(Time.seconds(7).getTicks(), () -> {
                 addHunger();
                 updateInventories();
                 ModifiableSound.WILDLIFE_HUNGER_NEW_RULES.play(ref.get(), 0.2f, 1);
@@ -227,12 +228,12 @@ public class Hunger extends Wildcard {
             });
         }
         else {
-            TaskScheduler.scheduleTask(10, Hunger::updateInventories);
+            scheduleOwned(10, Hunger::updateInventories);
             shuffleVersion++;
         }
         shuffledBefore = true;
         addHunger();
-        TaskScheduler.scheduleTask(1, OtherUtils::reloadServerNoUpdate);
+        scheduleOwned(1, OtherUtils::reloadServerNoUpdate);
         LifeSeriesNetworkHandlerServer.sendUpdatePackets();
     }
 

@@ -10,7 +10,6 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
-import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.mat0u5.matlib.utils.other.Time;
 import net.minecraft.server.level.ServerLevel;
@@ -129,14 +128,15 @@ public class TimeDilation extends Wildcard {
 
     @Override
     public void activate() {
-        if (!isFinale() && START_RAIN.get()) TaskScheduler.scheduleTask(50, () -> OtherUtils.executeCommand("weather rain"));
-        TaskScheduler.scheduleTask(115, () -> {
+        renewCallbacks();
+        if (!isFinale() && START_RAIN.get()) scheduleOwned(50, () -> OtherUtils.executeCommand("weather rain"));
+        scheduleOwned(115, () -> {
             activatedAt = currentSession.getPassedTime().add(Time.seconds(20));
             lastDiv = -1;
             ModifiableSound.WILDLIFE_TIME_SLOW_DOWN.broadcast();
             slowlySetWorldSpeed(getMinTickRate(), 18);
-            if (!isFinale() && getMinTickRate() <= 4) TaskScheduler.scheduleTask(18, () -> SimplePackets.TIME_DILATION.sendToAllClients(System.currentTimeMillis()));
-            TaskScheduler.scheduleTask(19, super::activate);
+            if (!isFinale() && getMinTickRate() <= 4) scheduleOwned(18, () -> SimplePackets.TIME_DILATION.sendToAllClients(System.currentTimeMillis()));
+            scheduleOwned(19, super::activate);
         });
     }
 

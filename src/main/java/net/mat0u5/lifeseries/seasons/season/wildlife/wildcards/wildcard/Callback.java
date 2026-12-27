@@ -123,6 +123,7 @@ public class Callback extends Wildcard {
 
     @Override
     public void activate() {
+        renewCallbacks();
         activatedAt = currentSession.getPassedTime().getTicks();
         nextActivationTick = -1;
         nextDeactivationTick = -1;
@@ -144,7 +145,7 @@ public class Callback extends Wildcard {
     @Override
     public void deactivate() {
         deactivateAllWildcards();
-        TaskScheduler.scheduleTask(50, () -> {
+        WildcardManager.scheduleForSession(50, () -> {
             if (currentSession.statusStarted()) {
                 showEndingTitles();
             }
@@ -157,17 +158,17 @@ public class Callback extends Wildcard {
         List<ServerPlayer> players = PlayerUtils.getAllPlayers();
         PlayerUtils.sendTitleToPlayers(players, ModifiableText.WILDLIFE_MAKEITWILD_PT1.get(), 0, 90, 0);
         PlayerListReference ref = PlayerListReference.of(players);
-        TaskScheduler.scheduleTask(80, () -> {
+        WildcardManager.scheduleForSession(80, () -> {
             var listNew = ref.get();
             ModifiableSound.WILDLIFE_WILDCARD_MAKEITWILD_1.broadcast(0.4f, 1);
             PlayerUtils.sendTitleToPlayers(listNew, ModifiableText.WILDLIFE_MAKEITWILD_PT2.get(), 0, 40, 0);
         });
-        TaskScheduler.scheduleTask(110, () -> {
+        WildcardManager.scheduleForSession(110, () -> {
             var listNew = ref.get();
             ModifiableSound.WILDLIFE_WILDCARD_MAKEITWILD_2.broadcast(0.4f, 1);
             PlayerUtils.sendTitleToPlayers(listNew, ModifiableText.WILDLIFE_MAKEITWILD_PT3.get(), 0, 40, 0);
         });
-        TaskScheduler.scheduleTask(140, () -> {
+        WildcardManager.scheduleForSession(140, () -> {
             var listNew = ref.get();
             ModifiableSound.WILDLIFE_WILDCARD_MAKEITWILD_3.broadcast(0.2f, 1);
             PlayerUtils.sendTitleToPlayers(listNew, ModifiableText.WILDLIFE_MAKEITWILD_PT4.get(), 0, 90, 20);
@@ -186,14 +187,14 @@ public class Callback extends Wildcard {
         }
 
         WildcardManager.showDots();
-        TaskScheduler.scheduleTask(90, () -> {
+        scheduleOwned(90, () -> {
             for (Wildcard wildcard : WildcardManager.activeWildcards.values()) {
                 if (wildcard.active) continue;
                 wildcard.activate();
             }
             WildcardManager.showRainbowCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL_TITLE.getString());
         });
-        TaskScheduler.scheduleTask(92, LifeSeriesNetworkHandlerServer::sendUpdatePackets);
+        scheduleOwned(92, LifeSeriesNetworkHandlerServer::sendUpdatePackets);
 
     }
 
@@ -247,6 +248,6 @@ public class Callback extends Wildcard {
         if (wildcardInstance == null) return;
         WildcardManager.activeWildcards.put(wildcard, wildcardInstance);
         wildcardInstance.activate();
-        TaskScheduler.scheduleTask(2, LifeSeriesNetworkHandlerServer::sendUpdatePackets);
+        scheduleOwned(2, LifeSeriesNetworkHandlerServer::sendUpdatePackets);
     }
 }
