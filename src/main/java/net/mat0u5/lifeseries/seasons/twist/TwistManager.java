@@ -42,6 +42,14 @@ public final class TwistManager {
         active.put(id, new Entry(entry.twist(), State.ACTIVE));
     }
 
+    public void pauseAll() {
+        for (String id : java.util.List.copyOf(active.keySet())) pause(id);
+    }
+
+    public void resumeAll() {
+        for (String id : java.util.List.copyOf(active.keySet())) resume(id);
+    }
+
     public void deactivate(String id) {
         Entry entry = require(id);
         entry.twist().deactivate(); // Retain state for retry if cleanup fails.
@@ -49,7 +57,7 @@ public final class TwistManager {
     }
 
     public void deactivateAll() {
-        for (String id : Set.copyOf(active.keySet())) deactivate(id);
+        for (String id : java.util.List.copyOf(active.keySet())) deactivate(id);
     }
 
     public boolean isActive(String id) {
