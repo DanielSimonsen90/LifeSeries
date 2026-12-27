@@ -537,8 +537,8 @@ public abstract class Season {
     }
 
     public boolean sessionStart() {
-        boogeymanManager.resetBoogeymen();
-        secretSociety.resetMembers();
+        boogeymanManager.resetForSession();
+        secretSociety.resetForSession();
         addSessionActions();
         livesManager.assignedLives = false;
         livesManager.assignedLivesFinished = false;

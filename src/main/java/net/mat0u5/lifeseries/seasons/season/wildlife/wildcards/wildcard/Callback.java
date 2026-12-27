@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard;
 
+import net.mat0u5.lifeseries.seasons.twist.WildcardRotation;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
@@ -8,7 +9,6 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
-import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.config.entry.ConfigRef;
@@ -74,7 +74,7 @@ public class Callback extends Wildcard {
 
         if (allWildcardsPhaseReached) return;
 
-        double approachingEndPhase = TURN_OFF.get() - (6000.0/sessionLengthTicks); // 5 minutes before the end
+        double approachingEndPhase = WildcardRotation.allWildcardsThreshold(TURN_OFF.get(), sessionLengthTicks); // 5 minutes before the end
         if (sessionProgress >= approachingEndPhase) {
             activateAllWildcards();
             allWildcardsPhaseReached = true;
@@ -82,7 +82,7 @@ public class Callback extends Wildcard {
         }
 
         if (preAllWildcardsPhaseReached) return;
-        double furtherApproachingEndPhase = TURN_OFF.get() - (6600.0/sessionLengthTicks); // 5.5 minutes before the end - no more actions
+        double furtherApproachingEndPhase = WildcardRotation.finalRotationThreshold(TURN_OFF.get(), sessionLengthTicks); // 5.5 minutes before the end - no more actions
         if (sessionProgress >= furtherApproachingEndPhase) {
             if (WildcardManager.isActiveWildcard(Wildcards.TIME_DILATION)) {
                 // Disable Time Dilation if it's active...
@@ -104,13 +104,9 @@ public class Callback extends Wildcard {
 
             activateRandomWildcard();
 
-            double progressFactor = 1.0 - sessionProgress;
-            int activationIntervalTicks = (int)(INITIAL_ACTIVATION_INTERVAL * Math.max(0.5, progressFactor));
-            nextActivationTick = passedTimeTicks + activationIntervalTicks;
-
-            double deactivationProgressFactor = 1 + (sessionProgress / TURN_OFF.get()) * 4;
-            int deactivationIntervalTicks = (int)(INITIAL_DEACTIVATION_INTERVAL * OtherUtils.clamp(deactivationProgressFactor, 1, 5));
-            nextDeactivationTick = passedTimeTicks + deactivationIntervalTicks;
+            nextActivationTick = passedTimeTicks + WildcardRotation.activationInterval(INITIAL_ACTIVATION_INTERVAL, sessionProgress);
+            nextDeactivationTick = passedTimeTicks + WildcardRotation.deactivationInterval(
+                    INITIAL_DEACTIVATION_INTERVAL, sessionProgress, TURN_OFF.get());
         }
 
         if (currentActiveCount > targetActiveCount && nextDeactivationTick > 0 && passedTimeTicks >= nextDeactivationTick) {
@@ -121,12 +117,8 @@ public class Callback extends Wildcard {
     }
 
     private int getTargetActiveWildcardCount(double sessionProgress, int sessionLengthTicks) {
-        double approachingEndPhase = TURN_OFF.get() - (6000.0/sessionLengthTicks);
-        double newProgress = sessionProgress/approachingEndPhase;
-        if (newProgress < 0.25) return 1;
-        if (newProgress < 0.5) return 2;
-        if (newProgress < 0.75) return 3;
-        return 4;
+        double approachingEndPhase = WildcardRotation.allWildcardsThreshold(TURN_OFF.get(), sessionLengthTicks);
+        return WildcardRotation.activeTarget(sessionProgress, approachingEndPhase);
     }
 
     @Override
@@ -238,25 +230,15 @@ public class Callback extends Wildcard {
     }
 
     public Wildcards getRandomInactiveWildcard() {
-        List<Wildcards> inactiveWildcards = Wildcards.getInactiveWildcards();
-        inactiveWildcards.remove(Wildcards.CALLBACK);
-        inactiveWildcards.remove(Wildcards.EMPTY);
-        inactiveWildcards.removeIf(blacklistedWildcards::contains);
-        if (inactiveWildcards.isEmpty()) return null;
-        return inactiveWildcards.get(rnd.nextInt(inactiveWildcards.size()));
+        return WildcardRotation.choose(Wildcards.getInactiveWildcards(), this::excludedFromRotation, null, rnd);
     }
 
     public Wildcards getRandomActiveWildcard() {
-        List<Wildcards> activeWildcards = Wildcards.getActiveWildcards();
-        activeWildcards.remove(Wildcards.CALLBACK);
-        activeWildcards.remove(Wildcards.EMPTY);
-        activeWildcards.removeIf(blacklistedWildcards::contains);
-        if (activeWildcards.isEmpty()) return null;
-        if (lastActivatedWildcard != null) {
-            activeWildcards.remove(lastActivatedWildcard);
-            if (activeWildcards.isEmpty()) return lastActivatedWildcard;
-        }
-        return activeWildcards.get(rnd.nextInt(activeWildcards.size()));
+        return WildcardRotation.choose(Wildcards.getActiveWildcards(), this::excludedFromRotation, lastActivatedWildcard, rnd);
+    }
+
+    private boolean excludedFromRotation(Wildcards wildcard) {
+        return wildcard == Wildcards.CALLBACK || wildcard == Wildcards.EMPTY || blacklistedWildcards.contains(wildcard);
     }
 
     public void softActivateWildcard(Wildcards wildcard) {

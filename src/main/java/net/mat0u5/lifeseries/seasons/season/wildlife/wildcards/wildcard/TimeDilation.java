@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard;
 
+import net.mat0u5.lifeseries.utils.world.WorldTickRate;
+import net.mat0u5.lifeseries.seasons.twist.WorldSpeedCurve;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
@@ -56,7 +58,7 @@ public class TimeDilation extends Wildcard {
             if (rate > 30) {
                 adjustCreeperFuseTimes();
             }
-            weatherTicksBacklog += (rate-20) / 2.0f;
+            weatherTicksBacklog += WorldSpeedCurve.daylightCompensation(rate);
             int weatherTicks = (int) weatherTicksBacklog;
             if (weatherTicks >= 1) {
                 weatherTicksBacklog -= weatherTicks;
@@ -111,14 +113,7 @@ public class TimeDilation extends Wildcard {
                 progress = (float) Math.pow(1.8*progress-0.87f, 3) + 0.19f;
             }
             */
-            float rate;
-            if (progress < 0.5f) {
-                rate = getMinTickRate() + (NORMAL_TICK_RATE - getMinTickRate()) * (progress * 2);
-            }
-            else {
-                rate = NORMAL_TICK_RATE + (getMaxTickRate() - NORMAL_TICK_RATE) * (progress * 2 - 1);
-            }
-            rate = Math.min(rate, getMaxTickRate());
+            float rate = WorldSpeedCurve.rateAt(progress, getMinTickRate(), NORMAL_TICK_RATE, getMaxTickRate());
             setWorldSpeed(rate);
         }
     }
@@ -146,35 +141,15 @@ public class TimeDilation extends Wildcard {
     }
 
     public static void slowlySetWorldSpeed(float rate, int ticks) {
-        if (server == null) return;
-        //? if >= 1.20.3 {
-        ServerTickRateManager serverTickManager = server.tickRateManager();
-        float currentRate = serverTickManager.tickrate();
-        float step = (rate - currentRate) / (ticks);
-        for (int i = 0; i < ticks; i++) {
-            int finalI = i;
-            TaskScheduler.scheduleTask(i, () -> serverTickManager.setTickRate(currentRate + (step * finalI)));
-        }
-        TaskScheduler.scheduleTask(ticks+1, () -> serverTickManager.setTickRate(rate));
-        //?}
+        WorldTickRate.rampTo(rate, ticks);
     }
 
     public static void setWorldSpeed(float rate) {
-        if (server == null) return;
-        //? if >= 1.20.3 {
-        ServerTickRateManager serverTickManager = server.tickRateManager();
-        serverTickManager.setTickRate(rate);
-        //?}
+        WorldTickRate.set(rate);
     }
 
     public static float getWorldSpeed() {
-        if (server == null) return 20;
-        //? if >= 1.20.3 {
-        ServerTickRateManager serverTickManager = server.tickRateManager();
-        return serverTickManager.tickrate();
-        //?} else {
-        /*return 20;
-        *///?}
+        return WorldTickRate.current();
     }
 
     private static void adjustCreeperFuseTimes() {

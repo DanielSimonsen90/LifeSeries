@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.secretsociety;
 
+import net.mat0u5.lifeseries.seasons.twist.SessionObjective;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -24,7 +25,17 @@ import java.util.*;
 import static net.mat0u5.lifeseries.LifeSeries.*;
 import static net.mat0u5.matlib.MatLib.server;
 
-public class SecretSociety {
+public class SecretSociety implements SessionObjective {
+    @Override
+    public String id() {
+        return "secret_society";
+    }
+
+    @Override
+    public void resetForSession() {
+        resetMembers();
+    }
+
     public final ConfigRef<Boolean> SOCIETY_ENABLED = ConfigRef.of(() -> LifeSeries.seasonConfig.SECRET_SOCIETY);
     public final ConfigRef<Double> START_TIME = ConfigRef.of(() -> LifeSeries.seasonConfig.SECRET_SOCIETY_START_TIME);
     public final ConfigRef<Integer> MEMBER_COUNT = ConfigRef.of(() -> LifeSeries.seasonConfig.SECRET_SOCIETY_MEMBER_AMOUNT);

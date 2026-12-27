@@ -2,7 +2,7 @@ package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpo
 
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.TimeDilation;
+import net.mat0u5.lifeseries.utils.world.WorldTickRate;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
@@ -31,13 +31,13 @@ public class TimeControl extends Superpower {
     @Override
     public void activate() {
         super.activate();
-        float previousSpeed = TimeDilation.getWorldSpeed();
+        float previousSpeed = WorldTickRate.current();
         changedSpeedFor += 20 + SLOW_DURATION.get();
-        TimeDilation.slowlySetWorldSpeed(TARGET_TICK_RATE, 20);
+        WorldTickRate.rampTo(TARGET_TICK_RATE, 20);
         ModifiableSound.WILDLIFE_TIME_SLOW_DOWN.broadcast();
         TaskScheduler.scheduleTask(SLOW_DURATION.get(), () -> {
             ModifiableSound.WILDLIFE_TIME_SPEED_UP.broadcast(0.65f, 1);
-            TimeDilation.slowlySetWorldSpeed(previousSpeed, 20);
+            WorldTickRate.rampTo(previousSpeed, 20);
         });
     }
 }

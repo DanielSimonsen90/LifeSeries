@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 public class AbilityManager {
-	private static final Map<UUID, List<Ability>> abilities = new HashMap<>();
+	private static final AbilityGrants grants = new AbilityGrants();
 	private static final Set<Abilities> disabledAbilities = EnumSet.noneOf(Abilities.class);
 
 	// Sub-ins use the abilities of the player they are substituting
@@ -37,18 +37,18 @@ public class AbilityManager {
 	}
 
 	public static void saveStoredAbilities() {
-		AbilityStorage.save(abilities);
+		AbilityStorage.save(grants.all());
 	}
 
 	public static void loadStoredAbilities() {
-		abilities.clear();
-		abilities.putAll(AbilityStorage.load());
+		grants.all().clear();
+		grants.all().putAll(AbilityStorage.load());
 		disabledAbilities.clear();
 		for (Abilities ability : Abilities.values()) {
 			if (!ability.isEnabled()) disabledAbilities.add(ability);
 		}
-		abilities.forEach((uuid, list) -> list.forEach(ability -> {
-			assignTriggerSlot(uuid, ability); // Older saves have no slots
+		grants.all().forEach((uuid, list) -> list.forEach(ability -> {
+			grants.assignTriggerSlot(uuid, ability); // Older saves have no slots
 			ability.bindOwner(uuid);
 			if (ability.getPlayer() != null && ability.ability().isEnabled()) ability.onStart();
 		}));
@@ -95,21 +95,21 @@ public class AbilityManager {
 	}
 
 	public static void onReload() {
-		abilities.values().forEach(abilityList -> abilityList.forEach(Ability::reloadHeartsChange));
+		grants.all().values().forEach(abilityList -> abilityList.forEach(Ability::reloadHeartsChange));
 		PlayerUtils.getAllPlayers().forEach(AbilityManager::resetPlayerMaxHealth);
 		sendUpdatePacket(PlayerUtils.getAllPlayers());
 	}
 
 	public static void resetAllAbilities() {
 		PlayerUtils.getAllPlayers().forEach(AbilityManager::clearAbilities);
-		abilities.clear();
+		grants.all().clear();
 		SummonAbility.waitingPlayers.clear();
 		saveStoredAbilities();
 		sendUpdatePacket(PlayerUtils.getAllPlayers());
 	}
 
 	public static void onSessionStart() {
-		abilities.values().forEach(list -> list.forEach(ability -> {
+		grants.all().values().forEach(list -> list.forEach(ability -> {
 			if (ability instanceof SummonAbility summonAbility) {
 				summonAbility.onSessionStart();
 			}
@@ -202,11 +202,7 @@ public class AbilityManager {
 		abilityInstance.reloadHeartsChange();
 
 		UUID owner = getOwner(player);
-		if (!abilities.containsKey(owner)) {
-			abilities.put(owner, new ArrayList<>());
-		}
-		assignTriggerSlot(owner, abilityInstance);
-		abilities.get(owner).add(abilityInstance);
+		grants.add(owner, abilityInstance);
 		saveStoredAbilities();
 		resetPlayerMaxHealth(player);
 		player.heal(abilityInstance.getHeartsChange()*2);
@@ -230,7 +226,7 @@ public class AbilityManager {
 	public static void clearAbilities(ServerPlayer player) {
 		boolean hadAbilities = !getPlayerAbilities(player).isEmpty();
 		getActiveAbilities(player).forEach(Ability::onEnd);
-		abilities.put(getOwner(player), new ArrayList<>());
+		grants.clear(getOwner(player));
 		saveStoredAbilities();
 		resetPlayerMaxHealth(player);
 		sendUpdatePacket(player);
@@ -241,26 +237,11 @@ public class AbilityManager {
 		Ability abilityInstance = getStoredAbility(player, ability);
 		if (abilityInstance == null) return; // Does not have this ability
 		if (ability.isEnabled()) abilityInstance.onEnd();
-		abilities.get(getOwner(player)).remove(abilityInstance);
+		grants.remove(getOwner(player), abilityInstance);
 		saveStoredAbilities();
 		resetPlayerMaxHealth(player);
 		sendUpdatePacket(player);
 		removeAbilityMessage(player);
-	}
-
-	// Gives the ability the first free trigger keybind
-	private static void assignTriggerSlot(UUID owner, Ability abilityInstance) {
-		if (!abilityInstance.hasKeyTrigger() || abilityInstance.getTriggerSlot() >= 0) return;
-		Set<Integer> used = new HashSet<>();
-		for (Ability other : abilities.getOrDefault(owner, List.of())) {
-			if (other != abilityInstance) used.add(other.getTriggerSlot());
-		}
-		for (int slot = 0; slot < Ability.TRIGGER_KEYBIND_SLOTS; slot++) {
-			if (!used.contains(slot)) {
-				abilityInstance.setTriggerSlot(slot);
-				return;
-			}
-		}
 	}
 
 	private static void addAbilityMessage(ServerPlayer player, Abilities ability) {
@@ -274,7 +255,7 @@ public class AbilityManager {
 
 	// Includes disabled abilities
 	public static List<Ability> getPlayerAbilities(ServerPlayer player) {
-		return abilities.getOrDefault(getOwner(player), List.of());
+		return grants.forOwner(getOwner(player));
 	}
 
 	public static List<Ability> getActiveAbilities(ServerPlayer player) {
@@ -283,7 +264,7 @@ public class AbilityManager {
 
 	private static List<Ability> getActiveAbilities(UUID owner) {
 		List<Ability> active = new ArrayList<>();
-		for (Ability ability : abilities.getOrDefault(owner, List.of())) {
+		for (Ability ability : grants.forOwner(owner)) {
 			if (ability.ability().isEnabled()) {
 				active.add(ability);
 			}
@@ -307,17 +288,12 @@ public class AbilityManager {
 	}
 
 	private static Ability getStoredAbility(ServerPlayer player, Abilities ability) {
-		for (Ability abilityInstance : getPlayerAbilities(player)) {
-			if (abilityInstance.ability() == ability) {
-				return abilityInstance;
-			}
-		}
-		return null;
+		return grants.find(getOwner(player), ability);
 	}
 
 	public static List<SummonAbility> getSummonAbilities() {
 		List<SummonAbility> result = new ArrayList<>();
-		for (UUID owner : abilities.keySet()) {
+		for (UUID owner : grants.all().keySet()) {
 			for (Ability ability : getActiveAbilities(owner)) {
 				if (ability instanceof SummonAbility summonAbility) result.add(summonAbility);
 			}
@@ -328,7 +304,7 @@ public class AbilityManager {
 	// Gets the summon ability, uuid can be both the summoner and summoned player.
 	@Nullable
 	public static SummonAbility getSummonAbility(UUID uuid) {
-		for (UUID owner : abilities.keySet()) {
+		for (UUID owner : grants.all().keySet()) {
 			for (Ability ability : getActiveAbilities(owner)) {
 				if (!(ability instanceof SummonAbility summonAbility)) continue;
 				if (summonAbility.getSoulmateUUID() == null) continue;
@@ -358,7 +334,7 @@ public class AbilityManager {
 
 	private static int countSummonType(SummonAbility.SummonType type) {
 		int count = 0;
-		for (List<Ability> list : abilities.values()) {
+		for (List<Ability> list : grants.all().values()) {
 			for (Ability ability : list) {
 				if (ability instanceof SummonAbility summonAbility && summonAbility.getType() == type) {
 					count++;

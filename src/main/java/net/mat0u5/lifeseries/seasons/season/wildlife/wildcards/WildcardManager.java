@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards;
 
+import net.mat0u5.lifeseries.seasons.twist.WildcardRotation;
+import net.mat0u5.lifeseries.seasons.twist.WorldSpeedCurve;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
@@ -60,9 +62,9 @@ public class WildcardManager {
             activeWildcards.put(chosenWildcard, chosenWildcard.getInstance());
             return;
         }
-        List<Wildcards> wildcards = Wildcards.getWildcards();
-        wildcards.remove(Wildcards.EMPTY);
-        Wildcards wildcard = wildcards.get(rnd.nextInt(wildcards.size()));
+        Wildcards wildcard = WildcardRotation.choose(Wildcards.getWildcards(),
+                candidate -> candidate == Wildcards.EMPTY, null, rnd);
+        if (wildcard == null) return;
         activeWildcards.put(wildcard, wildcard.getInstance());
     }
 
@@ -256,10 +258,9 @@ public class WildcardManager {
         }
 
         if (TimeControl.changedSpeedFor > 0) TimeControl.changedSpeedFor--;
-        if (!isActiveWildcard(Wildcards.TIME_DILATION) && TimeControl.changedSpeedFor <= 0) {
-            if (TimeDilation.getWorldSpeed() != 20) {
-                TimeDilation.setWorldSpeed(20);
-            }
+        if (WorldSpeedCurve.shouldRestoreDefault(isActiveWildcard(Wildcards.TIME_DILATION),
+                TimeControl.changedSpeedFor, TimeDilation.getWorldSpeed())) {
+            TimeDilation.setWorldSpeed(20);
         }
 
         for (UUID uuid : WildLifeTriviaHandler.cursedSliding) {
