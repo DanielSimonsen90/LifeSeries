@@ -8,6 +8,7 @@ public final class TwistTransitionSmokeTest {
     public static void main(String[] args) {
         TwistRegistry registry = new TwistRegistry();
         AtomicInteger created = new AtomicInteger();
+        AtomicInteger failedCleanup = new AtomicInteger();
         registry.register("a", () -> new Twist() {
             public String id() { return "a"; }
             public void activate() { created.incrementAndGet(); }
@@ -15,6 +16,7 @@ public final class TwistTransitionSmokeTest {
         registry.register("b", () -> new Twist() {
             public String id() { return "b"; }
             public void activate() { throw new IllegalStateException("activation failed"); }
+            public void deactivate() { failedCleanup.incrementAndGet(); }
         });
         TwistManager manager = new TwistManager(registry);
         TwistTransitionCoordinator coordinator = new TwistTransitionCoordinator(manager, Map.of(
@@ -31,6 +33,7 @@ public final class TwistTransitionSmokeTest {
         } catch (IllegalStateException expected) {
             check(manager.isActive("a"), "failed activation preserves old twist");
             check(!manager.isActive("b"), "failed activation does not register new twist");
+            check(failedCleanup.get() == 1, "failed activation performs cleanup");
             check(coordinator.current().get("a") == TwistOwnership.ROTATING, "failed activation preserves selection");
         }
         try {
