@@ -38,12 +38,19 @@ public final class TwistEventBus {
 
     public void publish(TwistEvent event) {
         if (event.sessionGeneration() != generation) return;
+        RuntimeException failure = null;
         for (Subscription subscription : List.copyOf(listeners.getOrDefault(event.type(), List.of()))) {
             if (subscription.generation() == generation
                     && listeners.getOrDefault(event.type(), List.of()).contains(subscription)) {
-                subscription.handler().accept(event);
+                try {
+                    subscription.handler().accept(event);
+                } catch (RuntimeException exception) {
+                    if (failure == null) failure = new IllegalStateException("Twist event handler failed: " + event.type());
+                    failure.addSuppressed(exception);
+                }
             }
         }
+        if (failure != null) throw failure;
     }
 
     public void unsubscribeOwner(String owner) {
