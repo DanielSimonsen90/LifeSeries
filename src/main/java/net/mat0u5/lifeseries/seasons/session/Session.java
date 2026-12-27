@@ -7,6 +7,8 @@ import net.mat0u5.lifeseries.mixin.MobEffectInstanceAccessor;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLife;
+import net.mat0u5.lifeseries.seasons.twist.TwistRuntime;
+import net.mat0u5.lifeseries.seasons.twist.TwistRegistry;
 import net.mat0u5.lifeseries.utils.enums.SessionTimerStates;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
@@ -32,6 +34,12 @@ import java.util.*;
 import static net.mat0u5.lifeseries.LifeSeries.*;
 
 public class Session {
+    // Dormant for legacy presets; provides a real session lifecycle boundary for future twist adapters.
+    private final TwistRuntime twistRuntime = new TwistRuntime(new TwistRegistry());
+
+    public TwistRuntime getTwistRuntime() {
+        return twistRuntime;
+    }
     public Map<UUID, Integer> playerNaturalDeathLog = new HashMap<>();
     private List<SessionAction> activeActions = new ArrayList<>();
     public List<UUID> displayTimer = new ArrayList<>();
@@ -106,6 +114,7 @@ public class Session {
 
     private void startSession() {
         changeStatus(SessionStatus.STARTED);
+        twistRuntime.start();
         passedTime = Time.zero();
         fullPassedTime = Time.zero();
         net.mat0u5.lifeseries.garden.GardenEventService.resetStartingWorld();
@@ -156,6 +165,7 @@ public class Session {
             PlayerUtils.broadcastMessage(ModifiableText.SESSION_ENDED.get());
         }
         changeStatus(SessionStatus.FINISHED);
+        twistRuntime.stop();
         passedTime = Time.zero();
         fullPassedTime = Time.zero();
         DatapackIntegration.setSessionTimePassed(getPassedTime());
@@ -172,6 +182,7 @@ public class Session {
         if (statusPaused()) {
             PlayerUtils.broadcastMessage(ModifiableText.SESSION_UNPAUSING.get());
             changeStatus(SessionStatus.STARTED);
+            twistRuntime.resume();
             if (isInQueuedPause()) {
                 discardCurrentQueuedPause();
             }
@@ -179,6 +190,7 @@ public class Session {
         else {
             PlayerUtils.broadcastMessage(ModifiableText.SESSION_PAUSED.get());
             changeStatus(SessionStatus.PAUSED);
+            twistRuntime.pause();
         }
     }
 
@@ -323,6 +335,7 @@ public class Session {
     }
 
     public void tick(MinecraftServer server) {
+        twistRuntime.tick();
         if (sessionStartInProgress > 0) sessionStartInProgress--;
 
         if (statusPaused()) {
