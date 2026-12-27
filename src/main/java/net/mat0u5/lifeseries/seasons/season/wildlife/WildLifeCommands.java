@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.seasons.season.wildlife;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import java.util.function.ToIntFunction;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -31,7 +32,6 @@ import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.other.ActionText;
-import net.mat0u5.matlib.utils.player.PermissionManager;
 import net.mat0u5.matlib.utils.other.TextUtils;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -41,14 +41,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
-//? if <= 26.3 {
-/*import net.minecraft.commands.SharedSuggestionProvider;
-*///?} else {
-import net.minecraft.commands.suggestions.SuggestionContext;
-//?}
 
 public class WildLifeCommands extends CustomCommand {
 
@@ -75,22 +72,57 @@ public class WildLifeCommands extends CustomCommand {
         return List.of("snail", "superpower");
     }
 
+    private DungeonMaster getDungeonMaster(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (!LifeSeries.isSeason(Seasons.WILD_LIFE) || player == null) return null;
+        return SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof DungeonMaster dungeonMaster ? dungeonMaster : null;
+    }
+
+    private int asDungeonMaster(CommandSourceStack source, ToIntFunction<DungeonMaster> action) {
+        DungeonMaster dungeonMaster = getDungeonMaster(source);
+        if (dungeonMaster != null) return action.applyAsInt(dungeonMaster);
+
+        sendCommandFailure(source, Component.literal("Only a Dungeon Master can use this command."));
+        return 0;
+    }
+
+    private int asWildLifePlayer(CommandSourceStack source, ToIntFunction<ServerPlayer> action) {
+        if (checkBanned(source)) return 0;
+
+        ServerPlayer player = source.getPlayer();
+        if (LifeSeries.isSeason(Seasons.WILD_LIFE) && player != null) return action.applyAsInt(player);
+
+        sendCommandFailure(source, Component.literal("Only a Wild Life player can use this command."));
+        return 0;
+    }
+
+    private int reunite(ServerPlayer player, String token) {
+        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.tryReunion(player, token)) return 1;
+
+        player.sendSystemMessage(Component.literal("This reunion invitation is no longer available."));
+        return 0;
+    }
+
+    private int destroyLastHeartBook(ServerPlayer player) {
+        boolean isRemoved = SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link
+            && link.destroyLastHeartBook(player);
+
+        player.sendSystemMessage(Component.literal(isRemoved ? "Your guide has been destroyed." : "Your guide was not found in your inventory."));
+        return isRemoved ? 1 : 0;
+    }
+
     @Override
     public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("dungeon")
-                .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null && SuperpowersWildcard.getAssignedSuperpowerInstance(source.getPlayer()) instanceof DungeonMaster)
-                .then(literal("list").executes(context -> ((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandList()))
-                .then(literal("dismiss").executes(context -> ((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandDismiss()))
-                .then(literal("summon").then(argument("mob",StringArgumentType.word())
-                    //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
-                    .suggests((context,builder)->SuggestionContext.suggest(((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandSuggestions(),builder))
-                    //~}
-                    .executes(context->((DungeonMaster)SuperpowersWildcard.getAssignedSuperpowerInstance(context.getSource().getPlayer())).commandSummon(StringArgumentType.getString(context,"mob"))))));
+                .then(literal("list").executes(context -> asDungeonMaster(context.getSource(), DungeonMaster::commandList)))
+                .then(literal("dismiss").executes(context -> asDungeonMaster(context.getSource(), DungeonMaster::commandDismiss)))
+                .then(literal("summon").then(argument("mob", stringArg())
+                    .suggests(suggestList(Arrays.stream(DungeonMaster.Summon.values()).map(summon -> summon.name().toLowerCase(Locale.ROOT)).toList()))
+                    .executes(context -> asDungeonMaster(context.getSource(), dungeonMaster -> dungeonMaster.commandSummon(StringArgumentType.getString(context,"mob")))))));
         dispatcher.register(literal("egguh")
-                .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null && SuperpowersWildcard.getAssignedSuperpowerInstance(source.getPlayer()) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh)
-                .then(literal("approve").then(argument("request", StringArgumentType.word())
+                .then(literal("approve").then(argument("request", stringArg())
                         .executes(context -> net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.respondToRequest(context.getSource().getPlayer(), StringArgumentType.getString(context,"request"), true))))
-                .then(literal("deny").then(argument("request", StringArgumentType.word())
+                .then(literal("deny").then(argument("request", stringArg())
                         .executes(context -> net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.respondToRequest(context.getSource().getPlayer(), StringArgumentType.getString(context,"request"), false)))));
         dispatcher.register(
             literal("wildcard")
@@ -251,29 +283,17 @@ public class WildLifeCommands extends CustomCommand {
         );
         dispatcher.register(
             literal("superpower")
-                .requires(source -> PermissionManager.isAdmin(source) || (LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer() != null))
-                .then(literal("reunion").requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null)
-                    .then(argument("token", StringArgumentType.word()).executes(context -> {
-                        if(checkBanned(context.getSource())) return 0;
-                        ServerPlayer player=context.getSource().getPlayer();
-                        if(net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.tryReunion(player,StringArgumentType.getString(context,"token"))) return 1;
-                        player.sendSystemMessage(Component.literal("This reunion invitation is no longer available."));
-                        return 0;
-                    })))
-                .then(literal("lastheart").requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer()!=null)
-                    .executes(context -> checkBanned(context.getSource()) ? 0 : SuperpowerGuides.claimLastHeart(context.getSource().getPlayer()))
-                    .then(literal("destroy").executes(context -> {
-                        if(checkBanned(context.getSource())) return 0;
-                        ServerPlayer player=context.getSource().getPlayer();
-                        boolean removed=SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link && link.destroyLastHeartBook(player);
-                        player.sendSystemMessage(Component.literal(removed?"Your guide has been destroyed.":"Your guide was not found in your inventory."));
-                        return removed?1:0;
-                    })))
+                .then(literal("reunion")
+                    .then(argument("token", stringArg())
+                        .executes(context -> asWildLifePlayer(context.getSource(), player -> reunite(player, StringArgumentType.getString(context,"token"))))))
+                .then(literal("lastheart")
+                    .executes(context -> asWildLifePlayer(context.getSource(), SuperpowerGuides::claimLastHeart))
+                    .then(literal("destroy")
+                        .executes(context -> asWildLifePlayer(context.getSource(), this::destroyLastHeartBook))))
                 .then(literal("guide")
-                    .requires(source -> LifeSeries.isSeason(Seasons.WILD_LIFE) && source.getPlayer() != null)
-                    .executes(context -> checkBanned(context.getSource()) ? 0 : SuperpowerGuides.claim(context.getSource().getPlayer())))
+                    .executes(context -> asWildLifePlayer(context.getSource(), SuperpowerGuides::claim)))
                 .then(literal("set")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                     .then(argument("player", EntityArgument.players())
                         .then(argument("superpower", stringArg())
                             .suggests(suggestList(Superpowers.getImplementedStr()))
@@ -282,26 +302,26 @@ public class WildLifeCommands extends CustomCommand {
                     )
                 )
                 .then(literal("reset")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                         .then(argument("player", EntityArgument.players())
                                 .executes(context -> resetSuperpowers(context.getSource(), EntityArgument.getPlayers(context, "player")))
                         )
                 )
                 .then(literal("randomize")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                     .then(argument("player", EntityArgument.players())
                             .executes(context -> setRandomSuperpowers(context.getSource(), EntityArgument.getPlayers(context, "player")))
                     )
                     .executes(context -> setRandomSuperpowers(context.getSource()))
                 )
                 .then(literal("get")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                     .then(argument("player", EntityArgument.player())
                         .executes(context -> getSuperpower(context.getSource(), EntityArgument.getPlayer(context, "player")))
                     )
                 )
                 .then(literal("cooldown")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                         .then(argument("player", EntityArgument.players())
                                 .then(literal("set")
                                         .then(argument("amount", integerArg(0))
@@ -317,7 +337,7 @@ public class WildLifeCommands extends CustomCommand {
                         )
                 )
                 .then(literal("force")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                     .then(argument("player", EntityArgument.players())
                         .then(argument("superpower", stringArg())
                             .suggests(suggestList(Superpowers.getImplementedStr()))
@@ -329,7 +349,7 @@ public class WildLifeCommands extends CustomCommand {
                     )
                 )
                 .then(literal("trigger")
-                        .requires(PermissionManager::isAdmin)
+                        .requires(requireAdmin())
                         .then(argument("player", EntityArgument.players())
                                 .executes(context -> triggerSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player")))
                         )

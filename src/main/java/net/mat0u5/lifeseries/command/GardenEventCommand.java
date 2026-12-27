@@ -4,19 +4,12 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.garden.GardenEventService;
-import net.mat0u5.matlib.utils.player.PermissionManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
-
-//? if <= 26.3 {
-/*import net.minecraft.commands.SharedSuggestionProvider;
-*///?} else {
-import net.minecraft.commands.suggestions.SuggestionContext;
-//?}
 
 public final class GardenEventCommand extends CustomCommand {
     @Override public boolean isAllowed() { return true; }
@@ -39,10 +32,20 @@ public final class GardenEventCommand extends CustomCommand {
             return 1;
         } catch(Exception e) { source.sendFailure(Component.literal("Garden Event: "+e.getMessage())); return 0; }
     }
+    private List<String> getConfiguredPlayers() {
+        try {
+            return List.copyOf(GardenEventService.config().players.keySet());
+        } catch(Exception e) { return List.of(); }
+    }
+    private List<String> getAssignablePowers() {
+        var powers = new java.util.ArrayList<>(Superpowers.getImplementedStr());
+        powers.add("random");
+        return powers;
+    }
     @Override public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var start=literal("start");
         for(String id:List.of("doublelife","lastlife","wildlife")) start.then(literal(id).executes(c->execute(c.getSource(),()->{GardenEventService.start(c.getSource(),id);return null;})));
-        dispatcher.register(literal("garden-event").requires(PermissionManager::isAdmin)
+        dispatcher.register(literal("garden-event").requires(requireAdmin())
             .then(literal("session").then(start)
                 .then(literal("stop").executes(c->execute(c.getSource(),()->{GardenEventService.stop();return "Stopped";})))
                 .then(literal("pause").executes(c->execute(c.getSource(),()->{GardenEventService.pause();return "Pausing";})))
@@ -52,32 +55,26 @@ public final class GardenEventCommand extends CustomCommand {
                 .then(literal("status").executes(c->execute(c.getSource(),GardenEventService::status))))
             .then(literal("boogeyman")
                 .then(literal("activate").executes(c->execute(c.getSource(),()->GardenEventService.roll()?"Selected":"No eligible roll")))
-                .then(literal("deny").then(argument("player",StringArgumentType.word()).executes(c->execute(c.getSource(),()->{GardenEventService.deny(StringArgumentType.getString(c,"player"),true);return "Excluded";}))))
-                .then(literal("allow").then(argument("player",StringArgumentType.word()).executes(c->execute(c.getSource(),()->{GardenEventService.deny(StringArgumentType.getString(c,"player"),false);return "Allowed";}))))
+                .then(literal("deny").then(argument("player",stringArg()).executes(c->execute(c.getSource(),()->{GardenEventService.deny(StringArgumentType.getString(c,"player"),true);return "Excluded";}))))
+                .then(literal("allow").then(argument("player",stringArg()).executes(c->execute(c.getSource(),()->{GardenEventService.deny(StringArgumentType.getString(c,"player"),false);return "Allowed";}))))
                 .then(literal("list").executes(c->execute(c.getSource(),GardenEventService::list)))
                 .then(literal("reset").executes(c->execute(c.getSource(),()->{GardenEventService.reset();return "Cleared exclusions and history";}))))
             .then(literal("players")
                 .then(literal("add").executes(c->execute(c.getSource(),()->GardenEventService.addPlayers(PlayerUtils.getAllFunctioningPlayers())))
                     .then(argument("targets",EntityArgument.players()).executes(c->execute(c.getSource(),()->GardenEventService.addPlayers(EntityArgument.getPlayers(c,"targets"))))))
-                .then(literal("set").then(argument("player",StringArgumentType.word())
-                    //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
-                    .suggests((c,b)-> {try{return SuggestionContext.suggest(GardenEventService.config().players.keySet(),b);}catch(Exception e){return b.buildFuture();}})
-                    //~}
-                    .then(literal("superpower").then(argument("power",StringArgumentType.word())
-                        //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
-                        .suggests((c,b)-> {var powers=new java.util.ArrayList<>(Superpowers.getImplementedStr());powers.add("random");return SuggestionContext.suggest(powers,b);})
-                        //~}
+                .then(literal("set").then(argument("player",stringArg())
+                    .suggests(suggestList(this::getConfiguredPlayers))
+                    .then(literal("superpower").then(argument("power",stringArg())
+                        .suggests(suggestList(this::getAssignablePowers))
                         .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"superpower",StringArgumentType.getString(c,"power"))))))
-                    .then(literal("snailName").then(argument("name",StringArgumentType.greedyString())
+                    .then(literal("snailName").then(argument("name",greedyStringArg())
                         .executes(c->execute(c.getSource(),()->GardenEventService.setPlayer(StringArgumentType.getString(c,"player"),"snailName",StringArgumentType.getString(c,"name")))))))))
             .then(literal("config")
                 .then(literal("reload").executes(c->execute(c.getSource(),GardenEventService::reload)))
                 .then(literal("validate").executes(c->execute(c.getSource(),()->{net.mat0u5.lifeseries.garden.GardenEventConfig.load();return "Valid";})))
                 .then(literal("info")
-                    .then(argument("section",StringArgumentType.word())
-                        //~ if >= 26.4 'SharedSuggestionProvider' -> 'SuggestionContext' {
-                        .suggests((c,b)->SuggestionContext.suggest(List.of("players","boogeyman","doublelife","lastlife","wildlife"),b))
-                        //~}
+                    .then(argument("section",stringArg())
+                        .suggests(suggestList(List.of("players","boogeyman","doublelife","lastlife","wildlife")))
                         .executes(c->execute(c.getSource(),()->GardenEventService.config().details(StringArgumentType.getString(c,"section"))))))));
     }
 }
