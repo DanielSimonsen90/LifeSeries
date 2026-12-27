@@ -3,11 +3,18 @@ package net.mat0u5.lifeseries.seasons.twist;
 import java.util.Objects;
 
 /** Score arithmetic and life team selection shared by the count-based presets. */
-public final class CountBasedLives {
+public final class CountBasedLives extends LivesTwist {
     private static final String TEAM_PREFIX = "lives_";
     private static final String UNASSIGNED_TEAM = TEAM_PREFIX + "null";
 
-    private CountBasedLives() {}
+    public CountBasedLives(Scores scores) {
+        super(scores);
+    }
+
+    @Override
+    public String id() {
+        return "count_based_lives";
+    }
 
     public static int applyDelta(Integer current, int delta, boolean allowNegative) {
         int updated = Objects.requireNonNullElse(current, 0) + delta;

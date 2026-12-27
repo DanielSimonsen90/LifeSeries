@@ -16,13 +16,20 @@ This is the merge gate for Phase 3. A checked box means implemented **and verifi
 
 ## Legacy gameplay extraction
 - [ ] Executable characterization/regression tests for all existing presets and Garden Life sessions.
+  - [x] Local Fabric 1.21.11 probes exercised scoreboard reads, writes, resets and Trivia Bot strategy selection across all eleven presets, plus Garden Life start and stop in Double, Last and Wild Life.
+  - [ ] Add repeatable gameplay coverage for each preset’s distinct mechanics and for Garden Life play through the finale.
 - [ ] Extract Count-Based Lives and Time-Based Lives as independent twists; preserve preset behavior.
   - [x] Characterize and extract shared score arithmetic, configured life teams, and Limited Life timer thresholds and charge cadence. Legacy managers call the extracted rules.
-  - [ ] Move score ownership and lifecycle into independent twists. Verify preset-specific death, kill, gifting, and offline behavior in Minecraft.
+  - [x] Count- and time-based twists own their score operations through the existing world scoreboard. Verified saved countdown phase, pause, offline charging, and score retention after deactivation.
+  - [ ] Verify preset-specific death, kill and gifting behavior in Minecraft.
 - [ ] Extract Soulmate Bond, linked deaths and canonical kill-credit handling.
+  - [x] Extract linked damage and shared direct/recent kill credit. Verified that linked damage skips player kill credit in Double Life.
+  - [ ] Extract pair state, pairing and substitution rules.
 - [ ] Extract Boogeyman, Secret Society and Secret Tasks; preserve objective interactions.
 - [ ] Extract abilities, grants and In-Between transitions without changing Final Life behavior.
 - [ ] Unify Trivia Bot with distinct scheduled, nighttime and In-Between strategies.
+  - [x] Use one strategy selector for bot handlers and presentation. Verified all three choices on Fabric 1.21.11.
+  - [ ] Verify scheduling, voting, rewards and In-Between encounters.
 - [ ] Extract Wild Life wildcard implementations and rotation/finale handling.
 - [ ] Extract world/environment modifiers and shared tick-speed arbitration.
 

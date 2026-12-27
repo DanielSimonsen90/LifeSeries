@@ -10,7 +10,6 @@ import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.matlib.utils.other.Time;
 import net.mat0u5.lifeseries.utils.player.LifeSkinsManager;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
-import net.mat0u5.matlib.utils.player.ScoreboardUtils;
 import net.mat0u5.lifeseries.utils.world.AnimationUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -26,6 +25,18 @@ import net.minecraft.world.scores.TeamColor;
  //?}
 
 public class LimitedLifeLivesManager extends LivesManager {
+    public LimitedLifeLivesManager() {
+        super(TimeBasedLives::new);
+    }
+
+    public boolean chargeSecond() {
+        return ((TimeBasedLives) lifeScores).chargeSecond();
+    }
+
+    public void chargeOfflinePlayers() {
+        ((TimeBasedLives) lifeScores).chargeOfflinePlayers(name -> PlayerUtils.getPlayer(name) != null);
+    }
+
     public static final ConfigRef<Integer> DEFAULT_TIME = ConfigRef.of(() -> LimitedLifeConfig.get().TIME_DEFAULT);
     public static final ConfigRef<Integer> YELLOW_TIME = ConfigRef.of(() -> LimitedLifeConfig.get().TIME_YELLOW);
     public static final ConfigRef<Integer> RED_TIME = ConfigRef.of(() -> LimitedLifeConfig.get().TIME_RED);
@@ -74,7 +85,7 @@ public class LimitedLifeLivesManager extends LivesManager {
             //?}
         }
         SessionTranscript.addRecordIfMissing(player);
-        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(getLivesScoreboardName(player), LivesManager.SCOREBOARD_NAME, lives);
+        if (!LIVES_SYSTEM_DISABLED.get()) lifeScores.setScore(getLivesScoreboardName(player), lives);
         if (lives <= 0 && !ignoreFinalDeath) {
             playerLostAllLives(player, livesBefore);
         }

@@ -7,11 +7,9 @@ import net.mat0u5.lifeseries.entity.triviabot.goal.TriviaBotTeleportGoal;
 import net.mat0u5.lifeseries.entity.triviabot.server.TriviaBotPathfinding;
 import net.mat0u5.lifeseries.entity.triviabot.server.TriviaBotServerData;
 import net.mat0u5.lifeseries.entity.triviabot.server.TriviaBotSounds;
-import net.mat0u5.lifeseries.entity.triviabot.server.trivia.NiceLifeTriviaHandler;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaHandler;
+import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaEncounter;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
-import net.mat0u5.lifeseries.seasons.season.Seasons;
-import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaHandler;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.mat0u5.matlib.config.entry.ConfigRef;
@@ -82,21 +80,7 @@ public class TriviaBot extends AmbientCreature {
             //? if <= 1.20.3 {
             /*this.setMaxUpStep(1.0F);
              *///?}
-            if (LifeSeries.isSeason(Seasons.NICE_LIFE)) {
-                triviaHandler = new NiceLifeTriviaHandler(this);
-                setSantaBot(true);
-                setInBetweenBot(false);
-            }
-            else if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
-                triviaHandler = new InBetweenTriviaHandler(this);
-                setSantaBot(false);
-                setInBetweenBot(true);
-            }
-            else {
-                triviaHandler = new WildLifeTriviaHandler(this);
-                setSantaBot(false);
-                setInBetweenBot(false);
-            }
+            triviaHandler = TriviaEncounter.forPreset(LifeSeries.getSeason()).attachTo(this);
         }
     }
 

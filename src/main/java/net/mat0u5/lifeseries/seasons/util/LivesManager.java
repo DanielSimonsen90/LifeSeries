@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.util;
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.twist.CountBasedLives;
+import net.mat0u5.lifeseries.seasons.twist.LivesTwist;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
@@ -25,7 +26,6 @@ import net.mat0u5.matlib.utils.other.TextUtils;
 import net.mat0u5.matlib.utils.other.Time;
 import net.mat0u5.matlib.utils.other.Tuple;
 import net.mat0u5.matlib.utils.player.PlayerListReference;
-import net.mat0u5.matlib.utils.player.ScoreboardUtils;
 import net.mat0u5.matlib.utils.player.TeamUtils;
 import net.mat0u5.matlib.utils.world.LevelUtils;
 import net.minecraft.network.chat.ClickEvent;
@@ -34,7 +34,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import org.jetbrains.annotations.Nullable;
 
@@ -308,8 +307,18 @@ public class LivesManager {
     }
     //~}
 
+    protected final LivesTwist lifeScores;
+
+    public LivesManager() {
+        this(CountBasedLives::new);
+    }
+
+    protected LivesManager(java.util.function.Function<LivesTwist.Scores, ? extends LivesTwist> createTwist) {
+        lifeScores = createTwist.apply(new LivesScoreboard());
+    }
+
     public void createScoreboards() {
-        ScoreboardUtils.createObjective(SCOREBOARD_NAME);
+        lifeScores.activate();
     }
 
     //~ if >= 26.2 'ChatFormatting' -> 'TeamColor' {
@@ -388,7 +397,7 @@ public class LivesManager {
     public Integer getPlayerLives(ServerPlayer player) {
         if (player == null) return null;
         if (isWatcher(player)) return null;
-        return ScoreboardUtils.getScore(getLivesScoreboardName(player), SCOREBOARD_NAME);
+        return lifeScores.getScore(getLivesScoreboardName(player));
     }
 
     public boolean hasAssignedLives(ServerPlayer player) {
@@ -413,7 +422,7 @@ public class LivesManager {
 
     public void resetPlayerLife(ServerPlayer player) {
         boolean livesChanged = ((IPlayer) player).ls$getLives() != null;
-        ScoreboardUtils.resetScore(getLivesScoreboardName(player), SCOREBOARD_NAME);
+        lifeScores.removeScore(getLivesScoreboardName(player));
         currentSeason.reloadPlayerTeam(player);
         currentSeason.assignDefaultLives(player);
 
@@ -423,17 +432,7 @@ public class LivesManager {
     }
 
     public void resetAllPlayerLivesInner() {
-        createScoreboards();
-        //? if <= 1.20.2 {
-        /*for (Score entry : ScoreboardUtils.getScores(SCOREBOARD_NAME)) {
-            ScoreboardUtils.resetScore(entry.getOwner(), SCOREBOARD_NAME);
-        }
-        *///?} else {
-        for (PlayerScoreEntry entry : ScoreboardUtils.getScores(SCOREBOARD_NAME)) {
-            ScoreboardUtils.resetScore(entry.owner(), SCOREBOARD_NAME);
-        }
-        //?}
-
+        lifeScores.clearScores();
         currentSeason.reloadAllPlayerTeams();
     }
 
@@ -462,7 +461,7 @@ public class LivesManager {
         if (isWatcher(player)) return;
         int lives = CountBasedLives.applyDelta(getPlayerLives(player), amount, false);
         SessionTranscript.addRecordIfMissing(player);
-        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(getLivesScoreboardName(player), SCOREBOARD_NAME, lives);
+        if (!LIVES_SYSTEM_DISABLED.get()) lifeScores.setScore(getLivesScoreboardName(player), lives);
     }
 
     public void receiveLifeFromOtherPlayer(Component playerName, ServerPlayer target, boolean isRevive) {
@@ -490,7 +489,7 @@ public class LivesManager {
         Integer livesBefore = getPlayerLives(player);
         boolean livesChanged = !Objects.equals(lives, livesBefore);
         SessionTranscript.addRecordIfMissing(player);
-        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(getLivesScoreboardName(player), SCOREBOARD_NAME, lives);
+        if (!LIVES_SYSTEM_DISABLED.get()) lifeScores.setScore(getLivesScoreboardName(player), lives);
         if (lives <= 0 && !ignoreFinalDeath) {
             playerLostAllLives(player, livesBefore);
         }
@@ -514,13 +513,13 @@ public class LivesManager {
 
     public void setScore(String playerName, int lives) {
         if (LIVES_SYSTEM_DISABLED.get()) return;
-        ScoreboardUtils.setScore(playerName, SCOREBOARD_NAME, lives);
+        lifeScores.setScore(playerName, lives);
         currentSeason.reloadAllPlayerTeams();
     }
 
     @Nullable
     public Integer getScoreLives(String playerName) {
-        return ScoreboardUtils.getScore(playerName, SCOREBOARD_NAME);
+        return lifeScores.getScore(playerName);
     }
 
     @Nullable

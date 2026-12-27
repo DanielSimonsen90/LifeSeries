@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.twist;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -32,10 +33,56 @@ public final class LegacyLivesSmokeTest {
         check(TimeBasedLives.equivalentLives(starting + 1, red, yellow, starting), starting + 1, "overtime score");
         check(TimeBasedLives.equivalentLives(200, 300, 100, 50), 1, "red takes precedence with overlapping thresholds");
 
-        TimeBasedLives countdown = new TimeBasedLives();
+        var scores = new MemoryScores();
+        var count = new CountBasedLives(scores);
+        count.activate();
+        count.setScore("present", 3);
+        count.setScore("offline", 1);
+        count.setScore("dead", 0);
+        TimeBasedLives countdown = new TimeBasedLives(scores);
         for (int tick = 1; tick <= 65; tick++) {
             check(countdown.chargeSecond(), tick == 1 || tick == 21 || tick == 41 || tick == 61,
                     "charge schedule on active tick " + tick);
+        }
+        countdown.pause();
+        String pausedAt = countdown.saveState();
+        for (int tick = 0; tick < 60; tick++) check(countdown.chargeSecond(), false, "paused cadence");
+        check(countdown.saveState(), pausedAt, "pause preserves remaining ticks");
+        TimeBasedLives restored = new TimeBasedLives(scores);
+        restored.restoreState(pausedAt);
+        countdown.resume();
+        for (int tick = 0; tick < 16; tick++) {
+            check(restored.chargeSecond(), countdown.chargeSecond(), "restore preserves charge phase");
+        }
+        restored.chargeOfflinePlayers("present"::equals);
+        check(count.getScore("present"), 3, "online score is charged by the normal player path");
+        check(count.getScore("offline"), 0, "offline score expires");
+        check(count.getScore("dead"), 0, "dead players stay at zero");
+        restored.deactivate();
+        check(restored.chargeSecond(), false, "deactivated timer stops charging");
+        check(count.getScore("present"), 3, "score survives twist deactivation");
+        count.clearScores();
+        check(count.getScore("present"), null, "reset removes existing stored scores");
+
+        Object victim = new Object();
+        Object direct = new Object();
+        Object recent = new Object();
+        check(KillCredit.resolve(victim, direct, () -> recent, false), direct, "direct credit wins");
+        check(KillCredit.resolve(victim, victim, () -> recent, false), recent, "self damage allows recent credit");
+        check(KillCredit.resolve(victim, null, () -> victim, false), null, "victim cannot receive credit");
+        check(KillCredit.resolve(victim, direct, () -> { throw new AssertionError("linked credit lookup"); }, true),
+                null, "linked death does not repeat kill credit");
+    }
+
+    private static final class MemoryScores implements LivesTwist.Scores {
+        private final LinkedHashMap<String, Integer> scores = new LinkedHashMap<>();
+
+        public void initialize() {}
+        public Integer get(String owner) { return scores.get(owner); }
+        public void set(String owner, int value) { scores.put(owner, value); }
+        public void remove(String owner) { scores.remove(owner); }
+        public List<LivesTwist.Score> entries() {
+            return scores.entrySet().stream().map(entry -> new LivesTwist.Score(entry.getKey(), entry.getValue())).toList();
         }
     }
 

@@ -10,7 +10,6 @@ import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.secretsociety.SecretSociety;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
-import net.mat0u5.lifeseries.seasons.twist.TimeBasedLives;
 import net.mat0u5.lifeseries.utils.enums.SessionTimerStates;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -18,13 +17,11 @@ import net.mat0u5.lifeseries.utils.world.DatapackIntegration;
 import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.mat0u5.matlib.utils.other.TextUtils;
 import net.mat0u5.matlib.utils.other.Time;
-import net.mat0u5.matlib.utils.player.ScoreboardUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.Team;
 
 import java.util.*;
@@ -160,31 +157,17 @@ public class LimitedLife extends Season {
         DatapackIntegration.limlifeTick();
     }
 
-    private final TimeBasedLives timeBasedLives = new TimeBasedLives();
     @Override
     public void tickSessionOn(MinecraftServer server) {
         super.tickSessionOn(server);
         if (!currentSession.statusStarted()) return;
 
-        if (timeBasedLives.chargeSecond()) {
+        LimitedLifeLivesManager timeLives = (LimitedLifeLivesManager) livesManager;
+        if (timeLives.chargeSecond()) {
             livesManager.getAlivePlayers().forEach(player -> ((IPlayer) player).ls$removeLife());
 
             if (TICK_OFFLINE_PLAYERS.get() && !livesManager.LIVES_SYSTEM_DISABLED.get()) {
-                //? if <= 1.20.2 {
-                /*Collection<Score> entries = ScoreboardUtils.getScores(LivesManager.SCOREBOARD_NAME);
-                for (Score entry : entries) {
-                    if (entry.getScore() <= 0) continue;
-                    if (PlayerUtils.getPlayer(entry.getOwner()) != null) continue;
-                    ScoreboardUtils.setScore(entry.getOwner(), LivesManager.SCOREBOARD_NAME, entry.getScore() - 1);
-                }
-                *///?} else {
-                Collection<PlayerScoreEntry> entries = ScoreboardUtils.getScores(LivesManager.SCOREBOARD_NAME);
-                for (PlayerScoreEntry entry : entries) {
-                    if (entry.value() <= 0) continue;
-                    if (PlayerUtils.getPlayer(entry.owner()) != null) continue;
-                    ScoreboardUtils.setScore(entry.owner(), LivesManager.SCOREBOARD_NAME, entry.value() - 1);
-                }
-                //?}
+                timeLives.chargeOfflinePlayers();
             }
         }
     }
@@ -192,21 +175,10 @@ public class LimitedLife extends Season {
     @Override
     public void onPlayerDeath(ServerPlayer player, DamageSource source) {
         SessionTranscript.onPlayerDeath(player, source);
-        if (source != null) {
-            if (source.getEntity() instanceof ServerPlayer serverAttacker) {
-                if (player != source.getEntity()) {
-                    onPlayerKilledByPlayer(player, serverAttacker);
-                    return;
-                }
-            }
-        }
-        if (player.getKillCredit() != null) {
-            if (player.getKillCredit() instanceof ServerPlayer serverAdversary) {
-                if (player != player.getKillCredit()) {
-                    onPlayerKilledByPlayer(player, serverAdversary);
-                    return;
-                }
-            }
+        ServerPlayer killer = creditedKiller(player, source, false);
+        if (killer != null) {
+            onPlayerKilledByPlayer(player, killer);
+            return;
         }
         onPlayerDiedNaturally(player, source);
         DatapackIntegration.EVENT_PLAYER_DEATH.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
