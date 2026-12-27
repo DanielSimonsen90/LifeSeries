@@ -24,7 +24,13 @@ public final class TwistManager {
     public void activate(String id) {
         if (active.containsKey(id)) throw new IllegalStateException("Twist already active: " + id);
         Twist twist = registry.create(id);
-        twist.activate(); // Failed activation must not register a half-active instance.
+        try {
+            twist.activate();
+        } catch (RuntimeException failure) {
+            try { twist.deactivate(); }
+            catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+            throw failure;
+        }
         active.put(id, new Entry(twist, State.ACTIVE));
     }
 
@@ -57,7 +63,15 @@ public final class TwistManager {
     }
 
     public void deactivateAll() {
-        for (String id : java.util.List.copyOf(active.keySet())) deactivate(id);
+        RuntimeException failure = null;
+        for (String id : java.util.List.copyOf(active.keySet())) {
+            try { deactivate(id); }
+            catch (RuntimeException exception) {
+                if (failure == null) failure = new IllegalStateException("Twist cleanup failed");
+                failure.addSuppressed(exception);
+            }
+        }
+        if (failure != null) throw failure;
     }
 
     public boolean isActive(String id) {
