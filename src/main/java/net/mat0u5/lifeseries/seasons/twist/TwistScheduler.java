@@ -53,9 +53,17 @@ public final class TwistScheduler {
         }
         due.sort(Comparator.comparingLong((Task task) -> task.deadline)
                 .thenComparingLong(task -> task.sequence));
+        RuntimeException failure = null;
         for (Task task : due) {
-            if (!task.cancelled && task.owner.valid()) task.callback.run();
+            if (task.cancelled || !task.owner.valid()) continue;
+            try {
+                task.callback.run();
+            } catch (RuntimeException exception) {
+                if (failure == null) failure = new IllegalStateException("Scheduled twist callback failed");
+                failure.addSuppressed(exception);
+            }
         }
+        if (failure != null) throw failure;
     }
 
     public void discardStale() {
