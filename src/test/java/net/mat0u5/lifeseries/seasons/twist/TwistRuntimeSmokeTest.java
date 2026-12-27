@@ -6,9 +6,13 @@ public final class TwistRuntimeSmokeTest {
     public static void main(String[] args) {
         TwistRegistry registry = new TwistRegistry();
         AtomicInteger activations = new AtomicInteger();
+        AtomicInteger pauses = new AtomicInteger();
+        AtomicInteger resumes = new AtomicInteger();
         registry.register("test", () -> new Twist() {
             public String id() { return "test"; }
             public void activate() { activations.incrementAndGet(); }
+            public void pause() { pauses.incrementAndGet(); }
+            public void resume() { resumes.incrementAndGet(); }
         });
         TwistRuntime runtime = new TwistRuntime(registry);
         runtime.start();
@@ -21,6 +25,7 @@ public final class TwistRuntimeSmokeTest {
         runtime.tick();
         check(runtime.clock().elapsedTicks() == 1, "pause freezes clock");
         runtime.resume();
+        check(pauses.get() == 1 && resumes.get() == 1, "twist lifecycle pause/resume");
         runtime.tick();
         check(callbacks.get() == 1, "callback after resume");
         runtime.stop();
