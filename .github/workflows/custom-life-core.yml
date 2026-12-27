@@ -41,3 +41,4 @@ jobs:
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistEventSmokeTest
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistSchedulerSmokeTest
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistRuntimeSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistTransitionSmokeTest
