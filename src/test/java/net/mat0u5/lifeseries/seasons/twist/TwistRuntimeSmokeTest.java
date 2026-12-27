@@ -32,6 +32,7 @@ public final class TwistRuntimeSmokeTest {
         check(!runtime.manager().isActive("test"), "stop cleans twist");
         check(!context.valid(), "stop invalidates activation");
         runtime.start();
+        check(runtime.clock().elapsedTicks() == 0, "new session resets elapsed time");
         check(activations.get() == 1, "no automatic reactivation");
         runtime.stop();
         context.close();
