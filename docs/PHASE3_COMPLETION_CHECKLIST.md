@@ -6,9 +6,13 @@ This is the merge gate for Phase 3. A checked box means implemented **and verifi
 - [x] Twist registry, definitions, manager and lifecycle scaffolding, with smoke tests.
 - [x] Logical session clock, event bus, scoped subscriptions and scheduler, with smoke tests.
 - [x] Session lifecycle hook integration (dormant until migration), with smoke tests.
-- [ ] Transactional live changes, including deactivation failure recovery and preservation of running state.
+- [x] Transactional live changes, including deactivation failure recovery and preservation of running state.
 - [ ] Durable session/twist state and safe restart recovery.
+  - [x] Versioned checkpoint model, atomic disk serialization, and paused recovery in the standalone runtime.
+  - [ ] Verify checkpoint recovery against a real Minecraft world with a registered gameplay adapter.
 - [ ] Owner-scoped effects, entities and scheduled task cleanup; no stale callbacks after stop/reload.
+  - [x] Scoped lifecycle, player disconnect, and queued task cancellation verified in standalone tests.
+  - [ ] Verify Dungeon Master summon cleanup and countdown cancellation in Minecraft.
 
 ## Legacy gameplay extraction
 - [ ] Executable characterization/regression tests for all existing presets and Garden Life sessions.

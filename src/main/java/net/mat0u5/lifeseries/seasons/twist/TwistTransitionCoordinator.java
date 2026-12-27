@@ -11,9 +11,8 @@ import java.util.Set;
  * Applies validated structural changes to active twists. Ownership-only changes
  * keep the existing twist instance and its cooldowns/state.
  *
- * The activation phase happens before deactivation, so failed activation can be
- * rolled back without touching the old selection. A deactivation failure is
- * surfaced explicitly: arbitrary gameplay side effects cannot be rolled back.
+ * On failure, restores removed activations from their logical snapshots.
+ * Lifecycle hooks must confine reversible gameplay changes to their scopes.
  */
 public final class TwistTransitionCoordinator {
     private final TwistManager manager;
@@ -30,6 +29,10 @@ public final class TwistTransitionCoordinator {
     }
 
     public void apply(TwistSelection requested) {
+        apply(requested, TwistManager.State.ACTIVE, Map.of());
+    }
+
+    void apply(TwistSelection requested, TwistManager.State state, Map<String, String> restored) {
         Objects.requireNonNull(requested);
         Map<String, TwistOwnership> desired = requested.ownership();
         Set<String> enabled = desired.entrySet().stream()
@@ -39,22 +42,36 @@ public final class TwistTransitionCoordinator {
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("; ", errors));
 
         TwistTransitionPlan plan = TwistTransitionPlan.between(current, desired);
+        List<TwistManager.Snapshot> removals = plan.deactivate().stream().sorted()
+                .map(manager::snapshot).toList();
+        List<TwistManager.Snapshot> attemptedRemovals = new ArrayList<>();
         List<String> newlyActivated = new ArrayList<>();
         try {
             for (String id : plan.activate().stream().sorted().toList()) {
-                manager.activate(id);
+                manager.activate(id, state, restored.get(id));
                 newlyActivated.add(id);
+            }
+            for (TwistManager.Snapshot removal : removals) {
+                attemptedRemovals.add(removal);
+                manager.deactivate(removal.id());
             }
         } catch (RuntimeException failure) {
             for (int i = newlyActivated.size() - 1; i >= 0; i--) {
                 try { manager.deactivate(newlyActivated.get(i)); }
                 catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
             }
+            Map<String, TwistOwnership> recovered = new LinkedHashMap<>(current);
+            for (TwistManager.Snapshot removal : attemptedRemovals) {
+                try { manager.restore(removal); }
+                catch (RuntimeException recovery) {
+                    recovered.remove(removal.id());
+                    failure.addSuppressed(recovery);
+                }
+            }
+            current = Map.copyOf(recovered);
             throw failure;
         }
 
-        // All activations succeeded. Old instances are released only now.
-        for (String id : plan.deactivate().stream().sorted().toList()) manager.deactivate(id);
         current = Map.copyOf(new LinkedHashMap<>(desired));
     }
 }

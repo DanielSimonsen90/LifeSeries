@@ -220,6 +220,12 @@ public class WildLife extends Season {
     }
 
     @Override
+    public void reloadStart() {
+        super.reloadStart();
+        SuperpowersWildcard.dismissDungeonSummons();
+    }
+
+    @Override
     public void reload() {
         super.reload();
         Hunger.SWITCH_DELAY = 20 * WildLifeConfig.get().WILDCARD_HUNGER_RANDOMIZE_INTERVAL.get();

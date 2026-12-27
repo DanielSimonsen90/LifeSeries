@@ -112,6 +112,11 @@ public class Events {
         if (LifeSeries.modDisabled()) return;
         if (isFakePlayer(player)) return;
 
+        try {
+            currentSession.getTwistRuntime().manager().disconnect(player.getUUID());
+        } catch (RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not release player twist resources", failure);
+        }
         currentSeason.onPlayerDisconnect(player);
         SessionTranscript.playerLeave(player);
         DatapackIntegration.EVENT_PLAYER_LEAVE.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
@@ -124,7 +129,7 @@ public class Events {
             InBetweenManager.onServerStopping();
             if (LifeSeries.modDisabled()) return;
             if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) AbilityManager.saveStoredAbilities();
-            currentSession.sessionEnd();
+            currentSession.closeWorld(server);
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
@@ -148,6 +153,7 @@ public class Events {
         if (LifeSeries.isSeason(Seasons.DOUBLE_LIFE)) {
             ((DoubleLife) currentSeason).loadSoulmates();
         }
+        currentSession.restoreTwists(server);
     }
 
     public static void onServerTickEnd(MinecraftServer server) {

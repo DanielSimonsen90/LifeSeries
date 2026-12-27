@@ -15,7 +15,12 @@ public final class SessionClock {
 
     public void reset() {
         if (running) throw new IllegalStateException("Cannot reset a running session clock");
-        elapsedTicks = 0;
+        restore(0);
+    }
+
+    void restore(long ticks) {
+        if (running || ticks < 0) throw new IllegalStateException("Invalid clock restore");
+        elapsedTicks = ticks;
     }
 
     public void start() { running = true; }

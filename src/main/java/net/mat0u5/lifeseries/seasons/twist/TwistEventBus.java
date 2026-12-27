@@ -23,7 +23,11 @@ public final class TwistEventBus {
     public long generation() { return generation; }
 
     public void nextGeneration() {
-        generation = Math.addExact(generation, 1);
+        advancePast(generation);
+    }
+
+    void advancePast(long previous) {
+        generation = Math.addExact(Math.max(generation, previous), 1);
         listeners.clear();
     }
 

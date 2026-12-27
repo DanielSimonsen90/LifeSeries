@@ -9,7 +9,20 @@ public final class TwistActivationContext implements AutoCloseable {
     private final long generation;
     private final TwistEventBus events;
     private final SessionClock clock;
-    private final TwistTaskScope scope = new TwistTaskScope();
+    private final TwistResourceScope scope = new TwistResourceScope();
+    private final java.util.Map<java.util.UUID, TwistResourceScope> players = new java.util.HashMap<>();
+
+    public TwistResourceScope resources() { return scope; }
+
+    public TwistResourceScope resources(java.util.UUID player) {
+        if (!valid()) throw new IllegalStateException("Twist activation expired: " + owner);
+        return players.computeIfAbsent(player, ignored -> new TwistResourceScope());
+    }
+
+    void disconnect(java.util.UUID player) {
+        TwistResourceScope resources = players.remove(player);
+        if (resources != null) resources.close();
+    }
 
     public TwistActivationContext(String owner, TwistEventBus events, SessionClock clock) {
         if (owner == null || owner.isBlank()) throw new IllegalArgumentException("Owner is blank");
@@ -17,6 +30,12 @@ public final class TwistActivationContext implements AutoCloseable {
         this.events = Objects.requireNonNull(events, "events");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.generation = events.generation();
+        scope.own(() -> {
+            try (TwistResourceScope allPlayers = new TwistResourceScope()) {
+                players.values().forEach(allPlayers::own);
+                players.clear();
+            }
+        });
     }
 
     public String owner() { return owner; }

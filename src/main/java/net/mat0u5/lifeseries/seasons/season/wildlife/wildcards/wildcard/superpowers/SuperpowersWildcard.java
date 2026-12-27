@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers;
 
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster;
 import net.mat0u5.lifeseries.compatibilities.CompatibilityManager;
 import net.mat0u5.lifeseries.compatibilities.voicechat.VoicechatMain;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
@@ -47,6 +48,12 @@ public class SuperpowersWildcard extends Wildcard {
     public void activate() {
         rollRandomSuperpowers();
         super.activate();
+    }
+
+    public static void dismissDungeonSummons() {
+        for (Superpower power : playerSuperpowers.values()) {
+            if (power instanceof DungeonMaster master) master.dismiss();
+        }
     }
 
     @Override

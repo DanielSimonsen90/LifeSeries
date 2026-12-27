@@ -13,6 +13,14 @@ public final class TwistResourceScope implements AutoCloseable {
     public void ownEntity(AutoCloseable removal) { own(removal); }
     public void ownEffect(AutoCloseable restoration) { own(restoration); }
     public void ownTask(AutoCloseable cancellation) { own(cancellation); }
+    /** Guards a callback queued in a scheduler that has no cancellation handle. */
+    public Runnable guardTask(Runnable callback) {
+        Objects.requireNonNull(callback);
+        return () -> {
+            if (!isClosed()) callback.run();
+        };
+    }
+
     public void ownSubscription(AutoCloseable cancellation) { own(cancellation); }
     public void own(AutoCloseable handle) { handles.own(Objects.requireNonNull(handle)); }
     public boolean isClosed() { return handles.isClosed(); }
