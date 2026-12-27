@@ -36,10 +36,12 @@ public final class TwistRuntime {
     public void pause() {
         if (!started) return;
         clock.pause();
+        manager.pauseAll();
     }
 
     public void resume() {
         if (!started) return;
+        manager.resumeAll();
         clock.start();
     }
 
