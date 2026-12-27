@@ -13,6 +13,11 @@ public final class SessionClock {
         this.elapsedTicks = restoredTicks;
     }
 
+    public void reset() {
+        if (running) throw new IllegalStateException("Cannot reset a running session clock");
+        elapsedTicks = 0;
+    }
+
     public void start() { running = true; }
     public void pause() { running = false; }
     public boolean running() { return running; }
