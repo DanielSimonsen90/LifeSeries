@@ -28,6 +28,13 @@ public final class TwistTransitionCoordinator {
         return current;
     }
 
+    void reconcileActive() {
+        Map<String, TwistOwnership> recovered = new LinkedHashMap<>(current);
+        recovered.entrySet().removeIf(entry -> entry.getValue() != TwistOwnership.DISABLED
+                && !manager.isActive(entry.getKey()));
+        current = Map.copyOf(recovered);
+    }
+
     public void apply(TwistSelection requested) {
         apply(requested, TwistManager.State.ACTIVE, Map.of());
     }

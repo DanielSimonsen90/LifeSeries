@@ -124,19 +124,24 @@ public class Events {
 
     public static void onServerStopping(MinecraftServer server) {
         try {
-            //ProfileManager.resetAll();
             ThrownWeapon.returnAllWeapons();
             InBetweenManager.onServerStopping();
-            if (LifeSeries.modDisabled()) return;
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) AbilityManager.saveStoredAbilities();
-            currentSession.closeWorld(server);
-        } catch (Exception e) {
-            e.printStackTrace();
+            if (!LifeSeries.modDisabled() && LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+                AbilityManager.saveStoredAbilities();
+            }
+        } catch (Exception failure) {
+            LifeSeries.LOGGER.error("Could not save legacy gameplay state on server stop", failure);
         } finally {
-            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
-            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
-            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
-            TaskScheduler.clearTasks();
+            try {
+                if (!LifeSeries.modDisabled()) currentSession.closeWorld(server);
+            } catch (RuntimeException failure) {
+                LifeSeries.LOGGER.error("Could not close the Life Series world session", failure);
+            } finally {
+                net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
+                net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
+                net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
+                TaskScheduler.clearTasks();
+            }
         }
     }
 

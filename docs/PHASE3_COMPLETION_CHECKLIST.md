@@ -7,12 +7,12 @@ This is the merge gate for Phase 3. A checked box means implemented **and verifi
 - [x] Logical session clock, event bus, scoped subscriptions and scheduler, with smoke tests.
 - [x] Session lifecycle hook integration (dormant until migration), with smoke tests.
 - [x] Transactional live changes, including deactivation failure recovery and preservation of running state.
-- [ ] Durable session/twist state and safe restart recovery.
-  - [x] Versioned checkpoint model, atomic disk serialization, and paused recovery in the standalone runtime.
-  - [ ] Verify checkpoint recovery against a real Minecraft world with a registered gameplay adapter.
-- [ ] Owner-scoped effects, entities and scheduled task cleanup; no stale callbacks after stop/reload.
-  - [x] Scoped lifecycle, player disconnect, and queued task cancellation verified in standalone tests.
-  - [ ] Verify Dungeon Master summon cleanup and countdown cancellation in Minecraft.
+- [x] Durable session/twist state and safe restart recovery.
+  - [x] Atomic world checkpoint round trip, including separate session and twist clocks, paused recovery, world isolation, and deletion after an explicit end.
+  - [x] Reopened a Fabric 1.21.11 world with a registered test twist. Verified paused recovery across server ticks and checkpoint removal after an explicit session end.
+- [x] Owner-scoped effects, entities and scheduled task cleanup; no stale callbacks after stop/reload.
+  - [x] Scoped lifecycle, player disconnect, reload that rebuilds scopes, and queued task cancellation verified in standalone tests.
+  - [x] Verified Dungeon Master summon and effect cleanup on reload, the Wild Life disconnect hook, and session end on Fabric 1.21.11. Verified preservation of a pre-existing effect and cancellation of a stopped countdown.
 
 ## Legacy gameplay extraction
 - [ ] Executable characterization/regression tests for all existing presets and Garden Life sessions.
@@ -33,5 +33,5 @@ This is the merge gate for Phase 3. A checked box means implemented **and verifi
 
 Notes:
 - The standalone smoke suite currently passes, but does not prove Minecraft gameplay parity.
-- The previous full Minecraft build failed on compatibility imports; fixes are committed but require a new full-build verification.
+- The local Fabric 1.21.11 core architecture probes passed. Full supported-target compilation remains a release gate on `feature/custom-life`.
 - Pending gameplay policy decisions must not be silently treated as approved.

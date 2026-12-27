@@ -64,9 +64,19 @@ public final class TwistRuntimeSmokeTest {
         original.apply(new TwistSelection(Map.of(definition.id(), TwistOwnership.PERSISTENT)));
         original.tick();
         var directory = Files.createTempDirectory("twist-recovery");
-        var checkpointPath = directory.resolve("twists.properties");
+        var checkpointPath = directory.resolve("world").resolve("lifeseries").resolve("twists.properties");
+        var otherWorldPath = directory.resolve("other-world").resolve("lifeseries").resolve("twists.properties");
         try {
-            TwistCheckpointStore.save(checkpointPath, original.checkpoint());
+            var checkpoint = new TwistWorldCheckpoint(checkpointPath);
+            var sessionTime = new TwistCheckpoint.SessionTime(75_000L, 400_000L);
+            checkpoint.save(original, sessionTime);
+            var missingWorld = new TwistWorldCheckpoint(otherWorldPath);
+            check(missingWorld.restore(new TwistRuntime(new TwistRegistry())).isEmpty(), "new world cannot inherit another world");
+            original.reload();
+            check(original.scheduler().pendingCount() == 1, "reload replaces old callback with one new callback");
+            original.tick();
+            original.tick();
+            check(callbacks.get() == 0, "pre-reload callback cannot run at its former deadline");
             original.stop();
 
             var restored = new TwistRuntime(new TwistRegistry());
@@ -86,7 +96,9 @@ public final class TwistRuntimeSmokeTest {
                     context.resources(other).ownEntity(otherResources::decrementAndGet);
                 }
             });
-            restored.restore(TwistCheckpointStore.load(checkpointPath));
+            var reopenedWorld = new TwistWorldCheckpoint(checkpointPath);
+            check(reopenedWorld.restore(restored).orElseThrow().equals(sessionTime),
+                    "world reopen restores session timing independently of logical ticks");
             restored.tick();
             check(balance.get() == 8, "durable twist state restored");
             check(restored.clock().elapsedTicks() == 1, "restored paused without advancing");
@@ -99,8 +111,26 @@ public final class TwistRuntimeSmokeTest {
             check(callbacks.get() == 0, "old callbacks never replay");
             restored.stop();
             check(otherResources.get() == 0, "stop cleans the remaining player's resources");
+            reopenedWorld.finish();
+            check(!Files.exists(checkpointPath), "finished sessions cannot be restored on restart");
+            TwistCheckpointStore.save(checkpointPath, new TwistCheckpoint(0, 3, Map.of(), Map.of()));
+            var legacyWorld = new TwistWorldCheckpoint(checkpointPath);
+            check(legacyWorld.restore(new TwistRuntime(new TwistRegistry())).orElseThrow().elapsedMicros() == 150_000L,
+                    "checkpoints written before session timing was recorded still recover");
+            legacyWorld.finish();
+            Files.writeString(checkpointPath, "version=unsupported");
+            var unreadable = new TwistWorldCheckpoint(checkpointPath);
+            try {
+                unreadable.restore(new TwistRuntime(new TwistRegistry()));
+                throw new AssertionError("unsupported checkpoint accepted");
+            } catch (java.io.IOException expected) {
+                unreadable.finish();
+                check(Files.exists(checkpointPath), "unreadable checkpoint stays available for inspection");
+            }
         } finally {
             Files.deleteIfExists(checkpointPath);
+            Files.deleteIfExists(checkpointPath.getParent());
+            Files.deleteIfExists(checkpointPath.getParent().getParent());
             Files.delete(directory);
         }
     }

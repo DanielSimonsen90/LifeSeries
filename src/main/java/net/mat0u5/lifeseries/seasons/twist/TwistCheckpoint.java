@@ -10,7 +10,15 @@ import java.util.Objects;
  */
 public record TwistCheckpoint(long sessionGeneration, long elapsedTicks,
                               Map<String, TwistOwnership> ownership,
-                              Map<String, String> state) {
+                              Map<String, String> state, SessionTime sessionTime) {
+    /** Session timers can diverge from logical ticks after a pause or administrator adjustment. */
+    public record SessionTime(long elapsedMicros, long totalElapsedMicros) {}
+
+    public TwistCheckpoint(long sessionGeneration, long elapsedTicks, Map<String, TwistOwnership> ownership,
+                           Map<String, String> state) {
+        this(sessionGeneration, elapsedTicks, ownership, state, null);
+    }
+
     public TwistCheckpoint {
         if (sessionGeneration < 0 || elapsedTicks < 0)
             throw new IllegalArgumentException("Negative checkpoint counter");
@@ -28,6 +36,10 @@ public record TwistCheckpoint(long sessionGeneration, long elapsedTicks,
         result.put("version", "1");
         result.put("generation", Long.toString(sessionGeneration));
         result.put("ticks", Long.toString(elapsedTicks));
+        if (sessionTime != null) {
+            result.put("session.elapsedMicros", Long.toString(sessionTime.elapsedMicros()));
+            result.put("session.totalElapsedMicros", Long.toString(sessionTime.totalElapsedMicros()));
+        }
         ownership.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry ->
                 result.put("twist." + escape(entry.getKey()), entry.getValue().name()));
         state.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry ->
@@ -54,7 +66,12 @@ public record TwistCheckpoint(long sessionGeneration, long elapsedTicks,
                     throw new IllegalArgumentException("Duplicate state: " + id);
             }
         }
-        return new TwistCheckpoint(generation, ticks, ownership, state);
+        SessionTime sessionTime = null;
+        if (fields.containsKey("session.elapsedMicros") || fields.containsKey("session.totalElapsedMicros")) {
+            sessionTime = new SessionTime(Long.parseLong(fields.get("session.elapsedMicros")),
+                    Long.parseLong(fields.get("session.totalElapsedMicros")));
+        }
+        return new TwistCheckpoint(generation, ticks, ownership, state, sessionTime);
     }
 
     private static String escape(String key) {

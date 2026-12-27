@@ -85,6 +85,30 @@ public final class TwistRuntime {
         clock.start();
     }
 
+    /** Rebuild activation resources after configuration reload, keeping per-twist logical state. */
+    public void reload() {
+        if (!started || manager.activeIds().isEmpty()) return;
+        var snapshots = manager.activeIds().stream().sorted().map(manager::snapshot).toList();
+        events.nextGeneration();
+        scheduler.discardStale();
+        RuntimeException failure = null;
+        try {
+            manager.deactivateAll();
+        } catch (RuntimeException cleanup) {
+            failure = cleanup;
+        }
+        for (TwistManager.Snapshot snapshot : snapshots) {
+            try {
+                manager.restore(snapshot);
+            } catch (RuntimeException activation) {
+                if (failure == null) failure = new IllegalStateException("Twist reload failed");
+                failure.addSuppressed(activation);
+            }
+        }
+        transitions.reconcileActive();
+        if (failure != null) throw failure;
+    }
+
     public void tick() {
         if (!started || !clock.running()) return;
         clock.tick();
