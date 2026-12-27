@@ -17,6 +17,8 @@ This is the merge gate for Phase 3. A checked box means implemented **and verifi
 ## Legacy gameplay extraction
 - [ ] Executable characterization/regression tests for all existing presets and Garden Life sessions.
 - [ ] Extract Count-Based Lives and Time-Based Lives as independent twists; preserve preset behavior.
+  - [x] Characterize and extract shared score arithmetic, configured life teams, and Limited Life timer thresholds and charge cadence. Legacy managers call the extracted rules.
+  - [ ] Move score ownership and lifecycle into independent twists. Verify preset-specific death, kill, gifting, and offline behavior in Minecraft.
 - [ ] Extract Soulmate Bond, linked deaths and canonical kill-credit handling.
 - [ ] Extract Boogeyman, Secret Society and Secret Tasks; preserve objective interactions.
 - [ ] Extract abilities, grants and In-Between transitions without changing Final Life behavior.

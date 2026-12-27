@@ -10,6 +10,7 @@ import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.secretsociety.SecretSociety;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
+import net.mat0u5.lifeseries.seasons.twist.TimeBasedLives;
 import net.mat0u5.lifeseries.utils.enums.SessionTimerStates;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -159,15 +160,13 @@ public class LimitedLife extends Season {
         DatapackIntegration.limlifeTick();
     }
 
-    private int secondCounter = 0;
+    private final TimeBasedLives timeBasedLives = new TimeBasedLives();
     @Override
     public void tickSessionOn(MinecraftServer server) {
         super.tickSessionOn(server);
         if (!currentSession.statusStarted()) return;
 
-        secondCounter--;
-        if (secondCounter <= 0) {
-            secondCounter = 20;
+        if (timeBasedLives.chargeSecond()) {
             livesManager.getAlivePlayers().forEach(player -> ((IPlayer) player).ls$removeLife());
 
             if (TICK_OFFLINE_PLAYERS.get() && !livesManager.LIVES_SYSTEM_DISABLED.get()) {

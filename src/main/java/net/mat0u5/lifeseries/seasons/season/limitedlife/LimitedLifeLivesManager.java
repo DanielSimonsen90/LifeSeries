@@ -5,6 +5,7 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
+import net.mat0u5.lifeseries.seasons.twist.TimeBasedLives;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.matlib.utils.other.Time;
 import net.mat0u5.lifeseries.utils.player.LifeSkinsManager;
@@ -107,12 +108,10 @@ public class LimitedLifeLivesManager extends LivesManager {
     }
 
     public static Integer getEquivalentLives(Integer limitedLifeLives) {
-        if (limitedLifeLives == null) return null;
-        if (limitedLifeLives <= 0) return 0;
-        if (limitedLifeLives <= RED_TIME.get()) return 1;
-        if (limitedLifeLives <= YELLOW_TIME.get()) return 2;
-        if (limitedLifeLives <= DEFAULT_TIME.get()) return 3;
-        return limitedLifeLives;
+        if (limitedLifeLives == null || limitedLifeLives <= 0) {
+            return limitedLifeLives == null ? null : 0;
+        }
+        return TimeBasedLives.equivalentLives(limitedLifeLives, RED_TIME.get(), YELLOW_TIME.get(), DEFAULT_TIME.get());
     }
 
     @Override

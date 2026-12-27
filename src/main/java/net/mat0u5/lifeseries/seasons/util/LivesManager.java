@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.seasons.util;
 
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.twist.CountBasedLives;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
@@ -373,41 +374,10 @@ public class LivesManager {
     }
 
     public String getTeamForLives(Integer lives) {
-        String prefix = "lives_";
-        String nullTeam = prefix+"null";
-        if (lives == null) {
-            return nullTeam;
-        }
-        List<Integer> livesTeams = new ArrayList<>();
-        Collection<PlayerTeam> allTeams = TeamUtils.getAllTeams();
-        if (allTeams != null) {
-            for (PlayerTeam team : allTeams) {
-                String name = team.getName();
-                if (name.startsWith(prefix)) {
-                    try {
-                        int index = Integer.parseInt(name.replaceAll(prefix,""));
-                        if (index == lives) {
-                            return name;
-                        }
-                        livesTeams.add(index);
-                    }catch(Exception ignored) {}
-                }
-            }
-        }
-        if (!livesTeams.isEmpty()) {
-            Collections.sort(livesTeams);
-
-            if (lives <= livesTeams.get(0)) {
-                return prefix + livesTeams.get(0);
-            }
-            Collections.reverse(livesTeams);
-            for (int i : livesTeams) {
-                if (lives >= i) {
-                    return prefix + i;
-                }
-            }
-        }
-        return nullTeam;
+        if (lives == null) return CountBasedLives.teamForLives(null, List.of());
+        Collection<PlayerTeam> teams = TeamUtils.getAllTeams();
+        List<String> names = teams == null ? List.of() : teams.stream().map(PlayerTeam::getName).toList();
+        return CountBasedLives.teamForLives(lives, names);
     }
 
     public String getLivesScoreboardName(ServerPlayer player) {
@@ -484,18 +454,13 @@ public class LivesManager {
     public int getAddLivesResult(ServerPlayer player, int amount) {
         if (amount == 0) return 0;
         Integer currentLives = getPlayerLives(player);
-        if (currentLives == null) currentLives = 0;
-        int lives = currentLives + amount;
-        if (lives < 0 && !Necromancy.isRessurectedPlayer(player)) lives = 0;
-        return lives;
+        int result = CountBasedLives.applyDelta(currentLives, amount, true);
+        return result >= 0 || Necromancy.isRessurectedPlayer(player) ? result : 0;
     }
 
     public void addToLivesNoUpdate(ServerPlayer player, int amount) {
         if (isWatcher(player)) return;
-        Integer currentLives = getPlayerLives(player);
-        if (currentLives == null) currentLives = 0;
-        int lives = currentLives + amount;
-        if (lives < 0) lives = 0;
+        int lives = CountBasedLives.applyDelta(getPlayerLives(player), amount, false);
         SessionTranscript.addRecordIfMissing(player);
         if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(getLivesScoreboardName(player), SCOREBOARD_NAME, lives);
     }
