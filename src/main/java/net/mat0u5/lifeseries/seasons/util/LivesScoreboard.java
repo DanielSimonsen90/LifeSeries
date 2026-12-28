@@ -7,29 +7,33 @@ import java.util.List;
 
 /** Compatibility store for existing worlds, commands and datapacks. */
 final class LivesScoreboard implements LivesTwist.Scores {
+    private final String objective;
+
+    LivesScoreboard(String objective) { this.objective = objective; }
+
     @Override
     public void initialize() {
-        ScoreboardUtils.createObjective(LivesManager.SCOREBOARD_NAME);
+        ScoreboardUtils.createObjective(objective);
     }
 
     @Override
     public Integer get(String owner) {
-        return ScoreboardUtils.getScore(owner, LivesManager.SCOREBOARD_NAME);
+        return ScoreboardUtils.getScore(owner, objective);
     }
 
     @Override
     public void set(String owner, int value) {
-        ScoreboardUtils.setScore(owner, LivesManager.SCOREBOARD_NAME, value);
+        ScoreboardUtils.setScore(owner, objective, value);
     }
 
     @Override
     public void remove(String owner) {
-        ScoreboardUtils.resetScore(owner, LivesManager.SCOREBOARD_NAME);
+        ScoreboardUtils.resetScore(owner, objective);
     }
 
     @Override
     public List<LivesTwist.Score> entries() {
-        return ScoreboardUtils.getScores(LivesManager.SCOREBOARD_NAME).stream()
+        return ScoreboardUtils.getScores(objective).stream()
                 //? if <= 1.20.2 {
                 /*.map(score -> new LivesTwist.Score(score.getOwner(), score.getScore()))
                 *///?} else {

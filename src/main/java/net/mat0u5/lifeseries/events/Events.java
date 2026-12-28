@@ -161,6 +161,9 @@ public class Events {
             ((DoubleLife) currentSeason).loadSoulmates();
         }
         CustomLifeProfileConfig.open(server);
+        if (currentSeason instanceof net.mat0u5.lifeseries.seasons.season.customlife.CustomLife custom) {
+            custom.initializeProfile(server);
+        }
         currentSession.restoreTwists(server);
     }
 

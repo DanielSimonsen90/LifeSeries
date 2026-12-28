@@ -52,7 +52,24 @@ public final class CustomLifeProfileCommand extends CustomCommand {
                                                     (previous, next) -> custom.applyLive(next))
                                             : profiles.saveDesired(() -> PermissionManager.isAdmin(source), revision, desired);
                                     return "Saved profile " + saved.profile().id() + " at revision " + saved.revision();
-                                }))))));
+                                })))))
+                .then(literal("objective")
+                        .then(literal("boogeyman").executes(context -> choose(context.getSource(), "boogeyman")))
+                        .then(literal("secret_society").executes(context -> choose(context.getSource(), "secret_society")))));
+
+    }
+
+    private int choose(CommandSourceStack source, String objective) {
+        return execute(source, (executor, profiles) -> {
+            if (!(LifeSeries.currentSeason instanceof CustomLife custom)) {
+                throw new IllegalStateException("Select Custom Life before choosing an objective");
+            }
+            var saved = profiles.read().orElseThrow(() -> new IllegalStateException("No saved Custom Life profile"));
+            var desired = custom.chooseObjective(saved.profile(), objective);
+            profiles.apply(() -> PermissionManager.isAdmin(executor), saved.revision(), desired,
+                    (previous, next) -> custom.applyLive(next));
+            return "Selected objective " + objective;
+        });
     }
 
     private static CustomLifeProfile candidate(CommandSourceStack source) throws IOException {

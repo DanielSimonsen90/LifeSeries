@@ -46,6 +46,8 @@ public class Session {
     private final TwistRuntime twistRuntime = new TwistRuntime(new TwistRegistry());
     private TwistWorldCheckpoint worldTwistCheckpoint;
     private boolean awaitingRecoveryResume;
+    private boolean closingWorld;
+    private boolean pausedBySchedule;
     private int ticksUntilCheckpoint = 200;
 
     private TwistWorldCheckpoint worldCheckpoint(MinecraftServer server) {
@@ -64,7 +66,7 @@ public class Session {
             var saved = custom != null && java.nio.file.Files.exists(checkpoint.path())
                     ? custom.prepareRecovery(server, this) : null;
             var restoredTime = checkpoint.restore(twistRuntime, data -> {
-                if (custom != null) CustomLifeRotationController.requireCompatibleCheckpoint(saved, data);
+                if (custom != null) CustomLifeRotationController.requireCompatibleCheckpoint(custom.effectiveProfile(saved), data);
             });
             if (restoredTime.isEmpty()) return;
             if (custom != null) custom.recoverComposition(saved);
@@ -87,7 +89,12 @@ public class Session {
         } finally {
             worldTwistCheckpoint = null;
             ticksUntilCheckpoint = 200;
-            sessionEnd();
+            closingWorld = true;
+            try {
+                sessionEnd();
+            } finally {
+                closingWorld = false;
+            }
         }
     }
 
@@ -266,7 +273,15 @@ public class Session {
 
     public void sessionEnd() {
         awaitingRecoveryResume = false;
+        pausedBySchedule = false;
         closeCountdown();
+        try {
+            if (!closingWorld && currentSeason instanceof CustomLife custom) {
+                custom.finishObjectives();
+            }
+        } catch (RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not finish Custom Life objectives", failure);
+        }
         try {
             twistRuntime.stop();
         } catch (RuntimeException failure) {
@@ -294,6 +309,7 @@ public class Session {
     }
 
     public void sessionPause() {
+        pausedBySchedule = false;
         if (statusPaused()) {
             awaitingRecoveryResume = false;
             PlayerUtils.broadcastMessage(ModifiableText.SESSION_UNPAUSING.get());
@@ -474,7 +490,10 @@ public class Session {
         }
         discardQueuedPauses();
         boolean inQueuedPause = isInQueuedPause();
-        if (!awaitingRecoveryResume && (statusStarted() && inQueuedPause || statusPaused() && !inQueuedPause)) {
+        if (!awaitingRecoveryResume && statusStarted() && inQueuedPause) {
+            sessionPause();
+            pausedBySchedule = true;
+        } else if (statusPaused() && pausedBySchedule && !inQueuedPause) {
             sessionPause();
         }
 

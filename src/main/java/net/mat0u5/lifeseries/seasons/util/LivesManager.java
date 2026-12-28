@@ -308,17 +308,24 @@ public class LivesManager {
     //~}
 
     protected final LivesTwist lifeScores;
+    private final String scoreObjective;
 
     public LivesManager() {
         this(CountBasedLives::new);
     }
 
     protected LivesManager(java.util.function.Function<LivesTwist.Scores, ? extends LivesTwist> createTwist) {
-        lifeScores = createTwist.apply(new LivesScoreboard());
+        this(SCOREBOARD_NAME, createTwist);
+    }
+
+    protected LivesManager(String scoreObjective,
+                           java.util.function.Function<LivesTwist.Scores, ? extends LivesTwist> createTwist) {
+        this.scoreObjective = scoreObjective;
+        lifeScores = createTwist.apply(new LivesScoreboard(scoreObjective));
     }
 
     public CountBasedLives newCountLivesBinding() {
-        return new CountBasedLives(new LivesScoreboard());
+        return new CountBasedLives(new LivesScoreboard(scoreObjective));
     }
 
     public void createScoreboards() {

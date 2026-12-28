@@ -20,8 +20,12 @@ public class Boogeyman {
     public boolean gardenWarned;
 
     public Boogeyman(ServerPlayer player) {
-        uuid = player.getUUID();
-        name = player.getScoreboardName();
+        this(player.getUUID(), player.getScoreboardName());
+    }
+
+    public Boogeyman(UUID uuid, String name) {
+        this.uuid = uuid;
+        this.name = name;
         resetKills();
     }
 

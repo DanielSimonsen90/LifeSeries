@@ -9,7 +9,11 @@ public class SocietyMember {
     public final UUID uuid;
     public boolean initiated = false;
     public SocietyMember(ServerPlayer player) {
-        this.uuid = player.getUUID();
+        this(player.getUUID());
+    }
+
+    public SocietyMember(UUID uuid) {
+        this.uuid = uuid;
     }
     public ServerPlayer getPlayer() {
         return PlayerUtils.getPlayer(uuid);
