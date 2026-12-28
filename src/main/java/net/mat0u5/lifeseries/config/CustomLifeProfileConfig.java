@@ -2,16 +2,25 @@ package net.mat0u5.lifeseries.config;
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfileStore;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
+import net.mat0u5.lifeseries.seasons.twist.TwistDefinition;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** Binds desired profile configuration to the currently open world. */
 public final class CustomLifeProfileConfig {
     private static MinecraftServer owner;
     private static CustomLifeProfileStore store;
+    private static CustomLifeProfiles profiles;
+    private static final Map<String, TwistDefinition> DEFINITIONS = Map.of(
+            "count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives")),
+            "time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives")));
+
 
     private CustomLifeProfileConfig() {}
 
@@ -20,8 +29,9 @@ public final class CustomLifeProfileConfig {
         var path = server.getWorldPath(LevelResource.ROOT).resolve("lifeseries")
                 .resolve("custom-life-profile.properties");
         store = new CustomLifeProfileStore(path);
+        profiles = null;
         try {
-            store.load();
+            profiles(server);
         } catch (IOException failure) {
             LifeSeries.LOGGER.error("Could not read Custom Life profile from {}", path, failure);
         }
@@ -33,10 +43,23 @@ public final class CustomLifeProfileConfig {
         return store;
     }
 
+    public static CustomLifeProfiles profiles(MinecraftServer server) throws IOException {
+        var worldStore = store(server);
+        if (profiles == null) profiles = new CustomLifeProfiles(worldStore, DEFINITIONS, Map.of());
+        return profiles;
+    }
+
+    public static CustomLifeProfileStore stagedProfile(MinecraftServer server) {
+        store(server);
+        return new CustomLifeProfileStore(server.getWorldPath(LevelResource.ROOT).resolve("lifeseries")
+                .resolve("custom-life-profile.staged.properties"));
+    }
+
     public static void close(MinecraftServer server) {
         if (owner == server) {
             owner = null;
             store = null;
+            profiles = null;
         }
     }
 }

@@ -92,6 +92,7 @@ public abstract class CustomCommand extends Command {
 				new LifeSeriesCommand()
 				,new SessionCommand()
                 ,new GardenEventCommand()
+                ,new CustomLifeProfileCommand()
 				,new LivesCommand()
 				,new ClaimKillCommand()
 				,new BoogeymanCommand()
