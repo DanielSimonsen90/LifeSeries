@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.events;
 
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.resources.datapack.DatapackManager;
 import net.mat0u5.lifeseries.resources.datapack.DynamicDatapackManager;
@@ -137,6 +138,7 @@ public class Events {
             } catch (RuntimeException failure) {
                 LifeSeries.LOGGER.error("Could not close the Life Series world session", failure);
             } finally {
+                CustomLifeProfileConfig.close(server);
                 net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
                 net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
                 net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
@@ -158,6 +160,7 @@ public class Events {
         if (LifeSeries.isSeason(Seasons.DOUBLE_LIFE)) {
             ((DoubleLife) currentSeason).loadSoulmates();
         }
+        CustomLifeProfileConfig.open(server);
         currentSession.restoreTwists(server);
     }
 
