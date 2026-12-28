@@ -220,12 +220,14 @@ public final class TwistRuntimeSmokeTest {
     private static void verifyCustomLifeRotation() {
         var runtime = new TwistRuntime(new TwistRegistry());
         var activations = new AtomicInteger();
+        var ticks = new AtomicInteger();
         runtime.register(new TwistDefinition("base", Set.of(), Set.of()), () -> new Twist() {
             public String id() { return "base"; }
             public void activate() { activations.incrementAndGet(); }
         });
         runtime.register(new TwistDefinition("extra", Set.of("base"), Set.of()), () -> new Twist() {
             public String id() { return "extra"; }
+            public void onSessionTick() { ticks.incrementAndGet(); }
         });
         runtime.start();
         var controller = new CustomLifeRotationController(runtime, new java.util.Random(0), 2);
@@ -249,11 +251,12 @@ public final class TwistRuntimeSmokeTest {
         runtime.pause();
         runtime.tick();
         controller.tick();
-        check(runtime.clock().elapsedTicks() == 1, "paused rotation uses logical time");
+        check(runtime.clock().elapsedTicks() == 1 && ticks.get() == 1, "paused rotation does not tick world modifiers");
         runtime.resume();
         runtime.tick();
         controller.tick();
-        check(runtime.manager().activeIds().contains("extra"), "single eligible choice may repeat");
+        check(runtime.manager().activeIds().contains("extra") && ticks.get() == 2,
+                "rotation and world modifier tick after resume");
 
         var saved = runtime.checkpoint();
         var resumed = new TwistRuntime(new TwistRegistry());

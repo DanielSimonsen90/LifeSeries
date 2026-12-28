@@ -15,5 +15,6 @@ public interface Twist {
     default void restoreState(String state) {}
     default void pause() {}
     default void resume() {}
+    default void onSessionTick() {}
     default void deactivate() {}
 }

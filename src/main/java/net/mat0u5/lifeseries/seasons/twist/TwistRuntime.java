@@ -134,6 +134,7 @@ public final class TwistRuntime {
         if (!started || !clock.running()) return;
         clock.tick();
         scheduler.dispatchDue();
+        manager.tickActive();
     }
 
     public void stop() {

@@ -1,7 +1,9 @@
 package net.mat0u5.lifeseries.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
@@ -44,8 +46,11 @@ public final class CustomLifeProfileCommand extends CustomCommand {
                         .then(literal("apply").then(argument("revision", longArg(0))
                                 .executes(context -> execute(context.getSource(), (source, profiles) -> {
                                     long revision = getLong(context, "revision");
-                                    var saved = profiles.saveDesired(() -> PermissionManager.isAdmin(source), revision,
-                                            candidate(source));
+                                    CustomLifeProfile desired = candidate(source);
+                                    var saved = LifeSeries.currentSeason instanceof CustomLife custom
+                                            ? profiles.apply(() -> PermissionManager.isAdmin(source), revision, desired,
+                                                    (previous, next) -> custom.applyLive(next))
+                                            : profiles.saveDesired(() -> PermissionManager.isAdmin(source), revision, desired);
                                     return "Saved profile " + saved.profile().id() + " at revision " + saved.revision();
                                 }))))));
     }

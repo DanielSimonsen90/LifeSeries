@@ -251,6 +251,11 @@ public class LifeSeriesCommand extends CustomCommand {
         Seasons currentSeason = LifeSeries.getSeason();
         Seasons season = Seasons.getSeasonFromStringName(setTo);
         SeasonChanger.ChangeSeasonArgs args = SeasonChanger.parseChangeSeasonArgs(argsStr);
+        if (!args.changeSession() && (season == Seasons.CUSTOM_LIFE || currentSeason == Seasons.CUSTOM_LIFE)) {
+            sendCommandFailure(source, Component.literal("Switching to or from Custom Life requires a new session."));
+            return;
+        }
+
 
         if (args.showChatMessage()) sendCommandFeedback(source, ModifiableText.SEASON_CHANGING.get(setTo));
 

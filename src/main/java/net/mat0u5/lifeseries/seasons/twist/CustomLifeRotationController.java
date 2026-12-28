@@ -49,6 +49,12 @@ public final class CustomLifeRotationController {
         Objects.requireNonNull(saved);
         TwistCheckpoint checkpoint = runtime.checkpoint();
         if (checkpoint == null) throw new IllegalStateException("No recovered Custom Life runtime");
+        requireCompatibleCheckpoint(saved, checkpoint);
+        profile = saved;
+        nextWindow = currentWindow() + 1;
+    }
+
+    public static void requireCompatibleCheckpoint(CustomLifeProfile saved, TwistCheckpoint checkpoint) {
         var ownership = checkpoint.ownership();
         var expected = saved.selection().persistent();
         if (!new TwistSelection(ownership).persistent().equals(expected)) {
@@ -56,11 +62,10 @@ public final class CustomLifeRotationController {
         }
         var rotating = new TwistSelection(ownership).rotating();
         if (!saved.selection().rotating().containsAll(rotating)
+                || saved.rotation().enabled() && rotating.isEmpty()
                 || rotating.size() > (saved.rotation().enabled() ? saved.rotation().maxConcurrent() : 0)) {
             throw new IllegalArgumentException("Saved profile does not match checkpoint rotating twists");
         }
-        profile = saved;
-        nextWindow = currentWindow() + 1;
     }
 
     /** Run after the session advances the runtime clock. A paused runtime cannot rotate. */

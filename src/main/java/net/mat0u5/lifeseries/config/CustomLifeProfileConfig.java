@@ -21,7 +21,8 @@ public final class CustomLifeProfileConfig {
     private static CustomLifeProfiles profiles;
     private static final Map<String, TwistDefinition> DEFINITIONS = Map.of(
             "count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives")),
-            "time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives")));
+            "time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives")),
+            "time_dilation", new TwistDefinition("time_dilation", Set.of(), Set.of()));
     private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
             "count_based_lives", Map.of("default_lives", wholeNumber(1, Integer.MAX_VALUE)),
             "time_based_lives", Map.of(
@@ -48,6 +49,12 @@ public final class CustomLifeProfileConfig {
         } catch (IOException failure) {
             LifeSeries.LOGGER.error("Could not read Custom Life profile from {}", path, failure);
         }
+    }
+
+    public static TwistDefinition definition(String id) {
+        var definition = DEFINITIONS.get(id);
+        if (definition == null) throw new IllegalArgumentException("Unknown profile twist: " + id);
+        return definition;
     }
 
     /** Access from the server thread. The caller owns validation and live application. */

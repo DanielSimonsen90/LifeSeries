@@ -6,7 +6,9 @@ import net.mat0u5.lifeseries.events.Events;
 import net.mat0u5.lifeseries.mixin.MobEffectInstanceAccessor;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLife;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
 import net.mat0u5.lifeseries.seasons.twist.TwistCheckpoint;
 import net.mat0u5.lifeseries.seasons.twist.TwistRuntime;
 import net.mat0u5.lifeseries.seasons.twist.TwistResourceScope;
@@ -58,8 +60,14 @@ public class Session {
     public void restoreTwists(MinecraftServer server) {
         TwistWorldCheckpoint checkpoint = worldCheckpoint(server);
         try {
-            var restoredTime = checkpoint.restore(twistRuntime);
+            CustomLife custom = currentSeason instanceof CustomLife mode ? mode : null;
+            var saved = custom != null && java.nio.file.Files.exists(checkpoint.path())
+                    ? custom.prepareRecovery(server, this) : null;
+            var restoredTime = checkpoint.restore(twistRuntime, data -> {
+                if (custom != null) CustomLifeRotationController.requireCompatibleCheckpoint(saved, data);
+            });
             if (restoredTime.isEmpty()) return;
+            if (custom != null) custom.recoverComposition(saved);
             TwistCheckpoint.SessionTime time = restoredTime.get();
             passedTime = Time.micros(time.elapsedMicros());
             fullPassedTime = Time.micros(time.totalElapsedMicros());
@@ -159,7 +167,7 @@ public class Session {
         if (!currentSeason.sessionStart()) return false;
         closeCountdown();
         if (!SESSION_START_COUNTDOWN.get()) {
-            startSession();
+            return startSession();
         }
         else {
             sessionStartInProgress = 150;
@@ -188,10 +196,31 @@ public class Session {
         sessionStartInProgress = 0;
     }
 
-    private void startSession() {
+    public boolean isStarting() {
+        return countdownResources != null;
+    }
+
+    private boolean startSession() {
         closeCountdown();
-        changeStatus(SessionStatus.STARTED);
-        twistRuntime.start();
+        if (currentSeason instanceof CustomLife custom) {
+            twistRuntime.start();
+            try {
+                custom.startComposition();
+            } catch (RuntimeException failure) {
+                try {
+                    twistRuntime.stop();
+                } catch (RuntimeException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+                clearSessionActions();
+                LifeSeries.LOGGER.error("Could not start Custom Life composition", failure);
+                return false;
+            }
+            changeStatus(SessionStatus.STARTED);
+        } else {
+            changeStatus(SessionStatus.STARTED);
+            twistRuntime.start();
+        }
         passedTime = Time.zero();
         fullPassedTime = Time.zero();
         net.mat0u5.lifeseries.garden.GardenEventService.resetStartingWorld();
@@ -210,6 +239,7 @@ public class Session {
 
         SessionTranscript.sessionStart();
         SessionTranscript.logPlayers();
+        return true;
     }
 
     public void resetPassedTime() {
@@ -422,6 +452,7 @@ public class Session {
 
     public void tick(MinecraftServer server) {
         twistRuntime.tick();
+        if (currentSeason instanceof CustomLife custom) custom.tickComposition();
         if (--ticksUntilCheckpoint == 0) {
             ticksUntilCheckpoint = 200;
             saveTwists(server);

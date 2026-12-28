@@ -86,6 +86,14 @@ public final class TwistManager {
         active.put(id, new Entry(entry.twist(), State.ACTIVE, entry.context()));
     }
 
+    void tickActive() {
+        if (active.isEmpty()) return;
+        for (String id : activeIds().stream().sorted().toList()) {
+            Entry entry = active.get(id);
+            if (entry != null && entry.state() == State.ACTIVE) entry.twist().onSessionTick();
+        }
+    }
+
     public void pauseAll() {
         for (String id : java.util.List.copyOf(active.keySet())) pause(id);
     }

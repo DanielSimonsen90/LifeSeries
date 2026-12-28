@@ -317,6 +317,10 @@ public class LivesManager {
         lifeScores = createTwist.apply(new LivesScoreboard());
     }
 
+    public CountBasedLives newCountLivesBinding() {
+        return new CountBasedLives(new LivesScoreboard());
+    }
+
     public void createScoreboards() {
         lifeScores.activate();
     }
