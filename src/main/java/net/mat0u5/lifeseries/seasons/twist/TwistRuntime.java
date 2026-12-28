@@ -26,6 +26,12 @@ public final class TwistRuntime {
         definitions.put(definition.id(), definition);
     }
 
+    TwistDefinition definition(String id) {
+        var definition = definitions.get(id);
+        if (definition == null) throw new IllegalArgumentException("Unknown twist: " + id);
+        return definition;
+    }
+
     public void apply(TwistSelection selection) {
         if (!started) throw new IllegalStateException("No running twist session");
         transitions.apply(selection, clock.running() ? TwistManager.State.ACTIVE : TwistManager.State.PAUSED,
