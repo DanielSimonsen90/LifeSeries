@@ -43,4 +43,4 @@ This branch is based on `garden-superpowers`. **Before altering gameplay classes
 - P3.4 Migrate one low-risk twist behind compatibility adapter, then expand by category.
 - P3.5 Custom Life config and executor GUI after regression suite.
 
-**Status:** Checklist committed. Automated tests have **not** been run or implemented yet; no gameplay code changed.
+**Status:** The repeatable [Fabric 1.21.11 server probe](verification/README.md) and the standalone smoke tests cover the legacy extraction. This baseline specification also records broader parity scenarios for the release gate in [the Phase 3 checklist](PHASE3_COMPLETION_CHECKLIST.md).
