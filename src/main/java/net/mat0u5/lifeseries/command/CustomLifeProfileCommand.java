@@ -1,7 +1,6 @@
 package net.mat0u5.lifeseries.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.LongArgumentType;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
@@ -12,6 +11,14 @@ import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.util.List;
+
+//? if <= 26.3 {
+/*import static com.mojang.brigadier.arguments.LongArgumentType.longArg;
+import static com.mojang.brigadier.arguments.LongArgumentType.getLong;
+*///?} else {
+import static net.minecraft.commands.arguments.LongArgument.longArg;
+import static net.minecraft.commands.arguments.LongArgument.getLong;
+//?}
 
 public final class CustomLifeProfileCommand extends CustomCommand {
     @Override public boolean isAllowed() { return true; }
@@ -34,9 +41,9 @@ public final class CustomLifeProfileCommand extends CustomCommand {
                             if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("; ", errors));
                             return "Staged profile is valid";
                         })))
-                        .then(literal("apply").then(argument("revision", LongArgumentType.longArg(0))
+                        .then(literal("apply").then(argument("revision", longArg(0))
                                 .executes(context -> execute(context.getSource(), (source, profiles) -> {
-                                    long revision = LongArgumentType.getLong(context, "revision");
+                                    long revision = getLong(context, "revision");
                                     var saved = profiles.apply(() -> PermissionManager.isAdmin(source), revision,
                                             candidate(source), (previous, next) -> () -> {});
                                     return "Saved profile " + saved.profile().id() + " at revision " + saved.revision();
