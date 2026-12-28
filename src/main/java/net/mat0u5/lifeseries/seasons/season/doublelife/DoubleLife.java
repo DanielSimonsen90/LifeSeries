@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.doublelife;
 
+import net.mat0u5.lifeseries.seasons.twist.SoulmatePairs;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.config.StringListConfig;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
@@ -163,12 +164,7 @@ public class DoubleLife extends Season {
     }
 
     public void updateOrderedSoulmates() {
-        soulmatesOrdered = new HashMap<>();
-        for (Map.Entry<UUID, UUID> entry : soulmates.entrySet()) {
-            if (soulmatesOrdered.containsKey(entry.getKey()) || soulmatesOrdered.containsValue(entry.getKey())) continue;
-            if (soulmatesOrdered.containsKey(entry.getValue()) || soulmatesOrdered.containsValue(entry.getValue())) continue;
-            soulmatesOrdered.put(entry.getKey(),entry.getValue());
-        }
+        soulmatesOrdered = SoulmatePairs.uniquePairs(soulmates);
 
         removeSoulmateTags();
 
@@ -289,8 +285,7 @@ public class DoubleLife extends Season {
         if (SubInManager.isSubbingIn(player2UUID)) {
             player2UUID = SubInManager.getSubstitutedPlayerUUID(player2UUID);
         }
-        soulmates.put(player1UUID, player2UUID);
-        soulmates.put(player2UUID, player1UUID);
+        SoulmatePairs.link(soulmates, player1UUID, player2UUID);
         updateOrderedSoulmates();
         DatapackIntegration.EVENT_SOULMATE_SET.trigger(List.of(
                 new DatapackIntegration.Events.MacroEntry("Player1", player1UUID.toString()),
@@ -307,8 +302,7 @@ public class DoubleLife extends Season {
             player2UUID = SubInManager.getSubstitutedPlayerUUID(player2UUID);
         }
 
-        soulmates.put(player1UUID, player2UUID);
-        soulmates.put(player2UUID, player1UUID);
+        SoulmatePairs.link(soulmates, player1UUID, player2UUID);
         SessionTranscript.soulmate(player1, player2);
         syncPlayers(player1, player2);
         updateOrderedSoulmates();
@@ -335,13 +329,7 @@ public class DoubleLife extends Season {
         }
 
         UUID playerUUID = player.getUUID();
-        Map<UUID, UUID> newSoulmates = new HashMap<>();
-        for (Map.Entry<UUID, UUID> entry : soulmates.entrySet()) {
-            if (entry.getKey().equals(playerUUID)) continue;
-            if (entry.getValue().equals(playerUUID)) continue;
-            newSoulmates.put(entry.getKey(), entry.getValue());
-        }
-        soulmates = newSoulmates;
+        soulmates = SoulmatePairs.without(soulmates, playerUUID);
         updateOrderedSoulmates();
     }
 
@@ -354,20 +342,9 @@ public class DoubleLife extends Season {
     public void setAllSoulmatePairs(Map<UUID, UUID> newPairs) {
         Map<UUID, UUID> previousSoulmates = new HashMap<>(soulmates);
 
-        Map<UUID, UUID> updatedSoulmates = new HashMap<>();
-        List<Map.Entry<UUID, UUID>> addedPairs = new ArrayList<>();
-        for (Map.Entry<UUID, UUID> entry : newPairs.entrySet()) {
-            UUID player1UUID = entry.getKey();
-            UUID player2UUID = entry.getValue();
-            if (player1UUID == null || player2UUID == null) continue;
-            if (player1UUID.equals(player2UUID)) continue;
-            if (updatedSoulmates.containsKey(player1UUID) || updatedSoulmates.containsKey(player2UUID)) continue;
-            updatedSoulmates.put(player1UUID, player2UUID);
-            updatedSoulmates.put(player2UUID, player1UUID);
-            if (!Objects.equals(previousSoulmates.get(player1UUID), player2UUID)) {
-                addedPairs.add(Map.entry(player1UUID, player2UUID));
-            }
-        }
+        SoulmatePairs.Replacement replacement = SoulmatePairs.replace(previousSoulmates, newPairs);
+        Map<UUID, UUID> updatedSoulmates = replacement.links();
+        List<Map.Entry<UUID, UUID>> addedPairs = replacement.added();
 
         soulmates = updatedSoulmates;
         saveSoulmates();
@@ -655,30 +632,7 @@ public class DoubleLife extends Season {
     }
 
     public static void killSoulmate(ServerPlayer player, ServerPlayer soulmate) {
-        //? if <=1.21 {
-        /*DamageSource damageSource = new DamageSource( soulmate.level().registryAccess()
-                .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(SOULMATE_DAMAGE));
-        soulmate.setLastHurtByMob(player);
-        soulmate.setLastHurtByPlayer(player);
-        boolean invulnerable = soulmate.isInvulnerableTo(damageSource);
-        soulmate.hurt(damageSource, 1000);
-         *///?} else {
-        DamageSource damageSource = new DamageSource( ((IPlayer) soulmate).ls$getServerLevel().registryAccess()
-                .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SOULMATE_DAMAGE));
-        soulmate.setLastHurtByMob(player);
-        //? if <= 1.21.4 {
-        /*soulmate.setLastHurtByPlayer(player);
-        *///?} else {
-        soulmate.setLastHurtByPlayer(player, 100);
-        //?}
-        boolean invulnerable = soulmate.isInvulnerableTo(((IPlayer) soulmate).ls$getServerLevel(), damageSource);
-        soulmate.hurtServer(((IPlayer) soulmate).ls$getServerLevel(), damageSource, 1000);
-        //?}
-        if (invulnerable && soulmate.isAlive()) {
-            soulmate.getCombatTracker().recordDamage(damageSource, soulmate.getHealth());
-            soulmate.setHealth(0);
-            soulmate.die(damageSource);
-        }
+        SoulmateBond.propagateDeath(player, soulmate);
     }
 
     public void syncAllPlayers() {
@@ -772,8 +726,7 @@ public class DoubleLife extends Season {
                 if (split.length != 2) continue;
                 UUID key = UUID.fromString(split[0]);
                 UUID value = UUID.fromString(split[1]);
-                loadedSoulmates.put(key, value);
-                loadedSoulmates.put(value, key);
+                SoulmatePairs.link(loadedSoulmates, key, value);
             }catch(Exception ignored) {}
         }
         return loadedSoulmates;

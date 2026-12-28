@@ -23,7 +23,11 @@ public final class TwistEventBus {
     public long generation() { return generation; }
 
     public void nextGeneration() {
-        generation = Math.addExact(generation, 1);
+        advancePast(generation);
+    }
+
+    void advancePast(long previous) {
+        generation = Math.addExact(Math.max(generation, previous), 1);
         listeners.clear();
     }
 
@@ -38,12 +42,19 @@ public final class TwistEventBus {
 
     public void publish(TwistEvent event) {
         if (event.sessionGeneration() != generation) return;
+        RuntimeException failure = null;
         for (Subscription subscription : List.copyOf(listeners.getOrDefault(event.type(), List.of()))) {
             if (subscription.generation() == generation
                     && listeners.getOrDefault(event.type(), List.of()).contains(subscription)) {
-                subscription.handler().accept(event);
+                try {
+                    subscription.handler().accept(event);
+                } catch (RuntimeException exception) {
+                    if (failure == null) failure = new IllegalStateException("Twist event handler failed: " + event.type());
+                    failure.addSuppressed(exception);
+                }
             }
         }
+        if (failure != null) throw failure;
     }
 
     public void unsubscribeOwner(String owner) {

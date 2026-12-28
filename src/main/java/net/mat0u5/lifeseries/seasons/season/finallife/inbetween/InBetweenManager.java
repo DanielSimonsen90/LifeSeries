@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween;
 
+import net.mat0u5.lifeseries.seasons.twist.ChoicesByDeath;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
@@ -67,10 +68,8 @@ public class InBetweenManager {
 	public static final ConfigRef<Boolean> ENABLED = ConfigRef.of(() -> FinalLifeConfig.get().IN_BETWEEN);
 	public static final ConfigRef<Boolean> ISOLATE_CHAT = ConfigRef.of(() -> FinalLifeConfig.get().IN_BETWEEN_ISOLATE_CHAT); // Synced Value
 
-	private static final Map<UUID, InBetweenInstance> instances = new HashMap<>();
-	private static final Set<UUID> preparedRespawns = new HashSet<>();
-	private static final Map<UUID, SavedChoices> savedChoices = new HashMap<>(); // To prevent disconnect abusing getting new choices
-	private record SavedChoices(int deathNumber, List<InBetweenChoice> choices) {}
+	private static final InBetweenVisits visits = new InBetweenVisits();
+	private static final ChoicesByDeath<InBetweenChoice> savedChoices = new ChoicesByDeath<>();
 
 	@Nullable
 	public static ServerLevel getLevel() {
@@ -126,7 +125,7 @@ public class InBetweenManager {
 	public static InBetweenInstance getInstance(ServerPlayer player) {
 		// Summoned players are in the same instance as their sumoners
 		if (player == null) return null;
-		return instances.get(SummonAbility.getUUIDOrSummonerUUID(player.getUUID()));
+		return visits.get(SummonAbility.getUUIDOrSummonerUUID(player.getUUID()));
 	}
 
 	public static List<ServerPlayer> withSoulmate(ServerPlayer player) {
@@ -148,7 +147,7 @@ public class InBetweenManager {
 	}
 
 	public static void onPlayerRespawn(ServerPlayer player) {
-		boolean prepared = preparedRespawns.remove(player.getUUID());
+		boolean prepared = visits.consumePrepared(player.getUUID());
 		if (hasInBetweenInstance(player) && isInInBetween(player)) {
 			if (prepared) {
 				onEnteredInBetween(player, getInstance(player));
@@ -165,7 +164,7 @@ public class InBetweenManager {
 		PlayerReference ref = PlayerReference.of(originalPlayer);
 		TaskScheduler.scheduleTask(1, () -> {
 			ServerPlayer player = ref.get();
-			if (player == null || !isInInBetween(player) || instances.containsKey(player.getUUID())) return;
+			if (player == null || !isInInBetween(player) || visits.contains(player.getUUID())) return;
 			if (InBetweenFinalDeath.hasFinalDied(player)) {
 				InBetweenFinalDeath.exit(player);
 			}
@@ -192,7 +191,7 @@ public class InBetweenManager {
 	}
 
 	public static void tick() {
-		for (Map.Entry<UUID, InBetweenInstance> entry : new ArrayList<>(instances.entrySet())) {
+		for (Map.Entry<UUID, InBetweenInstance> entry : visits.entries()) {
 			UUID uuid = entry.getKey();
 			InBetweenInstance instance = entry.getValue();
 			ServerPlayer player = PlayerUtils.getPlayer(uuid);
@@ -206,19 +205,17 @@ public class InBetweenManager {
 	}
 
 	public static void onServerStopping() {
-		instances.values().forEach(InBetweenInstance::destroy);
-		instances.clear();
-		preparedRespawns.clear();
+		visits.close();
 	}
 
 	public static void exitInBetweenAllPlayers() {
-		for (UUID uuid : new ArrayList<>(instances.keySet())) {
+		for (UUID uuid : visits.owners()) {
 			ServerPlayer player = PlayerUtils.getPlayer(uuid);
 			if (player != null) {
 				exitInBetween(player, null);
 			}
 			else {
-				InBetweenInstance instance = instances.remove(uuid);
+				InBetweenInstance instance = visits.remove(uuid);
 				if (instance != null) instance.destroy();
 			}
 		}
@@ -235,7 +232,7 @@ public class InBetweenManager {
 		}
 		InBetweenInstance instance = createInstance(deadPlayer);
 		if (instance == null) return null;
-		preparedRespawns.add(deadPlayer.getUUID());
+		visits.markPrepared(deadPlayer.getUUID());
 		if (!InBetweenFinalDeath.hasFinalDied(deadPlayer)) startEnterTransition(deadPlayer);
 		return instance;
 	}
@@ -256,13 +253,13 @@ public class InBetweenManager {
 
 		boolean finalDeath = InBetweenFinalDeath.hasFinalDied(player);
 		int deathNumber = finalDeath ? InBetweenInstance.FINAL_DEATH : getDeaths(player);
-		InBetweenInstance instance = InBetweenInstance.create(getFirstFreeSlot(), player, level, deathNumber, finalDeath ? List.of() : getChoices(player, deathNumber));
+		InBetweenInstance instance = InBetweenInstance.create(visits.firstFreeSlot(), player, level, deathNumber, finalDeath ? List.of() : getChoices(player, deathNumber));
 		if (instance == null) {
 			LifeSeries.LOGGER.error("[In-Between] Structure files not found.");
 			return null;
 		}
 		instance.inBetweenBuilder.build();
-		instances.put(player.getUUID(), instance);
+		visits.add(player.getUUID(), instance);
 		return instance;
 	}
 
@@ -273,12 +270,8 @@ public class InBetweenManager {
 	}
 
 	private static List<InBetweenChoice> getChoices(ServerPlayer player, int deathNumber) {
-		// Get saved choices or create new ones
-		SavedChoices saved = savedChoices.get(player.getUUID());
-		if (saved != null && saved.deathNumber() == deathNumber) return saved.choices();
-		List<InBetweenChoice> choices = InBetweenChoices.getPossibleChoices(player, deathNumber);
-		savedChoices.put(player.getUUID(), new SavedChoices(deathNumber, choices));
-		return choices;
+		return savedChoices.getOrChoose(player.getUUID(), deathNumber,
+				() -> InBetweenChoices.getPossibleChoices(player, deathNumber));
 	}
 
 	public static boolean enterInBetween(ServerPlayer player) {
@@ -321,7 +314,7 @@ public class InBetweenManager {
 
 	// Received from the client once the in-between is visible after loading
 	public static void onClientLoaded(ServerPlayer player) {
-		InBetweenInstance instance = instances.get(player.getUUID());
+		InBetweenInstance instance = visits.get(player.getUUID());
 		if (instance != null && instance.loadedTicks < 0 && isInInBetween(player)) instance.loadedTicks = 0;
 	}
 
@@ -341,7 +334,7 @@ public class InBetweenManager {
 		UUID uuid = player.getUUID();
 		savedChoices.remove(uuid);
 		InBetweenTriviaManager.clearDone(uuid);
-		InBetweenInstance instance = instances.remove(uuid);
+		InBetweenInstance instance = visits.remove(uuid);
 		if (choice != null) {
 			AbilityManager.onChosen(player, choice);
 		}
@@ -372,7 +365,7 @@ public class InBetweenManager {
 	}
 
 	public static void discardInstance(ServerPlayer player) {
-		if (instances.containsKey(player.getUUID())) {
+		if (visits.contains(player.getUUID())) {
 			InBetweenWindowManager.sendClientClearWindows(player);
 			InBetweenSounds.sendClientClearSounds(player);
 			InBetweenChoiceManager.sendClientClearLabels(player);
@@ -382,8 +375,8 @@ public class InBetweenManager {
 	}
 
 	public static void discardInstance(UUID uuid) {
-		preparedRespawns.remove(uuid);
-		InBetweenInstance instance = instances.remove(uuid);
+		visits.consumePrepared(uuid);
+		InBetweenInstance instance = visits.remove(uuid);
 		if (instance != null) {
 			instance.destroy();
 			exitSoulmateFromInBetween(uuid);
@@ -446,17 +439,6 @@ public class InBetweenManager {
 		SimplePackets.IN_BETWEEN_TRANSITION.sendToClient("fade_in_black", player);
 	}
 
-	private static int getFirstFreeSlot() {
-		Set<Integer> used = new HashSet<>();
-		for (InBetweenInstance instance : instances.values()) {
-			used.add(instance.inBetweenSlot);
-		}
-		int slot = 0;
-		while (used.contains(slot)) {
-			slot++;
-		}
-		return slot;
-	}
 
 	public static int getDeaths(ServerPlayer player) {
 		if (currentSeason instanceof FinalLife finalLife) {

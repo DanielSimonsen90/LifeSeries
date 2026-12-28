@@ -1,0 +1,25 @@
+name: Custom Life Minecraft build
+
+on:
+  push:
+    branches:
+      - 'feature/custom-life'
+  workflow_dispatch:
+
+jobs:
+  minecraft-build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gradle/wrapper-validation-action@v2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '25'
+      - name: Build supported Minecraft targets
+        env:
+          GRADLE_ONLY_FABRIC: 'false'
+          GRADLE_ONLY_IMPORTANT_FABRIC: 'true'
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build --no-daemon

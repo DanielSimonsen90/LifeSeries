@@ -7,7 +7,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.*;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+//? if >= 1.20.5 {
 import net.minecraft.core.component.DataComponents;
+//?}
 import java.util.*;
 
 final class SponsorRewards {
@@ -127,8 +129,12 @@ final class SponsorRewards {
         }
         if(kind==null) return null;
         int enchantmentLevels=0;
+        //? if >= 1.20.5 {
         var enchants=stack.get(DataComponents.ENCHANTMENTS);
         if(enchants!=null) for(var entry:enchants.entrySet()) enchantmentLevels+=entry.getIntValue();
+        //?} else {
+        /*enchantmentLevels = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(stack).values().stream().mapToInt(Integer::intValue).sum();
+        *///?}
         return new ToolGift(kind,rank,enchantmentLevels);
     }
 

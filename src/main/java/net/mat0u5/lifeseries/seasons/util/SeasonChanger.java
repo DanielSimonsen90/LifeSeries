@@ -74,6 +74,11 @@ public class SeasonChanger {
 		LifeSeries.getMainConfig().loadProperties();
 		blacklist.reloadBlacklist();
 		currentSeason.reload();
+		try {
+			currentSession.getTwistRuntime().reload();
+		} catch (RuntimeException failure) {
+			LOGGER.error("Could not reload all session twists", failure);
+		}
 		LifeSeriesNetworkHandlerServer.sendUpdatePackets();
 		PlayerUtils.resendCommandTrees();
 		SnailSkins.sendTextures();

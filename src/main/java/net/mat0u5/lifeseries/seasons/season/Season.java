@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season;
 
+import net.mat0u5.lifeseries.seasons.twist.KillCredit;
 import com.mojang.datafixers.util.Pair;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
@@ -536,8 +537,8 @@ public abstract class Season {
     }
 
     public boolean sessionStart() {
-        boogeymanManager.resetBoogeymen();
-        secretSociety.resetMembers();
+        boogeymanManager.resetForSession();
+        secretSociety.resetForSession();
         addSessionActions();
         livesManager.assignedLives = false;
         livesManager.assignedLivesFinished = false;
@@ -620,24 +621,18 @@ public abstract class Season {
         OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, advanceTime);
     }
 
+    protected static ServerPlayer creditedKiller(ServerPlayer victim, DamageSource source, boolean linkedDeath) {
+        ServerPlayer direct = source != null && source.getEntity() instanceof ServerPlayer player ? player : null;
+        return KillCredit.resolve(victim, direct,
+                () -> victim.getKillCredit() instanceof ServerPlayer player ? player : null, linkedDeath);
+    }
+
     public void onPlayerDeath(ServerPlayer player, DamageSource source) {
         boolean soulmateKill = source.is(DoubleLife.SOULMATE_DAMAGE);
         SessionTranscript.onPlayerDeath(player, source);
-        boolean killedByPlayer = false;
-        if (source.getEntity() instanceof ServerPlayer serverAttacker) {
-            if (player != source.getEntity() && !soulmateKill) {
-                onPlayerKilledByPlayer(player, serverAttacker);
-                killedByPlayer = true;
-            }
-        }
-        if (player.getKillCredit() != null && !killedByPlayer) {
-            if (player.getKillCredit() instanceof ServerPlayer serverAdversary) {
-                if (player != player.getKillCredit() && !soulmateKill) {
-                    onPlayerKilledByPlayer(player, serverAdversary);
-                    killedByPlayer = true;
-                }
-            }
-        }
+        ServerPlayer killer = creditedKiller(player, source, soulmateKill);
+        boolean killedByPlayer = killer != null;
+        if (killedByPlayer) onPlayerKilledByPlayer(player, killer);
         if (!killedByPlayer) {
             onPlayerDiedNaturally(player, source);
         }

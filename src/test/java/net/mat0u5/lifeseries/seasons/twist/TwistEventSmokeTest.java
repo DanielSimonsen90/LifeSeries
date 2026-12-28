@@ -40,6 +40,20 @@ public final class TwistEventSmokeTest {
         bus.publish(new TwistEvent("kill", 2, null));
         check(hits.get() == 3, "new generation");
         third.close();
+
+        TwistActivationContext broken = new TwistActivationContext("broken", bus, clock);
+        TwistActivationContext healthy = new TwistActivationContext("healthy", bus, clock);
+        broken.subscribe("test", event -> { throw new IllegalStateException("expected"); });
+        healthy.subscribe("test", event -> hits.incrementAndGet());
+        try {
+            bus.publish(new TwistEvent("test", 2, null));
+            throw new AssertionError("expected aggregated failure");
+        } catch (IllegalStateException expected) {
+            check(expected.getSuppressed().length == 1, "failed handler reported");
+            check(hits.get() == 4, "other handler still receives event");
+        }
+        broken.close();
+        healthy.close();
     }
 
     private static void check(boolean valid, String label) {

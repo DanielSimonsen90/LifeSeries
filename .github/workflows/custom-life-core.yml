@@ -38,3 +38,9 @@ jobs:
           set -euo pipefail
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistManagerSmokeTest
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistCoreSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistEventSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistSchedulerSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistRuntimeSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistTransitionSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LegacyLivesSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LegacyGameplaySmokeTest

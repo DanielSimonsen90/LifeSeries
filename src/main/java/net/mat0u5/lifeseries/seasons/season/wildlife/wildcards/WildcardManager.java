@@ -1,5 +1,9 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards;
 
+import net.mat0u5.lifeseries.seasons.twist.WildcardRotation;
+import net.mat0u5.lifeseries.seasons.twist.TwistResourceScope;
+import net.mat0u5.lifeseries.seasons.twist.WorldSpeedCurve;
+import net.mat0u5.lifeseries.utils.world.WorldTickRate;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
@@ -15,7 +19,6 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpow
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.AstralProjection;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Invisibility;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.PlayerDisguise;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.TimeControl;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
@@ -44,6 +47,11 @@ public class WildcardManager {
     public static final ConfigRef<Boolean> INSTANTLY_ACTIVATE_WILDCARDS = ConfigRef.of(() -> WildLifeConfig.get().INSTANTLY_ACTIVATE_WILDCARDS);
 
     public static Wildcards chosenWildcard = null;
+    private static TwistResourceScope sessionCallbacks = new TwistResourceScope();
+
+    public static void scheduleForSession(int delay, Runnable callback) {
+        TaskScheduler.scheduleTask(delay, sessionCallbacks.guardTask(callback));
+    }
 
     public static WildLife getSeason() {
         if (currentSeason instanceof WildLife wildLife) return wildLife;
@@ -60,9 +68,9 @@ public class WildcardManager {
             activeWildcards.put(chosenWildcard, chosenWildcard.getInstance());
             return;
         }
-        List<Wildcards> wildcards = Wildcards.getWildcards();
-        wildcards.remove(Wildcards.EMPTY);
-        Wildcards wildcard = wildcards.get(rnd.nextInt(wildcards.size()));
+        Wildcards wildcard = WildcardRotation.choose(Wildcards.getWildcards(),
+                candidate -> candidate == Wildcards.EMPTY, null, rnd);
+        if (wildcard == null) return;
         activeWildcards.put(wildcard, wildcard.getInstance());
     }
 
@@ -117,12 +125,12 @@ public class WildcardManager {
     public static void playActivation(Runnable activate, java.util.function.BooleanSupplier valid) {
         int delay = INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
         if (!INSTANTLY_ACTIVATE_WILDCARDS.get()) showDots();
-        TaskScheduler.scheduleTask(delay, () -> {
+        scheduleForSession(delay, () -> {
             if (!valid.getAsBoolean()) return;
             activate.run();
             showCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_CRYPT_TITLE.get());
         });
-        TaskScheduler.scheduleTask(delay+2, () -> {
+        scheduleForSession(delay+2, () -> {
             if(valid.getAsBoolean()) LifeSeriesNetworkHandlerServer.sendUpdatePackets();
         });
     }
@@ -137,12 +145,12 @@ public class WildcardManager {
         ModifiableSound.WILDLIFE_WILDCARD_DOTS_1.broadcast(0.4f, 1);
         PlayerUtils.sendTitleToPlayers(players, ModifiableText.WILDLIFE_WILDCARD_DOTS_1.get(),0,40,0);
         PlayerListReference ref = PlayerListReference.of(players);
-        TaskScheduler.scheduleTask(30, () -> {
+        scheduleForSession(30, () -> {
             var listNew = ref.get();
             ModifiableSound.WILDLIFE_WILDCARD_DOTS_2.broadcast(0.4f, 1);
             PlayerUtils.sendTitleToPlayers(listNew, ModifiableText.WILDLIFE_WILDCARD_DOTS_2.get(),0,40,0);
         });
-        TaskScheduler.scheduleTask(60, () -> {
+        scheduleForSession(60, () -> {
             var listNew = ref.get();
             ModifiableSound.WILDLIFE_WILDCARD_DOTS_3.broadcast(0.4f, 1);
             PlayerUtils.sendTitleToPlayers(listNew, ModifiableText.WILDLIFE_WILDCARD_DOTS_3.get(),0,40,0);
@@ -255,11 +263,9 @@ public class WildcardManager {
             //?}
         }
 
-        if (TimeControl.changedSpeedFor > 0) TimeControl.changedSpeedFor--;
-        if (!isActiveWildcard(Wildcards.TIME_DILATION) && TimeControl.changedSpeedFor <= 0) {
-            if (TimeDilation.getWorldSpeed() != 20) {
-                TimeDilation.setWorldSpeed(20);
-            }
+        if (WorldSpeedCurve.shouldRestoreDefault(isActiveWildcard(Wildcards.TIME_DILATION),
+                WorldTickRate.hasTemporarySpeed(), WorldTickRate.current())) {
+            WorldTickRate.set(20);
         }
 
         for (UUID uuid : WildLifeTriviaHandler.cursedSliding) {
@@ -288,23 +294,29 @@ public class WildcardManager {
     }
 
     public static void onSessionEnd() {
-        if (!activeWildcards.isEmpty()) {
-            fadedWildcard();
-        }
-        if (isActiveWildcard(Wildcards.CALLBACK)) {
-            if (activeWildcards.get(Wildcards.CALLBACK) instanceof Callback callback) {
-                callback.deactivate();
-                activeWildcards.remove(Wildcards.CALLBACK);
+        sessionCallbacks.close();
+        try {
+            if (!activeWildcards.isEmpty()) {
+                fadedWildcard();
             }
+            if (isActiveWildcard(Wildcards.CALLBACK)) {
+                if (activeWildcards.get(Wildcards.CALLBACK) instanceof Callback callback) {
+                    callback.deactivate();
+                    activeWildcards.remove(Wildcards.CALLBACK);
+                }
+            }
+            for (Wildcard wildcard : activeWildcards.values()) {
+                wildcard.deactivate();
+            }
+            activeWildcards.clear();
+            DatapackIntegration.initWildcards();
+            SuperpowersWildcard.resetAllSuperpowers();
+            LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+            chosenWildcard = null;
+        } finally {
+            WorldTickRate.reset();
+            sessionCallbacks = new TwistResourceScope();
         }
-        for (Wildcard wildcard : activeWildcards.values()) {
-            wildcard.deactivate();
-        }
-        activeWildcards.clear();
-        DatapackIntegration.initWildcards();
-        SuperpowersWildcard.resetAllSuperpowers();
-        LifeSeriesNetworkHandlerServer.sendUpdatePackets();
-        chosenWildcard = null;
     }
 
     public static boolean isActiveWildcard(Wildcards wildcard) {

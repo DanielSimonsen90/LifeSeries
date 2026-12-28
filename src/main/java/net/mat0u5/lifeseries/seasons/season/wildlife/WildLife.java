@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife;
 
+import net.mat0u5.lifeseries.utils.world.WorldTickRate;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -86,6 +87,7 @@ public class WildLife extends Season {
     @Override
     public void switchOutOfSeason(Seasons changedTo) {
         super.switchOutOfSeason(changedTo);
+        WorldTickRate.reset();
         Snails.killAllSnails();
         TriviaWildcard.killAllTriviaSnails();
         TriviaWildcard.killAllBots();
@@ -217,6 +219,12 @@ public class WildLife extends Season {
     public void sessionEnd() {
         WildcardManager.onSessionEnd();
         super.sessionEnd();
+    }
+
+    @Override
+    public void reloadStart() {
+        super.reloadStart();
+        SuperpowersWildcard.dismissDungeonSummons();
     }
 
     @Override
