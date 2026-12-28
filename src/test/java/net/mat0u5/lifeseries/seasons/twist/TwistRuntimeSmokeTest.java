@@ -8,6 +8,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class TwistRuntimeSmokeTest {
     public static void main(String[] args) throws Exception {
+        verifyProfileValidation();
+        verifyProfileRollback();
         TwistRegistry registry = new TwistRegistry();
         AtomicInteger activations = new AtomicInteger();
         AtomicInteger pauses = new AtomicInteger();
@@ -131,6 +133,84 @@ public final class TwistRuntimeSmokeTest {
             Files.deleteIfExists(checkpointPath);
             Files.deleteIfExists(checkpointPath.getParent());
             Files.deleteIfExists(checkpointPath.getParent().getParent());
+            Files.delete(directory);
+        }
+    }
+
+    private static void verifyProfileValidation() {
+        var definitions = Map.of(
+                "count", new TwistDefinition("count", Set.of(), Set.of("time")),
+                "time", new TwistDefinition("time", Set.of(), Set.of()),
+                "progression", new TwistDefinition("progression", Set.of("realm"), Set.of()));
+        var selection = new TwistSelection(Map.of(
+                "count", TwistOwnership.PERSISTENT, "time", TwistOwnership.PERSISTENT,
+                "progression", TwistOwnership.PERSISTENT, "unknown", TwistOwnership.DISABLED));
+        var settings = Map.of("count", Map.<String, CustomLifeProfile.SettingValue>of(
+                "start", new CustomLifeProfile.Text("3")));
+        var rule = new CustomLifeProfile.SettingRule(CustomLifeProfile.WholeNumber.class,
+                value -> ((CustomLifeProfile.WholeNumber) value).value() > 0, "positive integer");
+        var profile = new CustomLifeProfile(99, "test", selection, new CustomLifeProfile.Rotation(true, 0), settings);
+        var errors = profile.validate(definitions, Map.of("count", Map.of("start", rule)));
+        for (String expected : java.util.List.of("Unsupported profile schema version: 99",
+                "Unknown twist: unknown", "Rotation requires a positive concurrent twist limit",
+                "Rotation requires at least one eligible twist", "count conflicts with time",
+                "progression requires realm", "Invalid setting count.start: expected positive integer")) {
+            check(errors.contains(expected), "profile validation reports " + expected);
+        }
+    }
+
+    private static void verifyProfileRollback() throws Exception {
+        var directory = Files.createTempDirectory("custom-life-profile");
+        var path = directory.resolve("profile.properties");
+        var old = new TwistDefinition("old", Set.of(), Set.of());
+        var next = new TwistDefinition("next", Set.of(), Set.of());
+        var runtime = new TwistRuntime(new TwistRegistry());
+        runtime.register(old, () -> new Twist() {
+            private String state = "original";
+            public String id() { return "old"; }
+            public String saveState() { return state; }
+            public void restoreState(String saved) { state = saved; }
+        });
+        runtime.register(next, () -> new Twist() {
+            public String id() { return "next"; }
+        });
+        var oldSelection = new TwistSelection(Map.of("old", TwistOwnership.PERSISTENT));
+        var newSelection = new TwistSelection(Map.of("next", TwistOwnership.PERSISTENT));
+        var profile = new CustomLifeProfile(1, "example", newSelection,
+                new CustomLifeProfile.Rotation(false, 0), Map.of());
+        var store = new CustomLifeProfileStore(path);
+        var profiles = new CustomLifeProfiles(store, Map.of("old", old, "next", next), Map.of());
+        runtime.start();
+        runtime.apply(oldSelection);
+        runtime.tick();
+        var originalState = runtime.checkpoint();
+        try {
+            // A directory at the destination makes atomic publication fail after activation.
+            Files.createDirectory(path);
+            try {
+                profiles.apply(() -> true, 0, profile, (previous, candidate) ->
+                        runtime.applyReversible(candidate.selection()));
+                throw new AssertionError("profile persistence failure accepted");
+            } catch (java.io.IOException expected) {
+                check(runtime.checkpoint().equals(originalState), "failed profile save restores running state");
+                check(profiles.read().isEmpty(), "failed profile save leaves revision unchanged");
+            }
+            Files.delete(path);
+            var saved = profiles.apply(() -> true, 0, profile, (previous, candidate) ->
+                    runtime.applyReversible(candidate.selection()));
+            check(store.load().orElseThrow().equals(saved), "profile round-trips after successful apply");
+            check(runtime.manager().isActive("next"), "successful apply activates selection");
+            try {
+                profiles.apply(() -> true, 0, profile, (previous, candidate) -> {
+                    throw new AssertionError("stale edit mutated running session");
+                });
+                throw new AssertionError("stale profile edit accepted");
+            } catch (IllegalStateException expected) {
+                check(store.load().orElseThrow().equals(saved), "stale edit preserves saved profile");
+            }
+        } finally {
+            runtime.stop();
+            Files.deleteIfExists(path);
             Files.delete(directory);
         }
     }
