@@ -1,6 +1,8 @@
 package net.mat0u5.lifeseries.config;
 
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile.SettingRule;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile.WholeNumber;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfileStore;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
 import net.mat0u5.lifeseries.seasons.twist.TwistDefinition;
@@ -20,7 +22,18 @@ public final class CustomLifeProfileConfig {
     private static final Map<String, TwistDefinition> DEFINITIONS = Map.of(
             "count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives")),
             "time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives")));
+    private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
+            "count_based_lives", Map.of("default_lives", wholeNumber(1, Integer.MAX_VALUE)),
+            "time_based_lives", Map.of(
+                    "time_death", wholeNumber(Integer.MIN_VALUE, 0),
+                    "time_kill", wholeNumber(0, Integer.MAX_VALUE)));
 
+    private static SettingRule wholeNumber(int minimum, int maximum) {
+        return new SettingRule(WholeNumber.class, value -> {
+            long number = ((WholeNumber) value).value();
+            return number >= minimum && number <= maximum;
+        }, "integer from " + minimum + " to " + maximum);
+    }
 
     private CustomLifeProfileConfig() {}
 
@@ -45,7 +58,7 @@ public final class CustomLifeProfileConfig {
 
     public static CustomLifeProfiles profiles(MinecraftServer server) throws IOException {
         var worldStore = store(server);
-        if (profiles == null) profiles = new CustomLifeProfiles(worldStore, DEFINITIONS, Map.of());
+        if (profiles == null) profiles = new CustomLifeProfiles(worldStore, DEFINITIONS, SETTINGS);
         return profiles;
     }
 

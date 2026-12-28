@@ -51,6 +51,12 @@ public final class CustomLifeProfiles {
         return profile.validate(definitions, settingRules);
     }
 
+    /** Save desired settings without changing the preset or its running session. */
+    public CustomLifeProfileStore.SavedProfile saveDesired(
+            BooleanSupplier canApply, long expectedRevision, CustomLifeProfile candidate) throws IOException {
+        return apply(canApply, expectedRevision, candidate, (previous, next) -> () -> {});
+    }
+
     /** A revision of zero is expected when creating the first saved profile. */
     public synchronized CustomLifeProfileStore.SavedProfile apply(
             BooleanSupplier canApply, long expectedRevision, CustomLifeProfile candidate, LiveApply live)

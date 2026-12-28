@@ -44,8 +44,8 @@ public final class CustomLifeProfileCommand extends CustomCommand {
                         .then(literal("apply").then(argument("revision", longArg(0))
                                 .executes(context -> execute(context.getSource(), (source, profiles) -> {
                                     long revision = getLong(context, "revision");
-                                    var saved = profiles.apply(() -> PermissionManager.isAdmin(source), revision,
-                                            candidate(source), (previous, next) -> () -> {});
+                                    var saved = profiles.saveDesired(() -> PermissionManager.isAdmin(source), revision,
+                                            candidate(source));
                                     return "Saved profile " + saved.profile().id() + " at revision " + saved.revision();
                                 }))))));
     }

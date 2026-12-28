@@ -33,6 +33,21 @@ public final class TwistRuntime {
         checkpointActive = true;
     }
 
+    /** Apply on the server thread and return a rollback for use until the profile save commits. */
+    public Runnable applyReversible(TwistSelection selection) {
+        if (!started) throw new IllegalStateException("No running twist session");
+        var previous = new TwistSelection(transitions.current());
+        var previousState = new LinkedHashMap<String, String>();
+        manager.activeIds().forEach(id -> previousState.put(id, manager.snapshot(id).data()));
+        boolean previousCheckpointActive = checkpointActive;
+        apply(selection);
+        return () -> {
+            transitions.apply(previous, clock.running() ? TwistManager.State.ACTIVE : TwistManager.State.PAUSED,
+                    previousState);
+            checkpointActive = previousCheckpointActive;
+        };
+    }
+
     public void restore(TwistCheckpoint checkpoint) {
         if (started || !manager.activeIds().isEmpty()) throw new IllegalStateException("Twist session already initialized");
         clock.restore(checkpoint.elapsedTicks());
