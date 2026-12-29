@@ -153,9 +153,9 @@ public class ServerGamePacketListenerImplMixin {
             ci.cancel();
             return true;
         }
-        if (InBetweenTriviaManager.bots.containsKey(player.getUUID())) {
-            TriviaBot bot = InBetweenTriviaManager.bots.get(player.getUUID());
-            if (bot.interactedWith() && !bot.submittedAnswer()) {
+        TriviaBot inBetweenBot = InBetweenTriviaManager.botFor(player);
+        if (inBetweenBot != null) {
+            if (inBetweenBot.interactedWith() && !inBetweenBot.submittedAnswer()) {
                 ((IPlayer) player).ls$message(ModifiableText.FINALLIFE_TRIVIA_MUTED.get());
                 ci.cancel();
                 return true;

@@ -77,7 +77,7 @@ public class ShieldBashAbility extends Ability {
 		}
 		currentCooldown = COOLDOWN.get();
 		sendCooldownPacket(player);
-		AbilityManager.saveCooldowns();
+		AbilityManager.saveCooldowns(this);
 
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 look = player.getLookAngle().multiply(1, 0, 1).normalize(); // Remove upwards/downwards look

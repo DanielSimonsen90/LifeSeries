@@ -183,7 +183,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             if (LifeSeries.isSeason(Seasons.NICE_LIFE)) {
                 NiceLifeTriviaManager.handleAnswer(player, payload.number());
             }
-            else if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+            else if (LifeSeries.isSeason(Seasons.FINAL_LIFE) || InBetweenManager.isInInBetween(player)) {
                 InBetweenTriviaManager.handleAnswer(player, payload.number());
             }
             else if (CustomLifeTriviaBots.current() != null) {
@@ -219,12 +219,12 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             ((IPlayer) player).ls$message(SessionTranscript.getTranscriptMessage());
         });
         SimplePackets.IN_BETWEEN_MEMORY_FILE_REQUEST.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+            if (InBetweenManager.season() != null) {
                 InBetweenFileSync.onMemoryRequestPacket(player, payload.value());
             }
         });
         SimplePackets.IN_BETWEEN_LOADED.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+            if (InBetweenManager.season() != null) {
                 InBetweenManager.onClientLoaded(player);
             }
         });

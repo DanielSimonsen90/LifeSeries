@@ -9,6 +9,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.FinalLifeBoogeym
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeapon;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenSeason;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SnailProtectAbility;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
@@ -32,10 +33,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
-public class FinalLife extends Season {
+public class FinalLife extends Season implements InBetweenSeason {
 	public static final String DEATHS_SCOREBOARD = "FinalLifeDeaths";
 	public FinalLifeBoogeymanManager finalLifeBoogeymanManager = new FinalLifeBoogeymanManager();
 	public FinalDeathManager finalDeathManager = new FinalDeathManager();
+
+	@Override
+	public boolean usesInBetween() {
+		return InBetweenManager.ENABLED.get();
+	}
+
+	@Override
+	public boolean entersInBetween() {
+		return usesInBetween();
+	}
 
 	@Override
 	public Seasons getSeason() {

@@ -4,6 +4,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import net.minecraft.server.level.ServerPlayer;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
+import net.mat0u5.lifeseries.seasons.subin.SubInManager;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
@@ -82,6 +84,20 @@ public final class CustomLifeProfileCommand extends CustomCommand {
                         .then(literal("end-trials").then(argument("player", EntityArgument.player())
                                 .then(sourceArgument().executes(context -> endTrials(context.getSource(),
                                         EntityArgument.getPlayer(context, "player"), getString(context, "source")))))))
+                .then(literal("visit")
+                        .then(literal("cancel").then(argument("player", EntityArgument.player())
+                                .executes(context -> cancelVisit(context.getSource(),
+                                        EntityArgument.getPlayer(context, "player")))))
+                        .then(literal("cancel-trivia").then(argument("player", EntityArgument.player())
+                                .executes(context -> cancelVisitTrivia(context.getSource(),
+                                        EntityArgument.getPlayer(context, "player"))))))
+                .then(literal("summon")
+                        .then(literal("add").then(argument("player", EntityArgument.player())
+                                .executes(context -> awaitSummon(context.getSource(),
+                                        EntityArgument.getPlayer(context, "player")))))
+                        .then(literal("remove").then(argument("player", EntityArgument.player())
+                                .executes(context -> dropSummon(context.getSource(),
+                                        EntityArgument.getPlayer(context, "player"))))))
                 .then(literal("vote")
                         .then(literal("nice").executes(context -> startVote(context.getSource(), true)))
                         .then(literal("naughty").executes(context -> startVote(context.getSource(), false)))));
@@ -166,6 +182,47 @@ public final class CustomLifeProfileCommand extends CustomCommand {
         }
         source.sendSuccess(() -> Component.literal((equipped ? "Equipped " : "Unequipped ") + ability), false);
         return 1;
+    }
+
+    private static CustomLife requireInBetween() {
+        if (!(LifeSeries.currentSeason instanceof CustomLife custom) || !custom.usesInBetween()) {
+            throw new IllegalStateException("Enable The In-Between in Custom Life first");
+        }
+        return custom;
+    }
+
+    private int cancelVisit(CommandSourceStack source, ServerPlayer player) {
+        return execute(source, (executor, profiles) -> {
+            requireInBetween().cancelVisit(player);
+            return "Cancelled the visit of " + player.getScoreboardName();
+        });
+    }
+
+    private int cancelVisitTrivia(CommandSourceStack source, ServerPlayer player) {
+        return execute(source, (executor, profiles) -> {
+            requireInBetween().cancelVisitTrivia(player);
+            return "Cancelled the Trivia Bot for " + player.getScoreboardName();
+        });
+    }
+
+    private int awaitSummon(CommandSourceStack source, ServerPlayer player) {
+        return execute(source, (executor, profiles) -> {
+            requireInBetween();
+
+            if (SummonAbility.isSummoned(player.getUUID())) {
+                throw new IllegalStateException(player.getScoreboardName() + " is already summoned");
+            }
+            SummonAbility.addWaitingPlayer(SubInManager.subOrSubout(player.getUUID()), null);
+            return player.getScoreboardName() + " can now be summoned";
+        });
+    }
+
+    private int dropSummon(CommandSourceStack source, ServerPlayer player) {
+        return execute(source, (executor, profiles) -> {
+            requireInBetween();
+            SummonAbility.removeWaitingPlayer(SubInManager.subOrSubout(player.getUUID()));
+            return player.getScoreboardName() + " can no longer be summoned";
+        });
     }
 
     private int startVote(CommandSourceStack source, boolean nice) {

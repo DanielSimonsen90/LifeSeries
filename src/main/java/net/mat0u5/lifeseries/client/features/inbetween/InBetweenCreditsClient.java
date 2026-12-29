@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.client.features.inbetween;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
@@ -127,7 +128,7 @@ public class InBetweenCreditsClient {
 		*///?}
 		graphics.fill(0, 0, width, height, 0xFF000000);
 		double time = seconds - InBetweenFinalDeath.CREDITS_START / 20.0;
-		if (time >= LOGO_START && time < LOGO_END) {
+		if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && time >= LOGO_START && time < LOGO_END) {
 			float scale = height * (LOGO_SIZE + LOGO_GROWTH * (float) ((time - LOGO_START) / (LOGO_END - LOGO_START))) / LOGO_TEXTURE_SIZE;
 			//? if <= 1.21.5 {
 			/*graphics.pose().pushPose();

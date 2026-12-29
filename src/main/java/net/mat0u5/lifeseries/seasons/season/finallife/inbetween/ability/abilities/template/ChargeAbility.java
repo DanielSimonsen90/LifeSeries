@@ -114,7 +114,7 @@ public abstract class ChargeAbility extends Ability {
 		rechargeTicks = 0;
 		if (usesFood(ability())) useFood(player);
 		sendChargesPacket(player);
-		AbilityManager.saveCooldowns();
+		AbilityManager.saveCooldowns(this);
 		return true;
 	}
 

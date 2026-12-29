@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability;
 
+import com.google.gson.JsonObject;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -51,9 +52,10 @@ public class AbilityManager {
 		return LifeSeries.currentSeason instanceof CustomLife custom && custom.abilitiesUsable();
 	}
 
-	// Custom Life has no In-Between binding yet, which Summon depends on
+	// Summon depends on the In-Between
 	public static boolean isSupported(Abilities ability) {
-		return LifeSeries.isSeason(Seasons.FINAL_LIFE) || ability != Abilities.SUMMON;
+		if (ability != Abilities.SUMMON || LifeSeries.isSeason(Seasons.FINAL_LIFE)) return true;
+		return LifeSeries.currentSeason instanceof CustomLife custom && custom.usesInBetween();
 	}
 
 	public static void saveStoredAbilities() {
@@ -66,8 +68,29 @@ public class AbilityManager {
 	}
 
 	/** Call when a cooldown is spent, so a crash cannot hand it back. */
-	public static void saveCooldowns() {
+	public static void saveCooldowns(Ability spent) {
+		shareCooldown(spent);
 		if (persistsCooldowns()) saveStoredAbilities();
+	}
+
+	private static void shareCooldown(Ability spent) {
+		if (!(LifeSeries.currentSeason instanceof CustomLife custom)) return;
+		UUID soulmate = custom.sharedCooldownPartner(spent.getPlayerUUID(), spent.ability());
+		if (soulmate == null) return;
+		Ability held = grants.find(SubInManager.subOrSubout(soulmate), spent.ability());
+		if (held == null) return;
+
+		JsonObject cooldown = new JsonObject();
+		spent.saveCooldown(cooldown);
+		held.loadCooldown(cooldown);
+		if (held.getPlayer() != null && isAvailable() && isEquipped(held)) held.onStart();
+	}
+
+	public static void spendSummon(UUID owner) {
+		for (Ability ability : grants.forOwner(owner)) {
+			if (ability instanceof SummonAbility summonAbility) summonAbility.spend();
+		}
+		saveStoredAbilities();
 	}
 
 	public static void loadStoredAbilities() {
@@ -146,6 +169,20 @@ public class AbilityManager {
 		}));
 		saveStoredAbilities();
 		Events.updatePlayerListsNextTick = true;
+	}
+
+	/** Sends every summoned player back to waiting and returns who they are, usable abilities or not. */
+	public static List<UUID> releaseSummons() {
+		List<UUID> summoned = grants
+				.all()
+				.values()
+				.stream()
+				.flatMap(List::stream)
+				.map(ability -> ability instanceof SummonAbility summon ? summon.summonedUUID() : null)
+				.filter(Objects::nonNull)
+				.toList();
+		onSessionStart();
+		return summoned;
 	}
 
 	public static void onPlayerJoin(ServerPlayer player) {

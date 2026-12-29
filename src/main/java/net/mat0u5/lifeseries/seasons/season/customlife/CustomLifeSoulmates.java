@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.season.customlife;
 
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
 import net.mat0u5.lifeseries.seasons.season.doublelife.SoulmateBond;
 import net.mat0u5.lifeseries.seasons.twist.SoulmatePairs;
@@ -17,8 +18,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 /** An independent Double Life health and life bond for the active Custom Life session. */
@@ -56,7 +57,7 @@ final class CustomLifeSoulmates implements Twist {
         if (now < season.soulmateAssignmentSeconds() * 20L || now < nextCheck) return;
         nextCheck = now + 20;
         var available = new ArrayList<>(LifeSeries.livesManager.getAlivePlayers());
-        available.removeIf(player -> !eligible(player) || pairs.containsKey(player.getUUID()));
+        available.removeIf(player -> !eligible(player) || summonLinked(player) || pairs.containsKey(player.getUUID()));
         Collections.shuffle(available);
         for (int i = 1; i < available.size(); i += 2) {
             var first = available.get(i - 1);
@@ -65,7 +66,11 @@ final class CustomLifeSoulmates implements Twist {
             first.sendSystemMessage(Component.literal("Your soulmate is " + second.getScoreboardName() + "."));
             second.sendSystemMessage(Component.literal("Your soulmate is " + first.getScoreboardName() + "."));
         }
-        SoulmatePairs.uniquePairs(pairs).forEach((first, second) -> synchronize(PlayerUtils.getPlayer(first), PlayerUtils.getPlayer(second)));
+        SoulmatePairs.uniquePairs(pairs).forEach((first, second) -> {
+            var player = PlayerUtils.getPlayer(first);
+            var online = player != null ? player : PlayerUtils.getPlayer(second);
+            if (online != null) synchronize(online);
+        });
     }
 
     private static boolean eligible(ServerPlayer player) {
@@ -73,51 +78,85 @@ final class CustomLifeSoulmates implements Twist {
                 && !((IPlayer) player).ls$isWatcher() && ((IPlayer) player).ls$isAlive();
     }
 
-    private void synchronize(ServerPlayer first, ServerPlayer second) {
-        if (!eligible(first) || !eligible(second)) return;
-        float sharedHealth = Math.min(first.getHealth(), second.getHealth());
-        if (first.getHealth() != sharedHealth) first.setHealth(sharedHealth);
-        if (second.getHealth() != sharedHealth) second.setHealth(sharedHealth);
+    private static boolean summonLinked(ServerPlayer player) {
+        return SummonAbility.isSummoned(player.getUUID()) || SummonAbility.isAwaitingSummon(player);
+    }
+
+    private void synchronize(ServerPlayer player) {
+        var members = new ArrayList<>(group(player));
+        members.add(player);
+        members.removeIf(member -> !eligible(member));
+        if (members.size() < 2) return;
+
+        float sharedHealth = members
+                .stream()
+                .map(ServerPlayer::getHealth)
+                .min(Float::compare)
+                .orElseThrow();
+        for (var member : members) {
+            if (member.getHealth() != sharedHealth) member.setHealth(sharedHealth);
+        }
         if (!season.shareSoulmateLives()) return;
-        var firstLives = ((IPlayer) first).ls$getLives();
-        var secondLives = ((IPlayer) second).ls$getLives();
-        if (firstLives == null || secondLives == null) return;
-        int sharedLives = Math.min(firstLives, secondLives);
-        if (firstLives != sharedLives) ((IPlayer) first).ls$setLives(sharedLives);
-        if (secondLives != sharedLives) ((IPlayer) second).ls$setLives(sharedLives);
+
+        if (members.stream().anyMatch(member -> ((IPlayer) member).ls$getLives() == null)) return;
+        int sharedLives = members
+                .stream()
+                .mapToInt(member -> ((IPlayer) member).ls$getLives())
+                .min()
+                .orElseThrow();
+        for (var member : members) {
+            if (((IPlayer) member).ls$getLives() != sharedLives) ((IPlayer) member).ls$setLives(sharedLives);
+        }
     }
 
     boolean deniesDamage(ServerPlayer player, DamageSource source) {
         return running() && !season.allowSoulmatePvp() && source.getEntity() instanceof ServerPlayer attacker
-                && attacker.getUUID().equals(pairs.get(player.getUUID()));
+                && group(player).contains(attacker);
     }
 
-    private ServerPlayer partner(ServerPlayer player) {
-        return Optional.ofNullable(pairs.get(player.getUUID())).map(PlayerUtils::getPlayer).orElse(null);
+    UUID partnerOf(UUID player) {
+        return pairs.get(player);
+    }
+
+    /** The other online players bonded to this one: the soulmate and anyone either of them summoned. */
+    private List<ServerPlayer> group(ServerPlayer player) {
+        UUID root = SummonAbility.getUUIDOrSummonerUUID(player.getUUID());
+        UUID partner = pairs.get(root);
+        if (partner == null) return List.of();
+
+        var members = new ArrayList<ServerPlayer>();
+        for (UUID bonded : List.of(root, partner)) {
+            members.add(PlayerUtils.getPlayer(bonded));
+            members.add(SummonAbility.getSoulmate(bonded));
+        }
+        return members
+                .stream()
+                .filter(member -> member != null && member != player)
+                .distinct()
+                .toList();
     }
 
     void heal(ServerPlayer player, float amount) {
         if (!running() || amount <= 0) return;
-        var partner = partner(player);
-        if (eligible(partner)) partner.setHealth(Math.min(partner.getMaxHealth(), partner.getHealth() + amount));
+        for (var member : group(player)) {
+            if (eligible(member)) member.setHealth(Math.min(member.getMaxHealth(), member.getHealth() + amount));
+        }
     }
 
     void damage(ServerPlayer player, DamageSource source, float amount) {
         if (!running() || amount <= 0 || source.is(DoubleLife.SOULMATE_DAMAGE)) return;
-        var partner = partner(player);
-        if (!eligible(partner)) return;
+        if (group(player).isEmpty()) return;
         var activation = context;
         TaskScheduler.schedulePriorityTask(1, () -> {
-            if (context == activation && running() && eligible(player) && eligible(partner)) {
-                synchronize(player, partner);
-            }
+            if (context == activation && running() && eligible(player)) synchronize(player);
         });
     }
 
     void death(ServerPlayer player, DamageSource source) {
         if (!running() || source.is(DoubleLife.SOULMATE_DAMAGE)) return;
-        var partner = partner(player);
-        if (eligible(partner)) SoulmateBond.propagateDeath(player, partner);
+        for (var member : group(player)) {
+            if (eligible(member)) SoulmateBond.propagateDeath(player, member);
+        }
     }
 
     @Override public String saveState() {
