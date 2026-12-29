@@ -42,7 +42,7 @@ Set `ownership.simple_traders=PERSISTENT` or `ROTATING`. Custom Life uses the Si
 
 Use `ownership.snails` or `ownership.sponsor_games` with `PERSISTENT` or `ROTATING`. Snails use the native pursuit and drowning rules. Custom Life pauses their movement and attacks and restores their saved location when the bound player returns in a loaded chunk. Otherwise the normal near-player spawn is used.
 
-Sponsor Games uses the Wild Life reward pool and settings. Time-Based Lives uses the equivalent life tier for reward eligibility. A pause freezes package descent, access timers and recipient cooldowns. Active and unclaimed packages keep their inventory and timers across restart and resume in loaded chunks. Disabling either twist removes its own entities.
+Sponsor Games uses the Wild Life reward pool and settings. It also shares Wild Life's [sponsor memory](sponsor-games.md#memory), so belief and gifted gear survive disabling and re-enabling the twist. Block placements are remembered throughout Custom Life, even while the twist is off, so builder palettes, wool colour and redstone rewards work as they do in Wild Life. Time-Based Lives uses the equivalent life tier for reward eligibility. A pause freezes package descent, access timers and recipient cooldowns. Active and unclaimed packages keep their inventory and timers across restart and resume in loaded chunks. Disabling either twist removes its own entities.
 
 ## Earned Abilities
 
@@ -206,7 +206,7 @@ The [Secret Tasks](verification/CustomSecretTasksProbe.java) and [Size Shifting]
 
 ## Sponsor Games, Snails and Callback probes
 
-[CustomLifeSponsorsProbe.java](verification/CustomLifeSponsorsProbe.java) exercises a combined profile on Fabric 26.4 with a server-side player fixture. Wire it from `Events.onServerStart` after session restoration and start a fresh disposable world twice. The expected markers are `CUSTOM_LIFE_SPONSORS_STARTED` and `CUSTOM_LIFE_SPONSORS_RECOVERED`. It checks actual package delivery, frozen descent and snail motion on pause, snail identity across reload, and recovery and cleanup of both mechanics.
+[CustomLifeSponsorsProbe.java](verification/CustomLifeSponsorsProbe.java) exercises a combined profile on Fabric 26.4 with a server-side player fixture. Wire it from `Events.onServerStart` after session restoration and start a fresh disposable world twice. The expected markers are `CUSTOM_LIFE_SPONSORS_STARTED` and `CUSTOM_LIFE_SPONSORS_RECOVERED`. It checks that a placed block is remembered, actual package delivery, frozen descent and snail motion on pause, snail identity across reload, and recovery and cleanup of both mechanics.
 
 In a separate fresh world, use [CustomLifeCallbackProbe.java](verification/CustomLifeCallbackProbe.java) in the same hook. The expected marker is `CUSTOM_LIFE_CALLBACK_PASS`. It advances the logical clock to verify rotation ramp-up, the concurrency cap, the cutoff, and retention of the completed state on reload.
 
@@ -241,11 +241,13 @@ Commit `9a6a8a2b` left truncated tool output in `ModifiableText.java`, so no com
 
 The local compile and server runs skipped `kspKotlin`, which fails on the development machine before any Java is compiled. Server runs used an empty directory in place of its output.
 
-### Open items
+### Follow-up
 
-- Find out whether the failing substitute partner check is a Double Life bug or an outdated fixture, then run the rest of the legacy preset probe.
-- Fix the Fabric 1.21 and 1.20 compile errors before the umbrella merge.
-- `main` has newer Sponsor Games changes that `feature/custom-life` does not. This phase also edits `SponsorGames.java`, so expect to reconcile them.
+The open items from this run were closed in Phase 0:
+
+- The substitute partner failure was an outdated fixture: the linked death respawns the second player as a new object. Double Life was not at fault.
+- `main`'s Sponsor Games changes are merged, and Fabric 26.4, 26.3, 26.1, 1.21.11, 1.21 and 1.20 compile.
+- The legacy preset probe passes to the end on Fabric 1.21.11, and every Custom Life server probe passes on Fabric 26.4.
 
 ### Next slice
 

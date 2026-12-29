@@ -6,6 +6,7 @@ import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorMemory;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
 import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
@@ -13,6 +14,8 @@ import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfileStore;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistSelection;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -21,10 +24,18 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
@@ -69,12 +80,14 @@ final class CustomLifeSponsorsProbe {
             LifeSeries.seasonConfig.SESSION_START_COUNTDOWN.set(false);
             check(session.sessionStart(), "sponsor profile starts");
             joinRecipient(server);
+            placeCobblestone(server);
+            check(placedBlocks(server).has("minecraft:cobblestone"), "block placement remembered in Custom Life");
             after(server, 65, () -> {
                 check(!packages(server).isEmpty(), "a sponsor package was delivered");
                 var pursuer = snail();
                 check(pursuer != null && pursuer.isAlive(), "a native snail was bound to the player");
                 var before = dropState();
-                check(!before.getAsJsonObject("history").isEmpty(), "sponsor belief recorded");
+                check(!before.getAsJsonObject("recipientReadyAt").isEmpty(), "recipient cooldown recorded");
                 session.sessionPause();
                 double height = packages(server).getFirst().getY();
                 var snailPosition = pursuer.position();
@@ -112,6 +125,24 @@ final class CustomLifeSponsorsProbe {
         server.getPlayerList().getPlayers().add(player);
         server.getPlayerList().getPlayersByUUID().put(player.getUUID(), player);
         LifeSeries.livesManager.setPlayerLives(player, 4);
+    }
+
+    private static void placeCobblestone(MinecraftServer server) {
+        var player = server.getPlayerList().getPlayerByName("SponsorProbe");
+        var ground = new BlockPos(10, server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 10, 8) - 1, 8);
+        var stack = new ItemStack(Items.COBBLESTONE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var hit = new BlockHitResult(Vec3.atCenterOf(ground).add(0, .5, 0), Direction.UP, ground, false);
+        stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    private static com.google.gson.JsonObject placedBlocks(MinecraftServer server) throws Exception {
+        SponsorMemory.save();
+        var memory = server.getWorldPath(LevelResource.ROOT).resolve("lifeseries").resolve("sponsor_memory.json");
+        return JsonParser.parseString(Files.readString(memory)).getAsJsonObject()
+                .getAsJsonObject(RECIPIENT.toString())
+                .getAsJsonObject("placedBlocks");
     }
 
     private static void leaveRecipient(MinecraftServer server) {

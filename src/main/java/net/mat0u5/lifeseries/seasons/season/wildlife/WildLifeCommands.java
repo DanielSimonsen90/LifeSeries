@@ -42,10 +42,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 
 //? if <= 26.3 {
 /*import net.minecraft.commands.SharedSuggestionProvider;

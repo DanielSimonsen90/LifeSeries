@@ -21,7 +21,7 @@ public abstract class BlockItemMixin {
     @Inject(method = "place", at = @At("RETURN"))
     private void rememberPlacedBlock(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
-        else if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) return;
+        else if (!LifeSeries.isSeason(Seasons.WILD_LIFE) && !LifeSeries.isSeason(Seasons.CUSTOM_LIFE)) return;
         else if (!cir.getReturnValue().consumesAction()) return;
 
         if (!(context.getPlayer() instanceof ServerPlayer player)) return;
