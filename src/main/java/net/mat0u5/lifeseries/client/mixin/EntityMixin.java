@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.client.mixin;
 
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
+import net.mat0u5.lifeseries.client.features.abilities.AbilitiesClient;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.LifeSeriesClient;
 import net.mat0u5.lifeseries.client.features.abilities.InvisibilityClient;
@@ -8,7 +9,6 @@ import net.mat0u5.lifeseries.client.features.abilities.SmokeScreenClient;
 import net.mat0u5.lifeseries.client.features.abilities.SummonClient;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenCreditsClient;
 import net.mat0u5.lifeseries.client.utils.interfaces.IClientEntity;
-import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.effect.MobEffects;
@@ -45,7 +45,7 @@ public class EntityMixin implements IClientEntity {
 
     @Inject(method = "canSpawnSprintParticle", at = @At("HEAD"), cancellable = true)
     private void noParticles(CallbackInfoReturnable<Boolean> cir) {
-        if (LifeSeries.isLogicalSide() || LifeSeries.modDisabled() || !LifeSeries.isSeason(Seasons.FINAL_LIFE)) return;
+        if (LifeSeries.isLogicalSide() || LifeSeries.modDisabled() || !AbilitiesClient.seasonHasAbilities()) return;
         if ((Object) this instanceof Player player && LifeSeriesClient.isInvisible(player.getUUID())) {
             cir.setReturnValue(false);
         }

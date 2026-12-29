@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities;
 
+import com.google.gson.JsonObject;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.entity.snail.SnailProtectEntity;
 import net.mat0u5.lifeseries.entity.snail.server.SnailServerData;
@@ -36,6 +37,16 @@ public class SnailProtectAbility extends Ability {
 	}
 
 	@Override
+	public void saveCooldown(JsonObject json) {
+		if (healTicks > 0) json.addProperty("cooldown_ticks", healTicks);
+	}
+
+	@Override
+	public void loadCooldown(JsonObject json) {
+		if (json.has("cooldown_ticks")) healTicks = json.get("cooldown_ticks").getAsInt();
+	}
+
+	@Override
 	public void tick() {
 		super.tick();
 		ServerPlayer player = getPlayer();
@@ -50,6 +61,7 @@ public class SnailProtectAbility extends Ability {
 		if (snailEntity.isDeadOrDying()) {
 			snailEntity = null;
 			healTicks = HEAL_SECONDS.get() * 20;
+			AbilityManager.saveCooldowns();
 		}
 		else if (snailEntity.isTrackingBed()) {
 			if (snailEntity.canBePickedUp(player)) pickUpSnail(player);

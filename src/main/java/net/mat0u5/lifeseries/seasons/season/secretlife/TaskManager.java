@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.secretlife;
 
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
+import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.config.StringListConfig;
 import net.mat0u5.lifeseries.config.StringListManager;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
@@ -295,6 +297,7 @@ public class TaskManager {
 			tasksChosenFor.add(uuid);
         }
         if (CustomSecretTasks.active() != null) {
+            allowedPlayers.forEach(player -> AbilityManager.endTrials(player, TrialSource.SECRET_TASK));
             assignRandomTasks(allowedPlayers, type);
             SecretKeeper.secretKeeperBeingUsed = false;
             return;

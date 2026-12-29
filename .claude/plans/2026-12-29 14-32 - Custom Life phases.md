@@ -45,17 +45,15 @@ Context: "Verification" and "Open items" in `docs/CUSTOM_LIFE_PHASE4B.md`.
 
 ## Phase 4C-1: abilities
 
-Branch `feature/cl-4c1`. Decisions: Q1 to Q4, Q6 to Q9, Q16, Q17.
+Branch `feature/cl-4c1`. Decisions: Q1 to Q3, Q6, Q8, Q17.
 
-- ⬛ Trial and Owned grants, with Equipped as an independent flag.
-- ⬛ A trial lasts until the player's next trigger of the same source, or until that source is disabled. It then unequips, unless an Owned grant remains.
-- ⬛ Equip cap is configurable and off by default. Owned abilities accumulate.
-- ⬛ With Soulmate Bond and the In-Between selected, Summon is shared by the soulmate pair and links at most a third player, who cannot use it. A shared activation affects only the activator, with a shared cooldown.
-- ⬛ Trials cost no hearts.
-- ⬛ Propose the exact survival priority list (passive effects first) for Daniel's approval.
-- ⬛ Assignments and cooldowns survive restart. Temporary summons are cleaned up. Wild Life Superpowers keep their existing grant path.
-- ⬛ Survival abilities use one fixed priority. Only the first successful one spends its cooldown.
-- ⬛ Time Control temporarily overrides Time Dilation without stacking, then restores the current baseline. A second use restarts the duration and spends the cooldown.
+- ✅ Trial and Owned grants, with Equipped as an independent flag.
+- ⬛ A trial lasts until the player's next trigger of the same source, or until that source is disabled. It then unequips, unless an Owned grant remains. Remaining: the Trivia Bot trigger (4C-2).
+- ✅ Equip cap is configurable and off by default. Owned abilities accumulate.
+- ✅ Trials cost no hearts.
+- ✅ Propose the exact survival priority list (passive effects first) for Daniel's approval.
+- ✅ Assignments and cooldowns survive restart.
+- ✅ Survival abilities use one fixed priority. Only the first successful one spends its cooldown.
 
 Rules: "Timing, rotation and world settings" and "Trivia, abilities and shared visits" in the roadmap. Reuse: the ability grant ownership extracted in Phase 3 and the current ability managers.
 
@@ -75,8 +73,10 @@ Rules: "Trivia, abilities and shared visits" and "Timing, rotation and world set
 
 ## Phase 4C-3: shared In-Between visits
 
-Branch `feature/cl-4c3`. Depends on 4C-1 and 4C-2. Decisions: Q6, Q10, Q11, Q12.
+Branch `feature/cl-4c3`. Depends on 4C-1 and 4C-2. Decisions: Q6, Q7, Q9 to Q12, Q16.
 
+- ⬛ With Soulmate Bond and the In-Between selected, Summon is shared by the soulmate pair and links at most a third player, who cannot use it. A shared activation affects only the activator, with a shared cooldown.
+- ⬛ Temporary summons are cleaned up.
 - ⬛ One shared question per linked visit. Unmatched answers are revisable and matching answers resolve once.
 - ⬛ Answers survive disconnect. The visit waits for reconnection. An executor can cancel without reward.
 - ⬛ A shared power-up commits only with both players online and agreed, atomically and once. An executor can cancel without a grant.
@@ -86,6 +86,16 @@ Branch `feature/cl-4c3`. Depends on 4C-1 and 4C-2. Decisions: Q6, Q10, Q11, Q12.
 - ⬛ The Final Life Summon preset keeps its current behavior.
 
 Rules: "Trivia, abilities and shared visits". Technical defaults: "Trivia Bot, shared In-Between and exit state machine" in the archive.
+
+## Phase 4C-4: superpowers
+
+Branch `feature/cl-4c4`. Depends on 4C-1. Decisions: Q4, Q18.
+
+- ⬛ Wild Life Superpowers are a selectable Custom Life twist. While it is active, players gain superpowers through its existing grant path.
+- ⬛ While it is not active, superpowers can be earned the same way as abilities, as Trial and Owned grants.
+- ⬛ Time Control temporarily overrides Time Dilation without stacking, then restores the current baseline. A second use restarts the duration and spends the cooldown.
+
+Rules: "Timing, rotation and world settings" in the roadmap. Reuse: the Wild Life superpower managers and the tick-rate arbiter.
 
 ## Phase 4D: executor GUI
 

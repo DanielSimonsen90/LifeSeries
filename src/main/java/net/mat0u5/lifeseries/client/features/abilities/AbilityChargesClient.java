@@ -123,7 +123,7 @@ public class AbilityChargesClient {
 	}
 
 	public static boolean hasAbility(Abilities ability) {
-		return !LifeSeries.modDisabled() && LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilitiesClient.isActive(ability);
+		return !LifeSeries.modDisabled() && AbilitiesClient.seasonHasAbilities() && AbilitiesClient.isActive(ability);
 	}
 
 	public static boolean hasCharge(Abilities ability) {

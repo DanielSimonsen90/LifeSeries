@@ -42,7 +42,7 @@ final class AbilityGrants {
     }
 
     void assignTriggerSlot(UUID owner, Ability ability) {
-        if (!ability.hasKeyTrigger() || ability.getTriggerSlot() >= 0) return;
+        if (!ability.hasKeyTrigger() || !ability.grant().equipped() || ability.getTriggerSlot() >= 0) return;
         Set<Integer> used = new HashSet<>();
         for (Ability other : forOwner(owner)) {
             if (other != ability) used.add(other.getTriggerSlot());

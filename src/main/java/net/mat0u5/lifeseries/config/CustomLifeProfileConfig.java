@@ -24,6 +24,7 @@ public final class CustomLifeProfileConfig {
     private static final Map<String, TwistDefinition> DEFINITIONS = Map.ofEntries(
             Map.entry("count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives"))),
             Map.entry("time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives"))),
+            Map.entry("earned_abilities", new TwistDefinition("earned_abilities", Set.of(), Set.of())),
             Map.entry("size_shifting", new TwistDefinition("size_shifting", Set.of(), Set.of())),
             Map.entry("final_life_progression", new TwistDefinition(
                     "final_life_progression", Set.of("count_based_lives"), Set.of("time_based_lives"))),
@@ -42,6 +43,7 @@ public final class CustomLifeProfileConfig {
             Map.entry("secret_tasks", new TwistDefinition("secret_tasks", Set.of(), Set.of())),
             Map.entry("secret_society", new TwistDefinition("secret_society", Set.of(), Set.of())));
     private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
+            "earned_abilities", Map.of("equip_cap", wholeNumber(0, Integer.MAX_VALUE)),
             "count_based_lives", Map.of(
                     "default_lives", wholeNumber(1, Integer.MAX_VALUE),
                     "random_min_lives", wholeNumber(1, Integer.MAX_VALUE),

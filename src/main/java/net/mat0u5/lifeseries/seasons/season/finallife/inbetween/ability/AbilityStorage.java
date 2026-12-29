@@ -3,6 +3,8 @@ package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability;
 import com.google.gson.*;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
+import net.mat0u5.lifeseries.seasons.twist.AbilityGrantState;
+import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,7 +41,9 @@ public class AbilityStorage {
 				JsonObject json = new JsonObject();
 				json.addProperty("id", ability.ability().name().toLowerCase(Locale.ROOT));
 				if (ability.getTriggerSlot() >= 0) json.addProperty("trigger_slot", ability.getTriggerSlot());
+				saveGrant(ability.grant(), json);
 				ability.saveExtraData(json);
+				if (AbilityManager.persistsCooldowns()) ability.saveCooldown(json);
 				list.add(json);
 			}
 			players.add(entry.getKey().toString(), list);
@@ -113,7 +117,28 @@ public class AbilityStorage {
 		}
 		Ability ability = type.createAbility();
 		if (json.has("trigger_slot")) ability.setTriggerSlot(json.get("trigger_slot").getAsInt());
+		loadGrant(ability.grant(), json);
+		ability.reloadHeartsChange();
 		ability.loadExtraData(json);
+		ability.loadCooldown(json);
 		return ability;
+	}
+
+	private static void saveGrant(AbilityGrantState grant, JsonObject json) {
+		if (!grant.owned()) json.addProperty("owned", false);
+		if (!grant.equipped()) json.addProperty("equipped", false);
+		if (grant.trials().isEmpty()) return;
+		JsonArray trials = new JsonArray();
+		grant.trials().forEach(source -> trials.add(source.name()));
+		json.add("trials", trials);
+	}
+
+	private static void loadGrant(AbilityGrantState grant, JsonObject json) {
+		Set<TrialSource> trials = EnumSet.noneOf(TrialSource.class);
+		if (json.has("trials")) json.getAsJsonArray("trials").forEach(source -> trials.add(TrialSource.valueOf(source.getAsString())));
+		grant.restore(
+				!json.has("owned") || json.get("owned").getAsBoolean(),
+				!json.has("equipped") || json.get("equipped").getAsBoolean(),
+				trials);
 	}
 }

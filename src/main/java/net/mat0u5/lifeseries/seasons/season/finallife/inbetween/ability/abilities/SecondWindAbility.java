@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities;
 
+import com.google.gson.JsonObject;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.registries.ParticleRegistry;
@@ -32,6 +34,16 @@ public class SecondWindAbility extends Ability {
 
 	public SecondWindAbility() {
 		super(Abilities.SECOND_WIND);
+	}
+
+	@Override
+	public void saveCooldown(JsonObject json) {
+		if (cooldown > 0) json.addProperty("cooldown_ticks", cooldown);
+	}
+
+	@Override
+	public void loadCooldown(JsonObject json) {
+		if (json.has("cooldown_ticks")) cooldown = json.get("cooldown_ticks").getAsInt();
 	}
 
 	@Override
@@ -99,6 +111,7 @@ public class SecondWindAbility extends Ability {
 		heartbeatTimer = HEARTBEAT_INTERVAL / 3; // Faster start
 		heartbeatPlayer = player;
 		((ServerLevel) player.level()).sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + player.getBbHeight() * 0.6, player.getZ(), 15, 0.5, 0.4, 0.5, 0);
+		AbilityManager.saveCooldowns();
 		SimplePackets.SECOND_WIND.sendToClient(List.of("trigger", String.valueOf(cooldown)), player);
 	}
 

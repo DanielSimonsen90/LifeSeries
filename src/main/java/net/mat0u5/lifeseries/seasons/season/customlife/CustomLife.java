@@ -9,6 +9,10 @@ import net.mat0u5.lifeseries.seasons.season.secretlife.CustomSecretTasks;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretKeeper;
 import net.mat0u5.lifeseries.seasons.season.secretlife.TaskManager;
 import net.mat0u5.lifeseries.seasons.season.Season;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SnailProtectAbility;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeapon;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeaponManager;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeBoogeymanManager;
@@ -23,15 +27,19 @@ import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
+import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.item.Item;
 
 import java.io.IOException;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Random;
 
@@ -61,6 +69,7 @@ public final class CustomLife extends Season {
     CustomLifeWinter winter;
     CustomLifeRedWinter redWinter;
     private CustomSecretTasks secretTasks;
+    CustomLifeAbilities abilities;
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
 
@@ -103,7 +112,8 @@ public final class CustomLife extends Season {
             boolean persistentOnly = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id)
                     || CustomSecretTasks.ID.equals(id) || CustomLifeSoulmates.ID.equals(id)
                     || CustomLifeFinalProgression.ID.equals(id) || CustomLifeWinter.ID.equals(id)
-                    || CustomLifeRedWinter.ID.equals(id) || CustomLifeVoting.ID.equals(id);
+                    || CustomLifeRedWinter.ID.equals(id) || CustomLifeVoting.ID.equals(id)
+                    || CustomLifeAbilities.ID.equals(id);
             if (persistentOnly && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
                 throw new IllegalArgumentException(id + " requires persistent ownership");
             }
@@ -154,6 +164,7 @@ public final class CustomLife extends Season {
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeHunger.ID), () -> new CustomLifeHunger(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeWinter.ID), () -> new CustomLifeWinter(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeRedWinter.ID), () -> new CustomLifeRedWinter(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeAbilities.ID), () -> new CustomLifeAbilities(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
@@ -248,6 +259,7 @@ public final class CustomLife extends Season {
     @Override public void initialize() {
         super.initialize();
         TaskManager.initializeForCustomLife();
+        AbilityManager.loadStoredAbilities();
         if (server != null) initializeProfile(server);
     }
 
@@ -263,6 +275,7 @@ public final class CustomLife extends Season {
             LifeSeries.seasonConfig.SECRET_SOCIETY.set(manager.isActive(CustomLifeObjectives.SOCIETY));
         }
         super.reload();
+        AbilityManager.onReload();
     }
 
     @Override public BoogeymanManager createBoogeymanManager() {
@@ -346,6 +359,7 @@ public final class CustomLife extends Season {
 
     @Override public void onPlayerJoin(ServerPlayer player) {
         super.onPlayerJoin(player);
+        AbilityManager.onPlayerJoin(player);
         if (sizeShifting != null) sizeShifting.reattach(player);
         if (secretSociety.isMember(player)) player.addTag("society_member");
         else player.removeTag("society_member");
@@ -371,6 +385,8 @@ public final class CustomLife extends Season {
         if (hunger != null) hunger.release(player);
         if (voting != null) voting.releaseGlow(player);
         super.onPlayerDisconnect(player);
+        ThrownWeapon.returnWeapons(player);
+        AbilityManager.onPlayerDisconnect(player);
         if (snailBinding != null) snailBinding.onDisconnect(player);
     }
 
@@ -393,11 +409,13 @@ public final class CustomLife extends Season {
 
     @Override public EventResult onPrePlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         if (soulmateBinding != null && soulmateBinding.deniesDamage(player, source)) return EventResult.DENY;
+        if (AbilityManager.preventDamage(player, source, amount)) return EventResult.DENY;
         return super.onPrePlayerDamage(player, source, amount);
     }
 
     @Override public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
+        AbilityManager.onPlayerDamage(player, source, amount);
         if (soulmateBinding != null) soulmateBinding.damage(player, source, amount);
     }
 
@@ -407,9 +425,59 @@ public final class CustomLife extends Season {
     }
 
     @Override public void onPlayerDeath(ServerPlayer player, DamageSource source) {
+        SnailProtectAbility.onPlayerDeath(player);
         super.onPlayerDeath(player, source);
         if (soulmateBinding != null) soulmateBinding.death(player, source);
         if (voting != null) voting.death(player);
+    }
+
+    @Override public void onAttackEntity(ServerPlayer player, Level level, Entity entity) {
+        super.onAttackEntity(player, level, entity);
+        AbilityManager.onAttackEntity(player, entity);
+    }
+
+    @Override public void preSubIn(ServerPlayer player) {
+        super.preSubIn(player);
+        AbilityManager.preSubIn(player);
+    }
+
+    @Override public void postSubIn(ServerPlayer player) {
+        super.postSubIn(player);
+        AbilityManager.postSubIn(player);
+    }
+
+    @Override public void tick(MinecraftServer server) {
+        super.tick(server);
+
+        if (!abilitiesBound()) return;
+        ThrownWeaponManager.onTick();
+        AbilityManager.tick();
+    }
+
+    @Override public void switchOutOfSeason(Seasons changedTo) {
+        super.switchOutOfSeason(changedTo);
+        ThrownWeapon.returnAllWeapons();
+        ThrownWeaponManager.removeAllThrowableWeaponNBTs();
+    }
+
+    public boolean abilitiesBound() {
+        return abilities != null;
+    }
+
+    public boolean abilitiesUsable() {
+        return abilities != null && abilities.usable();
+    }
+
+    /** Zero means unlimited. */
+    public int abilityEquipCap() {
+        CustomLifeProfile desired = currentProfile();
+        return desired == null ? 0 : number(desired, CustomLifeAbilities.ID, "equip_cap", 0);
+    }
+
+    private static Runnable endDisabledTrials(CustomLifeProfile desired) {
+        var sources = EnumSet.of(TrialSource.TRIVIA_BOT);
+        if (hasSecretTasks(desired)) sources.add(TrialSource.SECRET_TASK);
+        return AbilityManager.retainTrialSources(sources);
     }
 
     @Override public String getTeamForPlayer(ServerPlayer player) {
@@ -513,6 +581,7 @@ public final class CustomLife extends Season {
 
     public void startComposition() {
         rotation.apply(CustomLifeObjectives.effectiveProfile(profile), rotationLimit(profile));
+        endDisabledTrials(profile);
     }
 
     public CustomLifeProfile prepareRecovery(MinecraftServer server, Session session) throws IOException {
@@ -575,8 +644,10 @@ public final class CustomLife extends Season {
         }
         Runnable rollback = rotation.apply(effectiveProfile(candidate), rotationLimit(candidate));
         profile = candidate;
+        Runnable restoreTrials = endDisabledTrials(candidate);
         return () -> {
             rollback.run();
+            restoreTrials.run();
             profile = previous;
         };
     }

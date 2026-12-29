@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.client.events;
 
+import net.mat0u5.lifeseries.client.features.abilities.AbilitiesClient;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.utils.ClientSeasonChanger;
 import net.mat0u5.lifeseries.client.LifeSeriesClient;
@@ -196,7 +197,7 @@ public class ClientEvents {
     }
 
     public static void spawnInvisibilityParticles(Minecraft client) {
-        if (!LifeSeriesClient.powerInvisParticles || LifeSeries.isSeason(Seasons.FINAL_LIFE)) return;
+        if (!LifeSeriesClient.powerInvisParticles || AbilitiesClient.seasonHasAbilities()) return;
         if (client.level == null) return;
         //? if <= 1.20.3 {
         /*if (client.level.random.nextInt(30) != 0) return;

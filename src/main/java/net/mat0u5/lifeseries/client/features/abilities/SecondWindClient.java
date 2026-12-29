@@ -148,7 +148,7 @@ public class SecondWindClient {
 	public static void renderHeartBorders(GuiGraphicsExtractor graphics, float maxHealth) {
 		int count = heartCount;
 		heartCount = 0;
-		if (count == 0 || !LifeSeries.isSeason(Seasons.FINAL_LIFE)) return;
+		if (count == 0 || !AbilitiesClient.seasonHasAbilities()) return;
 		long now = timeSinceStart();
 		update(now);
 		if (effectStart >= 0) {
