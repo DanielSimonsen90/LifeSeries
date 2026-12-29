@@ -399,9 +399,16 @@ final class CustomLifeAbilitiesProbe {
         selection.put("count_based_lives", TwistOwnership.PERSISTENT);
         selection.put(ID, TwistOwnership.PERSISTENT);
         selection.put(SECRET_TASKS, secretTasks ? TwistOwnership.PERSISTENT : TwistOwnership.DISABLED);
+        selection.put("trivia_bot", TwistOwnership.PERSISTENT);
+
+        var noVisits = Map.<String, CustomLifeProfile.SettingValue>of(
+                "scheduled", new CustomLifeProfile.Flag(false),
+                "nighttime", new CustomLifeProfile.Flag(false));
         return new CustomLifeProfile(1, "abilities-probe", new TwistSelection(selection),
                 new CustomLifeProfile.Rotation(false, 0),
-                Map.of(ID, Map.of("equip_cap", new CustomLifeProfile.WholeNumber(equipCap))));
+                Map.of(
+                        ID, Map.of("equip_cap", new CustomLifeProfile.WholeNumber(equipCap)),
+                        "trivia_bot", noVisits));
     }
 
     private static int heartsOf(Abilities ability) {

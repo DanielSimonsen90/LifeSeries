@@ -4,6 +4,7 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaHandler;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaPath;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTriviaBots;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.lifeseries.utils.world.AnimationUtils;
@@ -79,7 +80,10 @@ public class TriviaBotPathfinding {
                 AnimationUtils.spawnTeleportParticles(level, bot.position());
                 AnimationUtils.spawnTeleportParticles(level, OtherUtils.getCenter(tpTo));
                 bot.serverData.despawn();
-                TriviaBot newBot = TriviaWildcard.spawnBotFor(boundPlayer, tpTo);
+                var customBots = CustomLifeTriviaBots.current();
+                TriviaBot newBot = customBots == null
+                        ? TriviaWildcard.spawnBotFor(boundPlayer, tpTo)
+                        : customBots.spawn(boundPlayer, tpTo);
                 if (newBot != null) newBot.triviaHandler.copyTimers(bot.triviaHandler);
                 return newBot;
             }

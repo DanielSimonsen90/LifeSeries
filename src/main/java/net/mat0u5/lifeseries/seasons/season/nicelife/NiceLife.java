@@ -180,11 +180,7 @@ public class NiceLife extends Season {
         }
 
         if (triviaCannotStartFor.isSmallerThan(Time.zero())) {
-            //? if <= 1.21.9 {
-            /*int percentage = overworld.getGameRules().getInt(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
-             *///?} else {
-            int percentage = overworld.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
-            //?}
+            int percentage = sleepingPercentage();
             if (isMidnight() && currentSession.statusStarted() && areEnoughSleeping(percentage, nonSleepingPlayers)) {
                 if (!NiceLifeTriviaManager.triviaInProgress) {
                     List<ServerPlayer> triviaPlayers = new ArrayList<>();
@@ -260,6 +256,16 @@ public class NiceLife extends Season {
     }
 
     public static int forceSleepTicks = 0;
+    public static int sleepingPercentage() {
+        ServerLevel overworld = server.overworld();
+        //? if <= 1.21.9 {
+        /*int percentage = overworld.getGameRules().getInt(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+         *///?} else {
+        int percentage = overworld.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+        //?}
+        return percentage;
+    }
+
     public static boolean areEnoughSleeping(int percentage, List<String> nonSleepingPlayers) {
         List<ServerPlayer> players = LifeSeries.livesManager.getAlivePlayers();
         int allPlayers = 0;
@@ -328,7 +334,7 @@ public class NiceLife extends Season {
         return !assignedPlayers.isEmpty() && nonRedPlayers.isEmpty();
     }
 
-    public void sleepThroughNight() {
+    public static void skipNight() {
         if (server == null) return;
         ServerLevel overworld = server.overworld();
         //? if <= 1.21.11 {
@@ -339,11 +345,16 @@ public class NiceLife extends Season {
         overworld.clockManager().setTotalTicks(overworld.registryAccess().getOrThrow(WorldClocks.OVERWORLD), newTime - newTime % 24000L);
         //?}
         wakeUpAllPlayers();
+    }
+
+    public void sleepThroughNight() {
+        if (server == null) return;
+        skipNight();
         playedMidnightChimes = false;
         NiceLifeTriviaManager.endTrivia();
     }
 
-    public void wakeUpAllPlayers() {
+    public static void wakeUpAllPlayers() {
         if (server == null) return;
         ServerLevel overworld = server.overworld();
         if (overworld instanceof ServerLevelAccessor accessor) {
@@ -377,7 +388,7 @@ public class NiceLife extends Season {
         wakeUpAllPlayers();
     }
 
-    public boolean isMidnight() {
+    public static boolean isMidnight() {
         return isTimeBetween(18000, 20000);
     }
 
@@ -385,7 +396,7 @@ public class NiceLife extends Season {
         return isTimeBetween(13000, 20000);
     }
 
-    public boolean isTimeBetween(int minTime, int maxTime) {
+    public static boolean isTimeBetween(int minTime, int maxTime) {
         if (server == null) return false;
         //? if <= 1.21.11 {
         /*long dayTime = server.overworld().getDayTime() % 24000L;

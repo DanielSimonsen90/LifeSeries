@@ -18,6 +18,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilitie
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeaponManager;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTriviaBots;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.FinalLifeBoogeymanManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
@@ -184,6 +185,9 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             }
             else if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
                 InBetweenTriviaManager.handleAnswer(player, payload.number());
+            }
+            else if (CustomLifeTriviaBots.current() != null) {
+                CustomLifeTriviaBots.current().handleAnswer(player, payload.number());
             }
             else {
                 TriviaWildcard.handleAnswer(player, payload.number());

@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.seasons.season.customlife;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.config.SeasonConfig;
+import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
 import net.mat0u5.lifeseries.seasons.boogeyman.BoogeymanManager;
 import net.mat0u5.lifeseries.seasons.secretsociety.SecretSociety;
 import net.mat0u5.lifeseries.seasons.season.secretlife.CustomSecretTasks;
@@ -50,6 +51,7 @@ public final class CustomLife extends Season {
     public static final String TIME_LIVES = "time_based_lives";
     public static final String TIME_DILATION = "time_dilation";
     private static final long DEFAULT_ROTATION_TICKS = 5 * 60 * 20L;
+    private static final int DEFAULT_TRIAL_PERCENT = 10;
 
     private final LivesManager countLives = livesManager;
     private final CustomTimeLivesManager timeLives = new CustomTimeLivesManager();
@@ -70,6 +72,8 @@ public final class CustomLife extends Season {
     CustomLifeRedWinter redWinter;
     private CustomSecretTasks secretTasks;
     CustomLifeAbilities abilities;
+    CustomLifeTrivia trivia;
+    final CustomLifeTriviaBots triviaBots = new CustomLifeTriviaBots();
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
 
@@ -129,7 +133,8 @@ public final class CustomLife extends Season {
                     && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)
                     && !CustomLifeTraders.ID.equals(id) && !CustomLifeSizeShifting.ID.equals(id)
                     && !SponsorGames.CUSTOM_ID.equals(id) && !CustomLifeSnails.ID.equals(id)
-                    && !CallbackRotation.ID.equals(id) && !CustomLifeHunger.ID.equals(id) && !CustomLifeMobSwap.ID.equals(id)) {
+                    && !CallbackRotation.ID.equals(id) && !CustomLifeHunger.ID.equals(id) && !CustomLifeMobSwap.ID.equals(id)
+                    && !CustomLifeTrivia.ID.equals(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
@@ -165,6 +170,7 @@ public final class CustomLife extends Season {
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeWinter.ID), () -> new CustomLifeWinter(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeRedWinter.ID), () -> new CustomLifeRedWinter(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeAbilities.ID), () -> new CustomLifeAbilities(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeTrivia.ID), () -> new CustomLifeTrivia(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
@@ -427,6 +433,7 @@ public final class CustomLife extends Season {
     @Override public void onPlayerDeath(ServerPlayer player, DamageSource source) {
         SnailProtectAbility.onPlayerDeath(player);
         super.onPlayerDeath(player, source);
+        WildLifeTriviaHandler.removeCursesOnDeath(player);
         if (soulmateBinding != null) soulmateBinding.death(player, source);
         if (voting != null) voting.death(player);
     }
@@ -448,6 +455,7 @@ public final class CustomLife extends Season {
 
     @Override public void tick(MinecraftServer server) {
         super.tick(server);
+        WildLifeTriviaHandler.tickSliding();
 
         if (!abilitiesBound()) return;
         ThrownWeaponManager.onTick();
@@ -474,8 +482,43 @@ public final class CustomLife extends Season {
         return desired == null ? 0 : number(desired, CustomLifeAbilities.ID, "equip_cap", 0);
     }
 
+    boolean triviaFlag(String name) {
+        var desired = currentProfile();
+        if (desired == null) return false;
+        var settings = desired.settings().getOrDefault(CustomLifeTrivia.ID, Map.of());
+        return !(settings.get(name) instanceof CustomLifeProfile.Flag flag) || flag.value();
+    }
+
+    int triviaTrialPercent() {
+        var desired = currentProfile();
+        return desired == null ? 0 : number(desired, CustomLifeTrivia.ID, "trial_percent", DEFAULT_TRIAL_PERCENT);
+    }
+
+    boolean abilitiesConfigured() {
+        var desired = currentProfile();
+        return desired != null
+                && desired.selection().ownership().get(CustomLifeAbilities.ID) == TwistOwnership.PERSISTENT;
+    }
+
+    public void rollSecretTaskTrial(ServerPlayer player) {
+        if (!abilitiesConfigured()) return;
+        int percent = number(currentProfile(), CustomSecretTasks.ID, "trial_percent", DEFAULT_TRIAL_PERCENT);
+        AbilityManager.rollTrial(player, TrialSource.SECRET_TASK, percent);
+    }
+
+    /** True while the nighttime Trivia Bot decides when the night ends. */
+    public boolean triviaOwnsNight() {
+        return trivia != null && trivia.ownsNight();
+    }
+
+    public void finishTrivia() {
+        triviaBots.finishSession();
+    }
+
     private static Runnable endDisabledTrials(CustomLifeProfile desired) {
-        var sources = EnumSet.of(TrialSource.TRIVIA_BOT);
+        var sources = EnumSet.noneOf(TrialSource.class);
+        var triviaMode = desired.selection().ownership().getOrDefault(CustomLifeTrivia.ID, TwistOwnership.DISABLED);
+        if (triviaMode != TwistOwnership.DISABLED) sources.add(TrialSource.TRIVIA_BOT);
         if (hasSecretTasks(desired)) sources.add(TrialSource.SECRET_TASK);
         return AbilityManager.retainTrialSources(sources);
     }

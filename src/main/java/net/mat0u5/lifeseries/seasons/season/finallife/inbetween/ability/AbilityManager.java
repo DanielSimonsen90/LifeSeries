@@ -292,6 +292,18 @@ public class AbilityManager {
 		return true;
 	}
 
+	/** Rolls the chance for a trial of a random ability the player does not already hold. */
+	public static void rollTrial(ServerPlayer player, TrialSource source, int percent) {
+		if (player.getRandom().nextInt(100) >= percent) return;
+		List<Abilities> available = Arrays
+				.stream(Abilities.values())
+				.filter(ability -> ability != Abilities.EMPTY && ability != Abilities.SUMMON)
+				.filter(ability -> ability.isEnabled() && getStoredAbility(player, ability) == null)
+				.toList();
+		if (available.isEmpty()) return;
+		grantTrial(player, available.get(player.getRandom().nextInt(available.size())), source);
+	}
+
 	public static void endTrials(ServerPlayer player, TrialSource source) {
 		endTrials(getOwner(player), source);
 	}
