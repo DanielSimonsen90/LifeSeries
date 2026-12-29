@@ -8,12 +8,15 @@ import net.mat0u5.lifeseries.seasons.secretsociety.SecretSociety;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeConfig;
+import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeBoogeymanManager;
+import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeSecretSociety;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
 import net.mat0u5.lifeseries.seasons.session.Session;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
+import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,14 +67,22 @@ public final class CustomLife extends Season {
         }
         candidate.selection().ownership().forEach((id, mode) -> {
             boolean objective = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id);
-            if (objective && mode != TwistOwnership.DISABLED && (!count || mode != TwistOwnership.PERSISTENT)) {
-                throw new IllegalArgumentException(id + " requires persistent Count-Based Lives");
+            if (objective && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
+                throw new IllegalArgumentException(id + " requires persistent ownership");
             }
             if (mode != TwistOwnership.DISABLED && !objective
                     && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
+        var starts = candidate.settings().getOrDefault(COUNT_LIVES, Map.of());
+        if (starts.containsKey("random_min_lives") || starts.containsKey("random_max_lives")) {
+            int min = number(candidate, COUNT_LIVES, "random_min_lives", 0);
+            int max = number(candidate, COUNT_LIVES, "random_max_lives", 0);
+            if (min == 0 || max < min) {
+                throw new IllegalArgumentException("Starting life randomization requires a valid minimum and maximum");
+            }
+        }
         CustomLifeObjectives.effectiveProfile(candidate);
     }
 
@@ -114,18 +125,34 @@ public final class CustomLife extends Season {
 
     @Override
     public Integer getDefaultLives() {
-        CustomLifeProfile desired = profile;
-        if (desired == null) {
-            if (server == null) return null;
-            try {
-                desired = readProfile(server);
-            } catch (IOException | RuntimeException unavailable) {
-                return null;
-            }
-        }
+        CustomLifeProfile desired = currentProfile();
+        if (desired == null) return null;
         return usesTime(desired)
                 ? number(desired, TIME_LIVES, "time_default", LimitedLifeConfig.get().TIME_DEFAULT.get())
                 : number(desired, COUNT_LIVES, "default_lives", LifeSeries.seasonConfig.DEFAULT_LIVES.get());
+    }
+
+    @Override public void assignDefaultLives(ServerPlayer player) {
+        CustomLifeProfile desired = currentProfile();
+        if (desired != null && !usesTime(desired)) {
+            int min = number(desired, COUNT_LIVES, "random_min_lives", 0);
+            if (min > 0) {
+                int max = number(desired, COUNT_LIVES, "random_max_lives", min);
+                ((IPlayer) player).ls$setLives((int) rnd.nextLong(min, (long) max + 1));
+                return;
+            }
+        }
+        super.assignDefaultLives(player);
+    }
+
+    private CustomLifeProfile currentProfile() {
+        if (profile != null) return profile;
+        if (server == null) return null;
+        try {
+            return readProfile(server);
+        } catch (IOException | RuntimeException unavailable) {
+            return null;
+        }
     }
 
     private static boolean usesTime(CustomLifeProfile desired) {
@@ -145,6 +172,10 @@ public final class CustomLife extends Season {
         if (livesManager == selected) return;
         livesManager = selected;
         LifeSeries.livesManager = selected;
+        boogeymanManager = selected == timeLives ? createTimeBoogeymanManager() : createBoogeymanManager();
+        secretSociety = selected == timeLives ? createTimeSecretSociety() : createSecretSociety();
+        boogeymanManager.onReload();
+        secretSociety.onReload();
         selected.createScoreboards();
         selected.reload();
         reloadAllPlayerTeams();
@@ -171,26 +202,66 @@ public final class CustomLife extends Season {
             }
 
             @Override public void onPlayerFinishJoining(ServerPlayer player) {
-                var curse = getBoogeyman(player);
-                player.removeTag("boogeyman");
-                player.removeTag("boogeyman_failed");
-                player.removeTag("boogeyman_cured");
-                if (curse != null) {
-                    player.addTag("boogeyman");
-                    if (curse.failed) player.addTag("boogeyman_failed");
-                    if (curse.cured) player.addTag("boogeyman_cured");
-                }
+                restoreBoogeymanTags(this, player);
             }
         };
+    }
+
+    private BoogeymanManager createTimeBoogeymanManager() {
+        return new LimitedLifeBoogeymanManager() {
+            @Override public void tick() {
+                if (LifeSeries.currentSession.statusStarted()) super.tick();
+            }
+
+            @Override public void onPlayerFinishJoining(ServerPlayer player) {
+                restoreBoogeymanTags(this, player);
+            }
+
+            @Override protected Integer offlineScore(String player) {
+                return timeLives.getScoreLives(player);
+            }
+
+            @Override protected void setOfflineScore(String player, int score) {
+                timeLives.setScore(player, score);
+            }
+        };
+    }
+
+    private static void restoreBoogeymanTags(BoogeymanManager manager, ServerPlayer player) {
+        var curse = manager.getBoogeyman(player);
+        player.removeTag("boogeyman");
+        player.removeTag("boogeyman_failed");
+        player.removeTag("boogeyman_cured");
+        if (curse != null) {
+            player.addTag("boogeyman");
+            if (curse.failed) player.addTag("boogeyman_failed");
+            if (curse.cured) player.addTag("boogeyman_cured");
+        }
+    }
+
+    private SecretSociety createTimeSecretSociety() {
+        return new LimitedLifeSecretSociety() {
+            @Override protected void scheduleIntroduction(int ticks, Runnable action) {
+                scheduleSocietyIntroduction(ticks, action);
+            }
+
+            @Override public void tick() {
+                if (LifeSeries.currentSession.statusStarted()) super.tick();
+            }
+        };
+    }
+
+    private void scheduleSocietyIntroduction(int ticks, Runnable action) {
+        if (societyContext != null && societyContext.valid()) {
+            owner.getTwistRuntime().scheduler().schedule(societyContext, ticks, action);
+        }
     }
 
     @Override public SecretSociety createSecretSociety() {
         return new SecretSociety() {
             @Override
             protected void scheduleIntroduction(int ticks, Runnable action) {
-                if (societyContext != null && societyContext.valid()) {
-                    owner.getTwistRuntime().scheduler().schedule(societyContext, ticks, action);
-                }
+                scheduleSocietyIntroduction(ticks, action);
             }
 
             @Override public void tick() {
@@ -225,6 +296,18 @@ public final class CustomLife extends Season {
     @Override protected int killLifeDelta() {
         return profile != null && usesTime(profile)
                 ? number(profile, TIME_LIVES, "time_kill", LimitedLifeConfig.get().TIME_KILL.get()) : 1;
+    }
+
+    @Override protected int boogeymanDeathLifeDelta() {
+        return profile != null && usesTime(profile)
+                ? number(profile, TIME_LIVES, "time_death_boogeyman", LimitedLifeConfig.get().TIME_DEATH_BOOGEYMAN.get())
+                : super.boogeymanDeathLifeDelta();
+    }
+
+    @Override protected int boogeymanKillLifeDelta() {
+        return profile != null && usesTime(profile)
+                ? number(profile, TIME_LIVES, "time_kill_boogeyman", LimitedLifeConfig.get().TIME_KILL_BOOGEYMAN.get())
+                : super.boogeymanKillLifeDelta();
     }
 
     public void startComposition() {

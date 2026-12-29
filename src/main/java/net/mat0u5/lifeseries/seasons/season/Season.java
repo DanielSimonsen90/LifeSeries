@@ -632,6 +632,7 @@ public abstract class Season {
         SessionTranscript.onPlayerDeath(player, source);
         ServerPlayer killer = creditedKiller(player, source, soulmateKill);
         boolean killedByPlayer = killer != null;
+        boolean boogeymanKill = killedByPlayer && boogeymanManager.isBoogeymanThatCanBeCured(killer, player);
         if (killedByPlayer) onPlayerKilledByPlayer(player, killer);
         if (!killedByPlayer) {
             onPlayerDiedNaturally(player, source);
@@ -639,7 +640,7 @@ public abstract class Season {
         DatapackIntegration.EVENT_PLAYER_DEATH.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
         if (!DatapackIntegration.EVENT_PLAYER_DEATH.isCanceled() && livesManager.canChangeLives(player) && ((IPlayer) player).ls$hasAssignedLives()) {
             if (killedByPlayer || !livesManager.LIVES_LOSE_KILLS_ONLY.get()) {
-                ((IPlayer) player).ls$addLives(deathLifeDelta());
+                ((IPlayer) player).ls$addLives(boogeymanKill ? boogeymanDeathLifeDelta() : deathLifeDelta());
             }
         }
     }
@@ -647,6 +648,10 @@ public abstract class Season {
     protected int deathLifeDelta() { return -1; }
 
     protected int killLifeDelta() { return 1; }
+
+    protected int boogeymanDeathLifeDelta() { return deathLifeDelta(); }
+
+    protected int boogeymanKillLifeDelta() { return 0; }
 
     public EventResult onPlayerPreDeath(ServerPlayer player, DamageSource source) {
         return EventResult.PASS;
@@ -710,8 +715,18 @@ public abstract class Season {
         killer.awardKillScore(victim, killer.damageSources().playerAttack(killer));
         //?}
 
-        if (livesManager.LIVES_LOSE_KILLS_ONLY.get() && livesManager.canChangeLives(victim)) {
-            ((IPlayer) victim).ls$addLives(deathLifeDelta());
+        if (isBoogeyCure && boogeymanKillLifeDelta() != 0 && !DatapackIntegration.EVENT_CLAIM_KILL.isCanceled()
+                && canGainLifeFromKill(killer, victim)) {
+            ((IPlayer) killer).ls$addLives(boogeymanKillLifeDelta());
+        }
+
+        if (livesManager.canChangeLives(victim)) {
+            if (livesManager.LIVES_LOSE_KILLS_ONLY.get()) {
+                ((IPlayer) victim).ls$addLives(isBoogeyCure ? boogeymanDeathLifeDelta() : deathLifeDelta());
+            } else if (isBoogeyCure && boogeymanDeathLifeDelta() != deathLifeDelta()
+                    && !DatapackIntegration.EVENT_PLAYER_DEATH.isCanceled()) {
+                ((IPlayer) victim).ls$addLives(boogeymanDeathLifeDelta() - deathLifeDelta());
+            }
         }
     }
 
@@ -800,8 +815,14 @@ public abstract class Season {
         SessionTranscript.onPlayerKilledByPlayer(victim, killer);
 
         DatapackIntegration.EVENT_PLAYER_PVP_KILLED.trigger(eventMacros);
-        if (!DatapackIntegration.EVENT_PLAYER_PVP_KILLED.isCanceled() && !isBoogeyCure && isAllowedToAttack && canGainLifeFromKill(killer, victim)) {
-            tryKillLifeGain(killer, victim);
+        if (!DatapackIntegration.EVENT_PLAYER_PVP_KILLED.isCanceled()) {
+            if (isBoogeyCure) {
+                if (boogeymanKillLifeDelta() != 0 && canGainLifeFromKill(killer, victim)) {
+                    ((IPlayer) killer).ls$addLives(boogeymanKillLifeDelta());
+                }
+            } else if (isAllowedToAttack && canGainLifeFromKill(killer, victim)) {
+                tryKillLifeGain(killer, victim);
+            }
         }
     }
 

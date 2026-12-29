@@ -25,15 +25,20 @@ public final class CustomLifeProfileConfig {
             "count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives")),
             "time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives")),
             "time_dilation", new TwistDefinition("time_dilation", Set.of(), Set.of()),
-            "boogeyman", new TwistDefinition("boogeyman", Set.of("count_based_lives"), Set.of()),
-            "secret_society", new TwistDefinition("secret_society", Set.of("count_based_lives"), Set.of()));
+            "boogeyman", new TwistDefinition("boogeyman", Set.of(), Set.of()),
+            "secret_society", new TwistDefinition("secret_society", Set.of(), Set.of()));
     private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
-            "count_based_lives", Map.of("default_lives", wholeNumber(1, Integer.MAX_VALUE)),
+            "count_based_lives", Map.of(
+                    "default_lives", wholeNumber(1, Integer.MAX_VALUE),
+                    "random_min_lives", wholeNumber(1, Integer.MAX_VALUE),
+                    "random_max_lives", wholeNumber(1, Integer.MAX_VALUE)),
             "time_based_lives", Map.of(
                     "time_default", wholeNumber(1, Integer.MAX_VALUE),
                     "tick_offline_players", new SettingRule(Flag.class, value -> true, "boolean"),
                     "time_death", wholeNumber(-Integer.MAX_VALUE, 0),
-                    "time_kill", wholeNumber(0, Integer.MAX_VALUE)),
+                    "time_kill", wholeNumber(0, Integer.MAX_VALUE),
+                    "time_death_boogeyman", wholeNumber(-Integer.MAX_VALUE, 0),
+                    "time_kill_boogeyman", wholeNumber(0, Integer.MAX_VALUE)),
             "boogeyman", Map.of(
                     "activation_mode", textChoice("exclusive", "combined", "executor_choice"),
                     "choice", textChoice("boogeyman", "secret_society")));

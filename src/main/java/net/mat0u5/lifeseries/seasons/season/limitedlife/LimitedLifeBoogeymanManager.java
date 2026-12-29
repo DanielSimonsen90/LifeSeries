@@ -33,20 +33,28 @@ public class LimitedLifeBoogeymanManager extends BoogeymanManager {
             if (!boogeyman.cured && !boogeyman.failed) {
                 ServerPlayer player = PlayerUtils.getPlayer(boogeyman.uuid);
                 if (player == null) {
-                    Integer currentLives = ScoreboardUtils.getScore(boogeyman.name, LivesManager.SCOREBOARD_NAME);
+                    Integer currentLives = offlineScore(boogeyman.name);
                     if (currentLives == null) continue;
                     if (currentLives <= LimitedLifeLivesManager.RED_TIME.get()) continue;
                     Integer setLives = LimitedLife.getNextLivesColorLives(currentLives);
                     if (BOOGEYMAN_ANNOUNCE_OUTCOME.get()) {
                         PlayerUtils.broadcastMessage(ModifiableText.BOOGEYMAN_FAIL.get(boogeyman.name, livesManager.getFormattedLives(setLives)));
                     }
-                    if (!livesManager.LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(boogeyman.name, LivesManager.SCOREBOARD_NAME, setLives);
+                    if (!livesManager.LIVES_SYSTEM_DISABLED.get()) setOfflineScore(boogeyman.name, setLives);
                     continue;
                 }
                 playerFailBoogeyman(player, true);
             }
         }
     }
+    protected Integer offlineScore(String player) {
+        return ScoreboardUtils.getScore(player, LivesManager.SCOREBOARD_NAME);
+    }
+
+    protected void setOfflineScore(String player, int score) {
+        ScoreboardUtils.setScore(player, LivesManager.SCOREBOARD_NAME, score);
+    }
+
     @Override
     public boolean playerFailBoogeyman(ServerPlayer player, boolean sendMessage) {
         if (!BOOGEYMAN_ENABLED.get()) return false;

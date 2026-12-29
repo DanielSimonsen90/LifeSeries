@@ -2,6 +2,9 @@ package net.mat0u5.lifeseries.events;
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
+import net.mat0u5.lifeseries.seasons.boogeyman.Boogeyman;
+import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeBoogeymanManager;
+import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeSecretSociety;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeLivesManager;
 import net.mat0u5.lifeseries.seasons.util.SeasonChanger;
@@ -12,6 +15,7 @@ import net.minecraft.server.MinecraftServer;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 final class CustomLifeObjectiveTimeProbe {
     static void start(MinecraftServer server) {
@@ -21,7 +25,7 @@ final class CustomLifeObjectiveTimeProbe {
             var session = LifeSeries.currentSession;
             var saved = profiles.read();
             if (session.statusPaused() && saved.orElseThrow().profile().id().equals("time-probe")) {
-                check(session.getTwistRuntime().manager().activeIds().equals(Set.of("time_based_lives")),
+                check(session.getTwistRuntime().manager().activeIds().equals(Set.of("time_based_lives", "boogeyman", "secret_society")),
                         "time provider recovered separately");
                 check(LifeSeries.livesManager.getScoreLives("ProbeOffline") == 119, "time score recovered");
                 check(LifeSeries.currentSeason.getDefaultLives() == 120, "starting seconds recovered");
@@ -32,7 +36,13 @@ final class CustomLifeObjectiveTimeProbe {
                     check(session.statusPaused(), "queued pause starts");
                     TaskScheduler.schedulePriorityTask(32, () -> run(server, () -> {
                         check(session.statusStarted(), "queued pause resumes automatically");
+                        int green = LimitedLifeLivesManager.DEFAULT_TIME.get();
+                        LifeSeries.livesManager.setScore("ProbeTimeCurse", green + 1);
+                        LifeSeries.currentSeason.boogeymanManager.boogeymen.add(
+                                new Boogeyman(UUID.randomUUID(), "ProbeTimeCurse"));
                         session.sessionEnd();
+                        check(LifeSeries.livesManager.getScoreLives("ProbeTimeCurse") == green,
+                                "offline Boogeyman punishment drops time to next color");
                         verifyLimitedLife();
                         System.out.println("CUSTOM_LIFE_TIME_RECOVERED");
                         server.halt(false);
@@ -47,12 +57,18 @@ final class CustomLifeObjectiveTimeProbe {
                 check(LifeSeries.seasonConfig.SECRET_SOCIETY.get(), "Society stays enabled after reload");
                 session.sessionEnd();
                 stage(server, saved.orElseThrow().revision(), new CustomLifeProfile(1, "time-probe",
-                        new TwistSelection(Map.of("time_based_lives", TwistOwnership.PERSISTENT)),
+                        new TwistSelection(Map.of("time_based_lives", TwistOwnership.PERSISTENT,
+                                "boogeyman", TwistOwnership.PERSISTENT, "secret_society", TwistOwnership.PERSISTENT)),
                         new CustomLifeProfile.Rotation(false, 0), Map.of("time_based_lives", Map.of(
                                 "time_default", new CustomLifeProfile.WholeNumber(120),
-                                "tick_offline_players", new CustomLifeProfile.Flag(true)))));
+                                "tick_offline_players", new CustomLifeProfile.Flag(true)),
+                                "boogeyman", Map.of("activation_mode", new CustomLifeProfile.Text("combined")))));
                 LifeSeries.seasonConfig.SESSION_START_COUNTDOWN.set(false);
                 check(session.sessionStart(), "time session starts");
+                check(LifeSeries.currentSeason.boogeymanManager instanceof LimitedLifeBoogeymanManager,
+                        "time Boogeyman rules selected");
+                check(LifeSeries.currentSeason.secretSociety instanceof LimitedLifeSecretSociety,
+                        "time Society rules selected");
                 check(LifeSeries.livesManager.getScoreLives("ProbeOffline") == null, "count scores not reused as seconds");
                 LifeSeries.livesManager.setScore("ProbeOffline", 120);
                 TaskScheduler.schedulePriorityTask(3, () -> run(server, () -> {
@@ -93,6 +109,7 @@ final class CustomLifeObjectiveTimeProbe {
     private static void verifyLimitedLife() {
         SeasonChanger.initializeSeason(Seasons.LIMITED_LIFE);
         var presetLives = (LimitedLifeLivesManager) LifeSeries.livesManager;
+        check(presetLives.getScoreLives("ProbeTimeCurse") == null, "time punishment left preset scoreboard alone");
         check(presetLives.getScoreLives("ProbeOffline") == 4, "preset keeps its existing scoreboard");
         presetLives.setScore("PresetOffline", 7201);
         check(presetLives.chargeSecond() && !presetLives.chargeSecond(), "Limited Life keeps its tick cadence");

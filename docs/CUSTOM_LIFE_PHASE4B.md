@@ -1,6 +1,10 @@
 # Custom Life runtime verification
 
-Custom Life can run persistent Count-Based Lives or Time-Based Lives and persistent or rotating Time Dilation. Count profiles can also enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
+Custom Life can run persistent Count-Based Lives or Time-Based Lives and persistent or rotating Time Dilation. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
+
+## Count-Based Lives
+
+Use `setting.count_based_lives.default_lives` for a fixed starting value. To roll from an inclusive range, set both `setting.count_based_lives.random_min_lives` and `setting.count_based_lives.random_max_lives`. A roll occurs when a player needs a starting score. Applying a different range leaves existing scores in place.
 
 ## Time-Based Lives
 
@@ -8,7 +12,9 @@ Set `ownership.time_based_lives=PERSISTENT` in place of Count-Based Lives. The s
 
 ## Objectives
 
-Set `ownership.boogeyman=PERSISTENT` and/or `ownership.secret_society=PERSISTENT` with Count-Based Lives. Both use the objective start minutes from the Custom Life season config and advance on active session time.
+Set `ownership.boogeyman=PERSISTENT` and/or `ownership.secret_society=PERSISTENT` with either lives system. Both use the objective start minutes from the Custom Life season config and advance on active session time.
+
+Time-Based Lives uses the Limited Life color-tier punishment for both objectives. Boogeyman cure kills use `setting.time_based_lives.time_death_boogeyman` and `setting.time_based_lives.time_kill_boogeyman` in seconds, with Limited Life defaults when omitted.
 
 - `setting.boogeyman.activation_mode=combined` schedules every enabled objective.
 - `setting.boogeyman.activation_mode=exclusive` schedules one objective. When both are enabled, `setting.boogeyman.choice=boogeyman` or `secret_society` selects which one. Boogeyman is the default in that case.
@@ -18,8 +24,8 @@ Set `ownership.boogeyman=PERSISTENT` and/or `ownership.secret_society=PERSISTENT
 
 | Area | Work to verify |
 | --- | --- |
-| Lives and progression | Bind randomized count starts and Final Life progression. Compare Custom Life death penalties, kill rewards and gifts against their preset equivalents. |
-| Social mechanics | Bind Soulmate Bond, standalone Secret Tasks and Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including Combined mode and time-score consequences. |
+| Lives and progression | Bind Final Life progression. Compare Custom Life death penalties, kill rewards and gifts against their preset equivalents. |
+| Social mechanics | Bind Soulmate Bond, standalone Secret Tasks and Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including reward and penalty application for online players. |
 | Wildcards and extras | Bind Size Shifting, Hunger, Snails, Mob Swap, Callback, Sponsor Games and Simple Traders. Verify rotation with multiple eligible entries and resource cleanup when a live profile disables a mechanic. |
 | World progression | Bind Winter Progression and Red Winter. Check pause, reload and preset behavior. |
 
@@ -49,4 +55,10 @@ The initial rotation interval uses the existing five-minute Callback default. Cu
 
 ## Repeatable server probe
 
-In a disposable checkout, copy [CustomLifeRuntimeProbe.java](verification/CustomLifeRuntimeProbe.java) into `src/main/java/net/mat0u5/lifeseries/events/`. Call `CustomLifeRuntimeProbe.start(server);` at the end of `Events.onServerStart` after session restoration. Use a fresh loopback Fabric world with `currentSeries=customlife` in the Life Series main config. Run the server twice against the same world. The expected markers are `CUSTOM_LIFE_OBJECTIVES_STARTED`, `CUSTOM_LIFE_TIME_STARTED`, `CUSTOM_LIFE_TIME_RECOVERED` and `CUSTOM_LIFE_LIMITED_LIFE_PRESET_PASS`. The probe verifies Executor Choice, scheduled Society activation, restart and reload, isolation from count scores, offline ticking, and the difference between manual and queued pauses. The Limited Life check covers its existing scoreboard and offline timer cadence. Player assignments and gameplay consequences need a multiplayer check.
+In a disposable checkout, copy [CustomLifeRuntimeProbe.java](verification/CustomLifeRuntimeProbe.java) into `src/main/java/net/mat0u5/lifeseries/events/`. Call `CustomLifeRuntimeProbe.start(server);` at the end of `Events.onServerStart` after session restoration. Use a fresh loopback Fabric world with `currentSeries=customlife` in the Life Series main config. Run the server twice against the same world. The expected markers are `CUSTOM_LIFE_FIRST_START_PASS` and `CUSTOM_LIFE_RESTART_PASS`.
+
+## Objective and time-score probe
+
+Copy [CustomLifeObjectiveTimeProbe.java](verification/CustomLifeObjectiveTimeProbe.java) into the same events directory in a disposable checkout. Call `CustomLifeObjectiveTimeProbe.start(server);` at the end of `Events.onServerStart` after session restoration. Use a fresh loopback Fabric world with `currentSeries=customlife` and run the server three times against that world. The expected markers are `CUSTOM_LIFE_OBJECTIVES_STARTED`, `CUSTOM_LIFE_TIME_STARTED`, `CUSTOM_LIFE_TIME_RECOVERED` and `CUSTOM_LIFE_LIMITED_LIFE_PRESET_PASS`.
+
+The probe checks Executor Choice with Count-Based Lives, Combined with Time-Based Lives, scheduled Society activation, restart and reload, score isolation, offline ticking, and the difference between manual and queued pauses. The final run checks the time-score penalty for an offline Boogeyman and Limited Life's existing scoreboard and offline cadence. Player assignments and gameplay consequences need a multiplayer check.
