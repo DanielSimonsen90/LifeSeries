@@ -63,6 +63,11 @@ public final class TickRateArbiter {
         setBaseline(rate);
     }
 
+    /** Drops every temporary override and returns to the current baseline. */
+    public void endOverrides() {
+        if (hasTemporarySpeed()) reset(baseline);
+    }
+
     private void expire(Object owner, Runnable onReturn) {
         Map.Entry<Object, Override> effective = null;
         for (Map.Entry<Object, Override> entry : overrides.entrySet()) effective = entry;

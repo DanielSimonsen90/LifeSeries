@@ -26,6 +26,7 @@ public final class CustomLifeProfileConfig {
             Map.entry("time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives"))),
             Map.entry("earned_abilities", new TwistDefinition("earned_abilities", Set.of(), Set.of())),
             Map.entry("in_between", new TwistDefinition("in_between", Set.of("earned_abilities"), Set.of())),
+            Map.entry("superpowers", new TwistDefinition("superpowers", Set.of(), Set.of())),
             Map.entry("size_shifting", new TwistDefinition("size_shifting", Set.of(), Set.of())),
             Map.entry("final_life_progression", new TwistDefinition(
                     "final_life_progression", Set.of("count_based_lives"), Set.of("time_based_lives"))),

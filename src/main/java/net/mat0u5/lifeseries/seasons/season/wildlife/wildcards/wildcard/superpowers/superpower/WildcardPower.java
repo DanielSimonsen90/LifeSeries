@@ -197,43 +197,12 @@ public final class WildcardPower extends Superpower {
 
     public static String displayName(Superpower power) {
         if (power instanceof LifeLink link && link.assignedAsLastHeart()) return "Last Heart";
-        if (power.getSuperpower() == Superpowers.EGGUH) return "Egguh Sanctuary";
-        if (power.getSuperpower() == Superpowers.CREAKING) return "Creaking";
-        StringBuilder name = new StringBuilder();
-        for (String word : power.getSuperpower().getString().split("_")) {
-            if (name.length() > 0) name.append(' ');
-            name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-        }
-        return name.toString();
+        return power.getSuperpower().title();
     }
 
     public static String description(Superpower power) {
         if (power instanceof LifeLink link && link.assignedAsLastHeart())
             return "Press power to dash or heal; a ready survival ability can protect you from a fatal hit.";
-        return switch (power.getSuperpower()) {
-            case TIME_CONTROL -> "Press power to briefly slow the world.";
-            case CREAKING -> "Press power to summon friendly Creakings.";
-            case WIND_CHARGE -> "Toggle a wind-charge and mace kit with fall protection.";
-            case ASTRAL_PROJECTION -> "Toggle a spectator projection while leaving your body behind.";
-            case SUPER_PUNCH -> "Toggle powerful knockback and the ability to ride other players.";
-            case TELEPORTATION -> "Look at a destination to teleport, or a player to swap places.";
-            case LISTENING -> "Toggle and look toward a distant location to listen through voice chat.";
-            case SHADOW_PLAY -> "Press power to blind nearby players and briefly become invisible.";
-            case FLIGHT -> "Press power to launch into elytra-style flight.";
-            case PLAYER_DISGUISE -> "Look at another player and activate to copy their appearance.";
-            case ANIMAL_DISGUISE -> "Toggle an animal disguise; look at a mob to choose its form.";
-            case TRIPLE_JUMP -> "Toggle the ability to jump again in midair.";
-            case INVISIBILITY -> "Toggle invisibility.";
-            case SUPERSPEED -> "Toggle increased movement speed at the cost of hunger.";
-            case NECROMANCY -> "Press power to temporarily resurrect eliminated players as allies.";
-            case FALLEN_ANGEL -> "Transform randomly into a healing Angel or a flying Demon.";
-            case SPIRIT_BLOSSOM -> "Call the spirit suited to your current situation.";
-            case CHECKPOINT -> "Create a checkpoint and recall before it expires.";
-            case DUNGEON_MASTER -> "Open the summon menu; defeat supported mobs to unlock companions.";
-            case BLOODLUST -> "Kill mobs and justified players to fill your passive blood meter.";
-            case LIFE_LINK -> "Look at a player and bond to protect, heal and travel toward them.";
-            case EGGUH -> "Summon a recovery sanctuary, or sneak and activate for a portable blessing.";
-            default -> "Use your superpower key to activate your current power.";
-        };
+        return power.getSuperpower().description();
     }
 }

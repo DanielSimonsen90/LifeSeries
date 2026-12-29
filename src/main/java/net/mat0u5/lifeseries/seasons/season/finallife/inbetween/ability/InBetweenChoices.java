@@ -45,6 +45,10 @@ public class InBetweenChoices {
 		register(Abilities.THROW_AXES);
 		register(Abilities.THROW_END_CRYSTALS);
 		register(Abilities.TRIDENT);
+		Arrays
+				.stream(Abilities.values())
+				.filter(ability -> ability.superpower() != null)
+				.forEach(InBetweenChoices::register);
 	}
 
 	public static void register(Abilities ability) {

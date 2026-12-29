@@ -56,11 +56,25 @@ When several abilities could save a player, they are tried in this order: Ground
 
 Ability cooldowns and spent charges survive a restart. They are saved when spent, and again at pause, session end and server stop, so after a crash a cooldown starts over in full. The Final Life preset keeps cooldowns in memory only.
 
-[Summon](#summon) needs the In-Between. Not available yet: Wild Life Superpowers including Time Control (4C-4).
+[Summon](#summon) needs the In-Between.
+
+## Superpowers
+
+Set `ownership.superpowers=PERSISTENT` or `ROTATING` with either lives system. Every living player, late joiners included, gets a Wild Life superpower through the wildcard's random roll, and uses it with the superpower key. Assignments and cooldowns survive reload and restart. Disabling or rotating out the twist removes the rolled powers and ends a running Time Control, and a later rotation rolls new ones. A session pause switches running powers off and keeps the assignments. The power pool, blacklist, cooldowns and Time Control settings come from the Wild Life config.
+
+While the twist is off, superpowers can be earned like [abilities](#earned-abilities), as `superpower_<name>` entries with Trial and Owned grants. They need Earned Abilities, come from trials, In-Between rings and `/custom-life ability` commands, are swapped by players with `/custom-ability equip` and `unequip`, and draw from the same pool as the random roll. `wildcard` is never earnable. One superpower can be equipped at a time, and it counts towards the equip cap. Soulmates share an earned superpower's cooldown. While the twist is on, no superpower can be earned and earned ones are off until it ends or rotates out.
+
+Time Control replaces the Time Dilation rate without stacking, then returns to the current rate. A second use restarts the duration and spends that player's cooldown.
+
+The `/superpower` commands (guide, Dungeon Master, Egguh, Life Link) remain Wild Life only, so powers that need them are limited in Custom Life. The client smoothing and sound pitch for tick rate changes are also Wild Life only.
 
 ### Earned Abilities probe
 
 Copy [CustomLifeAbilitiesProbe.java](verification/CustomLifeAbilitiesProbe.java) into `src/main/java/net/mat0u5/lifeseries/events/` in a disposable checkout. Call `CustomLifeAbilitiesProbe.start(server);` after `currentSession.restoreTwists(server)`. Run a fresh Fabric 26.4 world twice with `currentSeries=customlife`. The expected markers are `CUSTOM_LIFE_ABILITIES_STARTED` and `CUSTOM_LIFE_ABILITIES_RECOVERED`. The second run checks the restored cooldowns, then switches to Final Life and checks its prevention order and that it saves no cooldowns. The lethal-hit check is compiled only on 26.3 and older, so also run the probe on Fabric 26.3.
+
+### Superpowers probe
+
+Copy [CustomLifeSuperpowersProbe.java](verification/CustomLifeSuperpowersProbe.java) into `src/main/java/net/mat0u5/lifeseries/events/` in a disposable checkout. Call `CustomLifeSuperpowersProbe.start(server);` after `currentSession.restoreTwists(server)`. Run a fresh Fabric 26.4 world twice with `currentSeries=customlife`. The expected markers are `CUSTOM_LIFE_SUPERPOWERS_STARTED` and `CUSTOM_LIFE_SUPERPOWERS_RECOVERED`. The second run checks the restored assignments and cooldowns, then switches to Final Life and Wild Life. It disables the twist rather than rotating it out, and does not cover client screens or sounds.
 
 ## Trivia Bot
 

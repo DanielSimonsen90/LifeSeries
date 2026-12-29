@@ -17,6 +17,7 @@ public final class LegacyGameplaySmokeTest {
         finaleRotation();
         worldSpeed();
         overlappingRates();
+        endedOverrides();
         snow();
     }
 
@@ -110,6 +111,22 @@ public final class LegacyGameplaySmokeTest {
         clock.advance(68);
         check(clock.rate, 20d, "final override releases to normal");
         check(returns[0], 2, "only the final release announces the return");
+    }
+
+    private static void endedOverrides() {
+        var clock = new RateClock();
+        int[] returns = {0};
+        var rate = new TickRateArbiter(() -> clock.rate, value -> clock.rate = value, clock::schedule);
+        rate.setBaseline(30);
+        rate.temporarilySet(4, 2, 10, () -> returns[0]++);
+        clock.advance(4);
+        rate.setBaseline(35);
+        rate.endOverrides();
+        check(clock.rate, 35d, "ending overrides returns to the current baseline");
+        check(rate.hasTemporarySpeed(), false, "no override survives");
+        clock.advance(40);
+        check(clock.rate, 35d, "pending ramps and expiries are discarded");
+        check(returns[0], 0, "an ended override announces no return");
     }
 
     private static final class RateClock {
