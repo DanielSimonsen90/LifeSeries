@@ -1,11 +1,13 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.template;
 
+import com.google.gson.JsonObject;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.registries.EffectRegistry;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Ability;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -39,6 +41,20 @@ public abstract class ChargeAbility extends Ability {
 		this.rechargeDuration = rechargeDuration;
 		this.maxCharges = maxCharges;
 		this.currentCharges = maxCharges;
+	}
+
+	@Override
+	public void saveCooldown(JsonObject json) {
+		if (currentCharges >= maxCharges) return;
+		json.addProperty("charges", currentCharges);
+		json.addProperty("recharge_ticks", rechargeTicks);
+	}
+
+	@Override
+	public void loadCooldown(JsonObject json) {
+		if (!json.has("charges")) return;
+		currentCharges = Math.max(0, Math.min(json.get("charges").getAsInt(), maxCharges));
+		rechargeTicks = json.get("recharge_ticks").getAsInt();
 	}
 
 	// Charges dont refill when in use
@@ -98,6 +114,7 @@ public abstract class ChargeAbility extends Ability {
 		rechargeTicks = 0;
 		if (usesFood(ability())) useFood(player);
 		sendChargesPacket(player);
+		AbilityManager.saveCooldowns();
 		return true;
 	}
 

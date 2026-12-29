@@ -165,14 +165,19 @@ public class AbilitiesClient {
 		//?}
 	}
 
+	/** The server only sends abilities it considers usable, so this only needs seasons that can have any. */
+	public static boolean seasonHasAbilities() {
+		return LifeSeries.isSeason(Seasons.FINAL_LIFE) || LifeSeries.isSeason(Seasons.CUSTOM_LIFE);
+	}
+
 	public static void onPressOpenScreenKey() {
-		if (!LifeSeries.isSeason(Seasons.FINAL_LIFE) || Minecraft.getInstance().player == null) return;
+		if (!seasonHasAbilities() || Minecraft.getInstance().player == null) return;
 		RenderUtils.setScreen(new AbilitiesScreen());
 	}
 
 	public static void onPressTriggerAbility(int slot) {
 		Player player = Minecraft.getInstance().player;
-		if (!LifeSeries.isSeason(Seasons.FINAL_LIFE) || player == null || InBetweenManager.isInInBetween(player) || SummonClient.isMovementLocked()) return;
+		if (!seasonHasAbilities() || player == null || InBetweenManager.isInInBetween(player) || SummonClient.isMovementLocked()) return;
 		if (slot == 0 && player.isSpectator()) {
 			SimplePackets.TRIGGER_ABILITY.sendToServer(slot);
 			return;

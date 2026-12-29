@@ -44,13 +44,31 @@ Use `ownership.snails` or `ownership.sponsor_games` with `PERSISTENT` or `ROTATI
 
 Sponsor Games uses the Wild Life reward pool and settings. Time-Based Lives uses the equivalent life tier for reward eligibility. A pause freezes package descent, access timers and recipient cooldowns. Active and unclaimed packages keep their inventory and timers across restart and resume in loaded chunks. Disabling either twist removes its own entities.
 
+## Earned Abilities
+
+Set `ownership.earned_abilities=PERSISTENT` with either lives system. Abilities can be used while the session is running. A paused or ended session blocks them and keeps every grant, and owned abilities keep their heart change. Ability settings and storage are shared with Final Life.
+
+A grant is **Owned** (permanent) or a **Trial** from Trivia Bot or Secret Tasks. A trial changes no hearts and ends at the player's next trigger of the same source, or when that source is disabled. Secret Tasks triggers this today. Granting an owned ability over a trial makes it permanent.
+
+`setting.earned_abilities.equip_cap` limits how many abilities a player has equipped. The default, `0`, is unlimited. A grant at the cap is held unequipped, and lowering the cap leaves equipped abilities as they are. Players swap with `/custom-ability equip <ability>` and `/custom-ability unequip <ability>`. Executors can use `/custom-life ability grant <player> <ability>`, `/custom-life ability trial <player> <source> <ability>` and `/custom-life ability end-trials <player> <source>`.
+
+When several abilities could save a player, they are tried in this order: Ground Pound slam landing, Air Jump landing, Trident spin, Parry, Snail Protect, Second Wind. Only the first one that succeeds spends its cooldown. On 26.4, Second Wind still triggers at low health but cannot stop a lethal hit, in Custom Life or Final Life.
+
+Ability cooldowns and spent charges survive a restart. They are saved when spent, and again at pause, session end and server stop, so after a crash a cooldown starts over in full. The Final Life preset keeps cooldowns in memory only.
+
+Not available yet: Summon (4C-3), Wild Life Superpowers including Time Control (4C-4), and the Trivia Bot trigger (4C-2).
+
+### Earned Abilities probe
+
+Copy [CustomLifeAbilitiesProbe.java](verification/CustomLifeAbilitiesProbe.java) into `src/main/java/net/mat0u5/lifeseries/events/` in a disposable checkout. Call `CustomLifeAbilitiesProbe.start(server);` after `currentSession.restoreTwists(server)`. Run a fresh Fabric 26.4 world twice with `currentSeries=customlife`. The expected markers are `CUSTOM_LIFE_ABILITIES_STARTED` and `CUSTOM_LIFE_ABILITIES_RECOVERED`. The second run checks the restored cooldowns, then switches to Final Life and checks its prevention order and that it saves no cooldowns. The lethal-hit check is compiled only on 26.3 and older, so also run the probe on Fabric 26.3.
+
 ## Callback
 
 Set `ownership.callback=PERSISTENT` in a profile with rotation enabled and at least one rotating twist. Callback starts with one rotating mechanic, shortens the interval as the session progresses, and expands the finale up to the profile's concurrent cap. It holds the current selection in the brief lead-in to the finale and releases rotating mechanics at the cutoff. Persistent mechanics stay active. The default cutoff is 75% of the session. Set `setting.callback.turn_off_percent` to change it. Infinite sessions use the legacy two-hour reference duration.
 
 ## Final Life progression
 
-Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. Earned abilities, in-between visits and Trivia are part of [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
+Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. [Earned abilities](#earned-abilities) are a separate twist. In-between visits and Trivia are part of [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
 
 ## Nice/Naughty voting
 
@@ -151,7 +169,6 @@ The local compile and server runs skipped `kspKotlin`, which fails on the develo
 - Find out whether the failing substitute partner check is a Double Life bug or an outdated fixture, then run the rest of the legacy preset probe.
 - Fix the Fabric 1.21 and 1.20 compile errors before the umbrella merge.
 - `main` has newer Sponsor Games changes that `feature/custom-life` does not. This phase also edits `SponsorGames.java`, so expect to reconcile them.
-- The open product decisions for trial duration, equipped ability limits and accumulation policy are still unanswered. Phase 4C needs them.
 
 ### Next slice
 

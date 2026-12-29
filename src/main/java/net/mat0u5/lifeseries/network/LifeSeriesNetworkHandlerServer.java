@@ -172,7 +172,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
 
     public void initializeSimplePacketReceivers() {
         SimplePackets.TRIGGER_ABILITY.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+            if (AbilityManager.isAvailable()) {
                 if (payload.number() == 0 && FinalLifeBoogeymanManager.onTriggerKey(player)) return;
                 AbilityManager.onTriggerAbilityPacket(player, payload.number());
             }
@@ -230,32 +230,32 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             }
         });
         SimplePackets.SHIELD_BASH.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilityManager.getAbility(player, Abilities.SHIELD_BASH) instanceof ShieldBashAbility ability) {
+            if (AbilityManager.getAbility(player, Abilities.SHIELD_BASH) instanceof ShieldBashAbility ability) {
                 ability.bash(player);
             }
         });
         SimplePackets.AIR_JUMP.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilityManager.getAbility(player, Abilities.AIR_JUMP) instanceof AirJumpAbility ability) {
+            if (AbilityManager.getAbility(player, Abilities.AIR_JUMP) instanceof AirJumpAbility ability) {
                 ability.airJump(player);
             }
         });
         SimplePackets.DASH.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilityManager.getAbility(player, Abilities.DASH) instanceof DashAbility ability) {
+            if (AbilityManager.getAbility(player, Abilities.DASH) instanceof DashAbility ability) {
                 ability.dash(player);
             }
         });
         SimplePackets.GRAPPLING_TRIGGER.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilityManager.getAbility(player, Abilities.GRAPPLING_CROSSBOW) instanceof GrapplingCrossbowAbility ability) {
+            if (AbilityManager.getAbility(player, Abilities.GRAPPLING_CROSSBOW) instanceof GrapplingCrossbowAbility ability) {
                 ability.onTrigger(player);
             }
         });
         SimplePackets.TRIDENT_SPIN_TRIGGER.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilityManager.getAbility(player, Abilities.TRIDENT) instanceof TridentAbility ability) {
+            if (AbilityManager.getAbility(player, Abilities.TRIDENT) instanceof TridentAbility ability) {
                 ability.onTriggerSpinPacket(player);
             }
         });
         SimplePackets.TRIDENT_PULL_TRIGGER.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilityManager.getAbility(player, Abilities.TRIDENT) instanceof TridentAbility ability) {
+            if (AbilityManager.getAbility(player, Abilities.TRIDENT) instanceof TridentAbility ability) {
                 ability.onPullPacket(player);
             }
         });

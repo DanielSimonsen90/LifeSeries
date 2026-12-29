@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability;
 import com.google.gson.JsonObject;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
 import net.mat0u5.lifeseries.seasons.subin.SubInManager;
+import net.mat0u5.lifeseries.seasons.twist.AbilityGrantState;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.other.IntegerRange;
 import net.minecraft.ChatFormatting;
@@ -18,6 +19,7 @@ public abstract class Ability {
 	private final Abilities ability;
 	private int heartsChange;
 	private int triggerSlot = -1; // Stored so that it does not change
+	private final AbilityGrantState grant = new AbilityGrantState();
 
 	public Ability(Abilities ability) {
 		this.ability = ability;
@@ -35,6 +37,10 @@ public abstract class Ability {
 		this.triggerSlot = triggerSlot;
 	}
 
+	public AbilityGrantState grant() {
+		return grant;
+	}
+
 	public boolean hasKeyTrigger() {
 		return false;
 	}
@@ -44,7 +50,7 @@ public abstract class Ability {
 	}
 
 	public void reloadHeartsChange() {
-		this.heartsChange = this.ability.getHearts();
+		this.heartsChange = this.grant.owned() ? this.ability.getHearts() : 0;
 	}
 
 	public void bindOwner(UUID ownerUUID) {
@@ -55,6 +61,12 @@ public abstract class Ability {
 	}
 
 	public void loadExtraData(JsonObject json) {
+	}
+
+	public void saveCooldown(JsonObject json) {
+	}
+
+	public void loadCooldown(JsonObject json) {
 	}
 
 	public UUID getPlayerUUID() {

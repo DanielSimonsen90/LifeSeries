@@ -129,7 +129,7 @@ public class Events {
         try {
             ThrownWeapon.returnAllWeapons();
             InBetweenManager.onServerStopping();
-            if (!LifeSeries.modDisabled() && LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+            if (!LifeSeries.modDisabled() && (LifeSeries.isSeason(Seasons.FINAL_LIFE) || LifeSeries.isSeason(Seasons.CUSTOM_LIFE))) {
                 AbilityManager.saveStoredAbilities();
             }
         } catch (Exception failure) {

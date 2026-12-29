@@ -63,7 +63,7 @@ public class PlayerUtils extends net.mat0u5.matlib.utils.player.PlayerUtils {
             return;
         }
         if (LifeSeries.isSeason(Seasons.SECRET_LIFE)) return;
-        if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+        if (AbilityManager.usesAbilities()) {
             AbilityManager.resetPlayerMaxHealth(player);
             return;
         }

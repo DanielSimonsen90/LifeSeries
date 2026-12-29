@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities;
 
+import com.google.gson.JsonObject;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.registries.EffectRegistry;
@@ -39,6 +41,16 @@ public class ShieldBashAbility extends Ability {
 	}
 
 	@Override
+	public void saveCooldown(JsonObject json) {
+		if (currentCooldown > 0) json.addProperty("cooldown_ticks", currentCooldown);
+	}
+
+	@Override
+	public void loadCooldown(JsonObject json) {
+		if (json.has("cooldown_ticks")) currentCooldown = json.get("cooldown_ticks").getAsInt();
+	}
+
+	@Override
 	public void onStart() {
 		super.onStart();
 		ServerPlayer player = getPlayer();
@@ -65,6 +77,7 @@ public class ShieldBashAbility extends Ability {
 		}
 		currentCooldown = COOLDOWN.get();
 		sendCooldownPacket(player);
+		AbilityManager.saveCooldowns();
 
 		ServerLevel level = (ServerLevel) player.level();
 		Vec3 look = player.getLookAngle().multiply(1, 0, 1).normalize(); // Remove upwards/downwards look

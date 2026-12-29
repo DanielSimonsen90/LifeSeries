@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities;
 
+import com.google.gson.JsonObject;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeaponManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeapon;
@@ -19,6 +21,16 @@ public class ThrowSwordsAbility extends Ability {
 
 	protected ThrowSwordsAbility(Abilities ability) {
 		super(ability);
+	}
+
+	@Override
+	public void saveCooldown(JsonObject json) {
+		if (cooldown > 0) json.addProperty("cooldown_ticks", cooldown);
+	}
+
+	@Override
+	public void loadCooldown(JsonObject json) {
+		if (json.has("cooldown_ticks")) cooldown = json.get("cooldown_ticks").getAsInt();
 	}
 
 	@Override
@@ -49,6 +61,7 @@ public class ThrowSwordsAbility extends Ability {
 		cooldown = ThrownWeaponManager.getCooldownTicks(ability());
 		cooldownPaused = player.isBlocking();
 		sendCooldownPacket(player);
+		AbilityManager.saveCooldowns();
 	}
 
 	private void sendCooldownPacket(ServerPlayer player) {

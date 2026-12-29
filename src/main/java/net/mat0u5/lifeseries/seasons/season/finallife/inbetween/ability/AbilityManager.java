@@ -6,6 +6,7 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.events.Events;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.ParryAbility;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SmokeScreenAbility;
@@ -15,6 +16,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilitie
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.ThrowEndCrystalsAbility;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.template.ChargeAbility;
 import net.mat0u5.lifeseries.seasons.subin.SubInManager;
+import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -26,6 +28,7 @@ import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 public class AbilityManager {
 	private static final AbilityGrants grants = new AbilityGrants();
@@ -36,8 +39,35 @@ public class AbilityManager {
 		return SubInManager.subOrSubout(player.getUUID());
 	}
 
+	/** Whether this season grants abilities at all, even while they are temporarily unusable. */
+	public static boolean usesAbilities() {
+		if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) return true;
+		return LifeSeries.currentSeason instanceof CustomLife custom && custom.abilitiesBound();
+	}
+
+	/** Whether equipped abilities can act right now. */
+	public static boolean isAvailable() {
+		if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) return true;
+		return LifeSeries.currentSeason instanceof CustomLife custom && custom.abilitiesUsable();
+	}
+
+	// Custom Life has no In-Between binding yet, which Summon depends on
+	public static boolean isSupported(Abilities ability) {
+		return LifeSeries.isSeason(Seasons.FINAL_LIFE) || ability != Abilities.SUMMON;
+	}
+
 	public static void saveStoredAbilities() {
 		AbilityStorage.save(grants.all());
+	}
+
+	// Final Life keeps cooldowns in memory only
+	public static boolean persistsCooldowns() {
+		return !LifeSeries.isSeason(Seasons.FINAL_LIFE);
+	}
+
+	/** Call when a cooldown is spent, so a crash cannot hand it back. */
+	public static void saveCooldowns() {
+		if (persistsCooldowns()) saveStoredAbilities();
 	}
 
 	public static void loadStoredAbilities() {
@@ -50,7 +80,7 @@ public class AbilityManager {
 		grants.all().forEach((uuid, list) -> list.forEach(ability -> {
 			grants.assignTriggerSlot(uuid, ability); // Older saves have no slots
 			ability.bindOwner(uuid);
-			if (ability.getPlayer() != null && ability.ability().isEnabled()) ability.onStart();
+			if (ability.getPlayer() != null && isAvailable() && isEquipped(ability)) ability.onStart();
 		}));
 		sendUpdatePacket(PlayerUtils.getAllPlayers());
 	}
@@ -81,7 +111,7 @@ public class AbilityManager {
 
 			for (ServerPlayer player : PlayerUtils.getAllPlayers()) {
 				Ability abilityInstance = getStoredAbility(player, ability);
-				if (abilityInstance == null) continue;
+				if (abilityInstance == null || !abilityInstance.grant().equipped() || !isAvailable()) continue;
 				if (disabled) {
 					abilityInstance.onEnd();
 				}
@@ -162,7 +192,7 @@ public class AbilityManager {
 	}
 
 	public static boolean preventDamage(ServerPlayer player, DamageSource source, float amount) {
-		for (Ability ability : getActiveAbilities(player)) {
+		for (Ability ability : getSurvivalAbilities(player)) {
 			if (ability.preventDamage(source, amount)) return true;
 		}
 		return false;
@@ -170,10 +200,17 @@ public class AbilityManager {
 
 	// This runs after all the damage calculation, when we know at what health the player will end up at.
 	public static boolean preventHealthLoss(ServerPlayer player, DamageSource source, float newHealth) {
-		for (Ability ability : getActiveAbilities(player)) {
+		for (Ability ability : getSurvivalAbilities(player)) {
 			if (ability.preventHealthLoss(source, newHealth)) return true;
 		}
 		return false;
+	}
+
+	// Final Life keeps the order the abilities were granted in
+	private static List<Ability> getSurvivalAbilities(ServerPlayer player) {
+		List<Ability> active = getActiveAbilities(player);
+		if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) return active;
+		return SurvivalPriority.sort(active);
 	}
 
 	public static void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
@@ -198,7 +235,14 @@ public class AbilityManager {
 	}
 
 	public static void addAbility(ServerPlayer player, Ability abilityInstance, boolean delayedMessage) {
-		if (!abilityInstance.ability().isEnabled() || hasStoredAbility(player, abilityInstance.ability())) return;
+		if (!abilityInstance.ability().isEnabled() || !isSupported(abilityInstance.ability())) return;
+		Ability held = getStoredAbility(player, abilityInstance.ability());
+
+		if (held != null) {
+			if (!held.grant().owned() && abilityInstance.grant().owned()) ownTrial(player, held);
+			return;
+		}
+		if (equipCapReached(player)) abilityInstance.grant().equip(false);
 		abilityInstance.reloadHeartsChange();
 
 		UUID owner = getOwner(player);
@@ -207,7 +251,7 @@ public class AbilityManager {
 		resetPlayerMaxHealth(player);
 		player.heal(abilityInstance.getHeartsChange()*2);
 		abilityInstance.bindOwner(owner);
-		abilityInstance.onStart();
+		if (isAvailable() && abilityInstance.grant().equipped()) abilityInstance.onStart();
 		sendUpdatePacket(player);
 
 		Abilities ability = abilityInstance.ability();
@@ -221,6 +265,132 @@ public class AbilityManager {
 		else {
 			addAbilityMessage(player, ability);
 		}
+	}
+
+	private static void ownTrial(ServerPlayer player, Ability held) {
+		held.grant().own();
+		held.reloadHeartsChange();
+		saveStoredAbilities();
+		resetPlayerMaxHealth(player);
+		player.heal(held.getHeartsChange()*2);
+		sendUpdatePacket(player);
+	}
+
+	/** Lends an ability until the player's next trigger of the same source. Trials cost no hearts. */
+	public static boolean grantTrial(ServerPlayer player, Abilities ability, TrialSource source) {
+		if (!ability.isEnabled() || !isSupported(ability)) return false;
+		Ability held = getStoredAbility(player, ability);
+
+		if (held == null) {
+			Ability trial = ability.createAbility();
+			trial.grant().trialOnly(source);
+			addAbility(player, trial, false);
+			return true;
+		}
+		held.grant().addTrial(source);
+		saveStoredAbilities();
+		return true;
+	}
+
+	public static void endTrials(ServerPlayer player, TrialSource source) {
+		endTrials(getOwner(player), source);
+	}
+
+	/**
+	 * Ends every trial whose source is no longer enabled, including those of offline players.
+	 * Returns an action that hands the ended trials back, for a profile change that fails afterwards.
+	 */
+	public static Runnable retainTrialSources(Set<TrialSource> retained) {
+		List<Runnable> restores = new ArrayList<>();
+		for (UUID owner : List.copyOf(grants.all().keySet())) {
+			for (TrialSource source : TrialSource.values()) {
+				if (!retained.contains(source)) restores.add(endTrials(owner, source));
+			}
+		}
+		return () -> restores.forEach(Runnable::run);
+	}
+
+	private static Runnable endTrials(UUID owner, TrialSource source) {
+		List<Ability> ended = new ArrayList<>();
+		for (Ability ability : List.copyOf(grants.forOwner(owner))) {
+			if (!ability.grant().endTrial(source)) continue;
+			ended.add(ability);
+
+			if (ability.grant().held()) continue;
+			if (ability.getPlayer() != null && isAvailable() && isEquipped(ability)) ability.onEnd();
+			grants.remove(owner, ability);
+		}
+		if (ended.isEmpty()) return () -> {};
+
+		saveAndRefresh(owner);
+		return () -> restoreTrials(owner, source, ended);
+	}
+
+	private static void restoreTrials(UUID owner, TrialSource source, List<Ability> ended) {
+		for (Ability ability : ended) {
+			boolean dropped = !ability.grant().held();
+			ability.grant().addTrial(source);
+
+			if (!dropped) continue;
+			grants.add(owner, ability);
+			if (ability.getPlayer() != null && isAvailable() && isEquipped(ability)) ability.onStart();
+		}
+		saveAndRefresh(owner);
+	}
+
+	private static void saveAndRefresh(UUID owner) {
+		saveStoredAbilities();
+		ServerPlayer player = PlayerUtils.getPlayer(SubInManager.subOrSubout(owner));
+		if (player == null) return;
+		resetPlayerMaxHealth(player);
+		sendUpdatePacket(player);
+	}
+
+	/** Returns false when the ability is not held or the equip cap leaves no room. */
+	public static boolean setEquipped(ServerPlayer player, Abilities kind, boolean equipped) {
+		Ability ability = getStoredAbility(player, kind);
+		if (ability == null || !isSupported(kind)) return false;
+		else if (ability.grant().equipped() == equipped) return true;
+		else if (equipped && equipCapReached(player)) return false;
+
+		boolean wasEquipped = isEquipped(ability);
+		ability.grant().equip(equipped);
+		if (equipped) grants.assignTriggerSlot(getOwner(player), ability);
+
+		if (isAvailable()) {
+			if (isEquipped(ability)) ability.onStart();
+			else if (wasEquipped) ability.onEnd();
+		}
+		if (!equipped) ability.setTriggerSlot(-1);
+		saveStoredAbilities();
+		sendUpdatePacket(player);
+		return true;
+	}
+
+	private static boolean equipCapReached(ServerPlayer player) {
+		if (!(LifeSeries.currentSeason instanceof CustomLife custom)) return false;
+		int cap = custom.abilityEquipCap();
+		return cap > 0 && getEquippedAbilities(getOwner(player)).size() >= cap;
+	}
+
+	public static void startEquippedAbilities() {
+		forEachOnlineEquipped(Ability::onStart);
+	}
+
+	public static void endEquippedAbilities() {
+		forEachOnlineEquipped(Ability::onEnd);
+	}
+
+	private static void forEachOnlineEquipped(Consumer<Ability> action) {
+		for (ServerPlayer player : PlayerUtils.getAllPlayers()) {
+			getEquippedAbilities(getOwner(player)).forEach(action);
+		}
+	}
+
+	public static void refreshPlayers() {
+		PlayerUtils.getAllPlayers().forEach(AbilityManager::resetPlayerMaxHealth);
+		sendUpdatePacket(PlayerUtils.getAllPlayers());
+		Events.updatePlayerListsNextTick = true;
 	}
 
 	public static void clearAbilities(ServerPlayer player) {
@@ -263,13 +433,19 @@ public class AbilityManager {
 	}
 
 	private static List<Ability> getActiveAbilities(UUID owner) {
-		List<Ability> active = new ArrayList<>();
-		for (Ability ability : grants.forOwner(owner)) {
-			if (ability.ability().isEnabled()) {
-				active.add(ability);
-			}
-		}
-		return active;
+		return isAvailable() ? getEquippedAbilities(owner) : List.of();
+	}
+
+	private static List<Ability> getEquippedAbilities(UUID owner) {
+		return grants
+				.forOwner(owner)
+				.stream()
+				.filter(AbilityManager::isEquipped)
+				.toList();
+	}
+
+	private static boolean isEquipped(Ability ability) {
+		return ability.grant().equipped() && ability.ability().isEnabled() && isSupported(ability.ability());
 	}
 
 	public static boolean hasAbility(ServerPlayer player, Abilities ability) {
@@ -279,8 +455,9 @@ public class AbilityManager {
 
 	// Only returns if the ability is enabled
 	public static Ability getAbility(ServerPlayer player, Abilities ability) {
-		if (!ability.isEnabled()) return null;
-		return getStoredAbility(player, ability);
+		if (!ability.isEnabled() || !isAvailable()) return null;
+		Ability stored = getStoredAbility(player, ability);
+		return stored != null && isEquipped(stored) ? stored : null;
 	}
 
 	public static boolean hasStoredAbility(ServerPlayer player, Abilities ability) {
@@ -347,8 +524,11 @@ public class AbilityManager {
 	public static void resetPlayerMaxHealth(ServerPlayer player) {
 		UUID healthOwner = SubInManager.subOrSubout(SummonAbility.getUUIDOrSummonerUUID(player.getUUID()));
 		double health = LifeSeries.seasonConfig.MAX_PLAYER_HEALTH.get();
-		for (Ability ability : getActiveAbilities(healthOwner)) {
-			health += ability.getHeartsChange()*2;
+		// Hearts follow ownership, so they stay applied while unequipped or paused
+		if (usesAbilities()) {
+			for (Ability ability : grants.forOwner(healthOwner)) {
+				if (ability.ability().isEnabled() && isSupported(ability.ability())) health += ability.getHeartsChange()*2;
+			}
 		}
 		AttributeUtils.MAX_HEALTH.of(player).set(health);
 		ServerPlayer soulmate = SummonAbility.getSoulmate(player.getUUID());
@@ -362,7 +542,7 @@ public class AbilityManager {
 	}
 
 	public static void sendUpdatePacket(List<ServerPlayer> players) {
-		if (!LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+		if (!usesAbilities()) {
 			SimplePackets.ACTIVE_ABILITIES.sendToClient(List.of(), players);
 			SimplePackets.SHOULDER_SNAILS_INFO.sendToClient(List.of(), players);
 			return;

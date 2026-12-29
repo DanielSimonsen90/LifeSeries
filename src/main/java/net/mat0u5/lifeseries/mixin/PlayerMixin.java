@@ -88,7 +88,7 @@ public abstract class PlayerMixin implements IPlayerUsername {
 
     @WrapOperation(method = "actuallyHurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setHealth(F)V"))
     private void preventHealthLoss(Player player, float health, Operation<Void> original, @Local(argsOnly = true) DamageSource source) {
-        if (!LifeSeries.isClientOrDisabled() && currentSeason instanceof FinalLife && player instanceof ServerPlayer serverPlayer) {
+        if (!LifeSeries.isClientOrDisabled() && AbilityManager.isAvailable() && player instanceof ServerPlayer serverPlayer) {
             if (health < player.getHealth() && AbilityManager.preventHealthLoss(serverPlayer, source, health)) {
                 return;
             }
