@@ -62,22 +62,6 @@
     "weight": 1
   },
   {
-    "item": "minecraft:pink_wool",
-    "tags": [
-      "decoration",
-      "building"
-    ],
-    "minimumTier": 1,
-    "minimumLives": 3,
-    "maximumLives": null,
-    "quantity": {
-      "min": 8,
-      "max": 12,
-      "cap": 24
-    },
-    "weight": 1
-  },
-  {
     "item": "minecraft:white_wool",
     "tags": [
       "decoration",

@@ -455,7 +455,11 @@ public class DungeonMaster extends Superpower {
                 moveCompanion(horizontal);
             }
             if (--fuseTicks <= 0) {
+                //? if <= 1.20.3 {
+                /*level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 1.0f);
+                *///?} else {
                 level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 1.0f);
+                //?}
                 level.sendParticles(ParticleTypes.EXPLOSION, companion.getX(), companion.getY()+0.5, companion.getZ(), 12, 0.8, 0.5, 0.8, 0.1);
                 for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, companion.getBoundingBox().inflate(4), this::validTarget)) {
                     hit(level, victim, 20);
@@ -623,7 +627,7 @@ public class DungeonMaster extends Superpower {
                     Vec3 dest = Vec3.atBottomCenterOf(pos);
                     AABB box = companion.getBoundingBox().move(dest.subtract(companion.position()));
                     if (!level.getWorldBorder().isWithinBounds(box) || !level.noCollision(companion, box)) continue;
-                    //? if <= 1.21.6 {
+                    //? if <= 1.21.4 {
                     //companion.moveTo(dest.x, dest.y, dest.z, companion.getYRot(), companion.getXRot());
                     //?} else {
                     companion.snapTo(dest.x, dest.y, dest.z, companion.getYRot(), companion.getXRot());

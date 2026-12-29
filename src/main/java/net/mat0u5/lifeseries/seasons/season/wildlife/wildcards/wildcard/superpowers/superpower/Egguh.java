@@ -18,6 +18,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -55,8 +56,12 @@ public class Egguh extends Superpower {
     private int customBlessing=-1, blessingRank;
     private ServerPlayer modifierPlayer;
     private final Set<net.minecraft.world.entity.ai.attributes.AttributeInstance> modifiedAttributes=new HashSet<>();
-    private static final Identifier BLESSING_MODIFIER=Identifier.parse("lifeseries:egguh_blessing");
+    private static final Identifier BLESSING_MODIFIER=IdentifierHelper.parse("lifeseries:egguh_blessing");
+    //? if <= 1.20.3 {
+    /*private net.minecraft.world.effect.MobEffect ownedEffectType;
+    *///?} else {
     private net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> ownedEffectType;
+    //?}
     private MobEffectInstance ownedEffect;
     private long announcedLoot;
     private String rarity;
@@ -299,7 +304,7 @@ public class Egguh extends Superpower {
     }
     private static final String[] COLORS = {"white","orange","magenta","light_blue","yellow","lime","pink","gray","light_gray","cyan","purple","blue","brown","green","red","black"};
     private static Item allowedItem(String id) {
-        var key = Identifier.parse("minecraft:"+id);
+        var key = IdentifierHelper.parse("minecraft:"+id);
         if(!BuiltInRegistries.ITEM.containsKey(key)) return null;
         //? if <= 1.21.1 {
         //Item item=BuiltInRegistries.ITEM.get(key);
@@ -376,6 +381,7 @@ public class Egguh extends Superpower {
     private static final int[] UTILITY_BLESSINGS={0,1,2,3,7,8,9,10,11};
     private static final int[] EXTRA_BLESSINGS={4,5,6,12,13,14};
     private static final int[] FINALE_PORTABLE_BLESSINGS={0,2,6,13,14};
+    //? if >= 1.21 {
     private static net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> enchantmentKey(int roll) {
         return switch(roll) {
             case 7 -> net.minecraft.world.item.enchantment.Enchantments.DEPTH_STRIDER;
@@ -409,6 +415,10 @@ public class Egguh extends Superpower {
         }
         return rank;
     }
+    //?} else {
+    /*private static int allowedRank(int roll) { return roll<7?1:0; }
+    private static int equippedRank(ServerPlayer p,int roll) { return 0; }
+    *///?}
     private void grantBlessing(ServerPlayer p, boolean fullPool, boolean loot) {
         grantBlessing(p,fullPool,loot,false);
     }
@@ -449,10 +459,14 @@ public class Egguh extends Superpower {
         p.addEffect(new MobEffectInstance(effect,seconds*20,(roll==0 || roll==4)?1:0,false,false,true));
         if(absent) { ownedEffectType=effect; ownedEffect=p.getEffect(effect); }
     }
+    //? if >= 1.21 {
     private void removeModifiers() {
         for(var attribute:modifiedAttributes) attribute.removeModifier(BLESSING_MODIFIER);
         modifiedAttributes.clear();
     }
+    //?} else {
+    /*private void removeModifiers() {}
+    *///?}
     private void clearBlessing() {
         removeModifiers();
         if(modifierPlayer!=null && ownedEffectType!=null && ownedEffect!=null
@@ -463,6 +477,7 @@ public class Egguh extends Superpower {
         ownedEffect=null; ownedEffectType=null; modifierPlayer=null;
         customBlessing=-1; blessingRank=0; blessingEndsAt=0; blessing="";
     }
+    //? if >= 1.21 {
     private void ensureModifier(ServerPlayer p,net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> key,double target,boolean conditional) {
         var attribute=p.getAttribute(key);
         if(attribute==null) return;
@@ -496,6 +511,11 @@ public class Egguh extends Superpower {
             case 14 -> ensureModifier(p,net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE,0.5,true);
         }
     }
+    //?} else {
+    /*private void refreshBlessing(ServerPlayer p) {
+        if(blessingEndsAt!=0 && (p!=modifierPlayer || !eligible(p) || SuperpowerCooldownService.now()>=blessingEndsAt)) clearBlessing();
+    }
+    *///?}
     private static Egguh activeBlessing(ServerPlayer p,int roll) {
         if(!(SuperpowersWildcard.getSuperpowerInstance(p) instanceof Egguh egg) || egg.customBlessing!=roll
                 || egg.modifierPlayer!=p || !egg.eligible(p) || SuperpowerCooldownService.now()>=egg.blessingEndsAt) return null;
@@ -521,7 +541,11 @@ public class Egguh extends Superpower {
                 || !(source.getEntity() instanceof LivingEntity attacker) || attacker==p || !attacker.isAlive()) return;
         int extra=Math.max(0,Math.min(egg.blessingRank,allowedRank(13))-equippedRank(p,13));
         if(extra==0 || p.getRandom().nextFloat()>=0.15f*extra) return;
+        //? if <= 1.21 {
+        /*attacker.hurt(p.damageSources().thorns(p),1+p.getRandom().nextInt(4));
+        *///?} else {
         attacker.hurtServer(((IPlayer)p).ls$getServerLevel(),p.damageSources().thorns(p),1+p.getRandom().nextInt(4));
+        //?}
     }
     private long lootReadyAt(ServerPlayer p) { return SuperpowerCooldownService.getDeadline(p.getUUID(), Superpowers.EGGUH, "loot"); }
     private boolean tryRollLoot(ServerPlayer p, net.minecraft.world.Container container, long now) {

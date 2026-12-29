@@ -14,6 +14,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -27,9 +29,8 @@ import static net.mat0u5.matlib.MatLib.server;
 public final class SponsorGames extends Wildcard {
     private static final String TAG="lifeseries_sponsor_package";
     private static final Map<UUID,Package> packages=new HashMap<>();
-    private final Map<UUID,Map<String,Integer>> history=new HashMap<>();
-    private final Map<UUID,Map<EquipmentSlot,SponsorRewards.ArmorGift>> armorHistory=new HashMap<>();
-    private final Map<UUID,Map<String,SponsorRewards.ToolGift>> toolHistory=new HashMap<>();
+    private static final int HAZARD_MEMORY_TICKS=20*300;
+    private final Map<UUID,Long> hazardAt=new HashMap<>();
     private final Map<UUID,Long> recipientReadyAt=new HashMap<>();
     private long sessionTicks;
     private final Random random=new Random();
@@ -58,7 +59,7 @@ public final class SponsorGames extends Wildcard {
     @Override public Wildcards getType(){return Wildcards.SPONSOR_GAMES;}
     public static void ensureDefaults(){SponsorConfig.ensureDefaults();}
     @Override public void activate(){
-        history.clear();armorHistory.clear();toolHistory.clear();recipientReadyAt.clear();sessionTicks=0;
+        hazardAt.clear();recipientReadyAt.clear();sessionTicks=0;
         try {config=SponsorConfig.load();}
         catch(Exception e){config=null;LifeSeries.LOGGER.error("Sponsor Games configuration invalid; drops disabled until next activation",e);
             PlayerUtils.broadcastMessageToAdmins(Component.literal("Sponsor Games config invalid; see server log."));}
@@ -66,7 +67,7 @@ public final class SponsorGames extends Wildcard {
         super.activate();
     }
     @Override public void deactivate(){
-        clearPackages();history.clear();armorHistory.clear();toolHistory.clear();recipientReadyAt.clear();config=null;super.deactivate();
+        clearPackages();SponsorMemory.save();hazardAt.clear();recipientReadyAt.clear();config=null;super.deactivate();
     }
     private void schedule(){
         var c=WildLifeConfig.get();
@@ -80,21 +81,21 @@ public final class SponsorGames extends Wildcard {
     }
     @Override public void tickSessionOn(){
         sessionTicks++;
+        rememberHazards();
         if(config==null || --nextDrop>0) return;
         schedule();
         List<ServerPlayer> players=PlayerUtils.getAllPlayers().stream().filter(SponsorGames::eligible)
             .filter(p -> sessionTicks>=recipientReadyAt.getOrDefault(p.getUUID(),0L)).toList();
         if(players.isEmpty()) return;
         ServerPlayer p=players.get(random.nextInt(players.size()));
-        Map<String,Integer> counts=history.computeIfAbsent(p.getUUID(),ignored -> new HashMap<>());
+        PlayerMemory memory=SponsorMemory.of(p.getUUID());
+        Map<String,Integer> counts=memory.beliefs;
         var known=config.sponsors.stream().filter(s -> counts.containsKey(s.slug())).toList();
         double loyalty=Math.max(0,Math.min(1,WildLifeConfig.get().SPONSOR_LOYALTY.get()));
         var pool=!known.isEmpty() && random.nextDouble()<loyalty?known:config.sponsors;
         var sponsor=pool.get(random.nextInt(pool.size()));
         int count=counts.getOrDefault(sponsor.slug(),0);
         var tier=config.tiers.get(Math.min(count,config.tiers.size()-1));
-        var giftedArmor=armorHistory.computeIfAbsent(p.getUUID(),ignored -> new EnumMap<>(EquipmentSlot.class));
-        var giftedTools=toolHistory.computeIfAbsent(p.getUUID(),ignored -> new HashMap<>());
         var settings=WildLifeConfig.get();
         long elapsed=LifeSeries.currentSession.getPassedTime().getTicks();
         long mid=20L*Math.max(0,settings.SPONSOR_MID_GAME.get());
@@ -103,17 +104,37 @@ public final class SponsorGames extends Wildcard {
         // Belief still controls package size and title; the shared game clock
         // controls the minimum quality of the candidate reward pool.
         var rewardTier=config.tiers.get(Math.min(Math.max(count,phase),config.tiers.size()-1));
-        var rewards=SponsorRewards.generate(config,sponsor,tier,rewardTier,p,((IPlayer)p).ls$getLives(),random,settings.SPONSOR_THEMED.get(),giftedArmor,giftedTools,phase);
+        boolean recentHazard=hazardAt.containsKey(p.getUUID()) && sessionTicks-hazardAt.get(p.getUUID())<=HAZARD_MEMORY_TICKS;
+        var rewards=SponsorRewards.generate(new SponsorRequest(
+                config,
+                sponsor,
+                tier,
+                rewardTier,
+                p,
+                PlayerState.capture(p,memory,recentHazard),
+                random,
+                ((IPlayer)p).ls$getLives(),
+                phase,
+                settings.SPONSOR_THEMED.get()
+        ));
         if(rewards.isEmpty()) return;
         if(deliver(p,sponsor,tier,rewards)) {
             counts.put(sponsor.slug(),Math.min(count+1,config.tiers.size()));
             for(ItemStack reward:rewards) {
                 var armor=SponsorRewards.armorGift(reward);
-                if(armor!=null) giftedArmor.put(armor.slot(),armor);
+                if(armor!=null) memory.armor.put(armor.slot(),armor);
                 var tool=SponsorRewards.toolGift(reward);
-                if(tool!=null) giftedTools.put(tool.kind(),tool);
+                if(tool!=null) memory.tools.put(tool.kind(),tool);
             }
+            SponsorMemory.markDirty();
+            SponsorMemory.save();
             recipientReadyAt.put(p.getUUID(),sessionTicks+20L*Math.max(600,WildLifeConfig.get().SPONSOR_RECIPIENT_COOLDOWN.get()));
+        }
+    }
+    private void rememberHazards(){
+        for(ServerPlayer p:PlayerUtils.getAllPlayers()){
+            DamageSource damage=p.getLastDamageSource();
+            if(damage!=null && (damage.is(DamageTypeTags.IS_FIRE) || damage.is(DamageTypeTags.IS_FALL))) hazardAt.put(p.getUUID(),sessionTicks);
         }
     }
     private boolean deliver(ServerPlayer p,SponsorConfig.Sponsor sponsor,SponsorConfig.Tier tier,List<ItemStack> rewards){
@@ -145,7 +166,11 @@ public final class SponsorGames extends Wildcard {
         stand.addTag(TAG);
         stand.setInvisible(true);
         stand.setNoGravity(true);
+        //? if <= 26.2 {
+        /*stand.setInvulnerable(true);
+        *///?} else {
         stand.setPermanentlyInvulnerable(true);
+        //?}
         stand.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CHEST));
         Component title=Component.literal(sponsor.name()+" → "+p.getScoreboardName()+" | "+tier.name())
             .withStyle(style -> style.withColor(Integer.parseInt(tier.color().substring(1),16)));
@@ -161,7 +186,13 @@ public final class SponsorGames extends Wildcard {
         p.sendSystemMessage(Component.literal(sponsor.name()+" believes in you! Tier "+tier.tier()+" — "+tier.name()+" package incoming at "+landing.getX()+", "+landing.getY()+", "+landing.getZ()+"."));
         return true;
     }
-    public static boolean isPackage(Entity entity){return entity.entityTags().contains(TAG);}
+    public static boolean isPackage(Entity entity){
+        //? if <= 1.21.11 {
+        /*return entity.getTags().contains(TAG);
+        *///?} else {
+        return entity.entityTags().contains(TAG);
+        //?}
+    }
     public static InteractionResult interact(ServerPlayer player,Entity entity){
         if(!isPackage(entity)) return InteractionResult.PASS;
         Package drop=packages.get(entity.getUUID());
@@ -174,6 +205,7 @@ public final class SponsorGames extends Wildcard {
     }
     public static void serverTick(MinecraftServer s){
         if(lastServer!=s){packages.clear();lastServer=s;}
+        if(s.getTickCount()%1200==0) SponsorMemory.save();
         for(Iterator<Package> it=packages.values().iterator();it.hasNext();){
             Package drop=it.next();
             ArmorStand entity=drop.entity;
@@ -225,5 +257,5 @@ public final class SponsorGames extends Wildcard {
         drop.inventory.clearContent();drop.entity.discard();
     }
     private static void clearPackages(){packages.values().forEach(SponsorGames::remove);packages.clear();}
-    public static void serverStop(MinecraftServer s){clearPackages();lastServer=null;}
+    public static void serverStop(MinecraftServer s){clearPackages();SponsorMemory.unload();lastServer=null;}
 }

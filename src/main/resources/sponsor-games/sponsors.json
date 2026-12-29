@@ -1,7 +1,8 @@
 [
   {
     "name": "BdoubleO100",
-    "personality": "architect"
+    "personality": "architect",
+    "builder": true
   },
   {
     "name": "BigB",
@@ -13,15 +14,18 @@
   },
   {
     "name": "GeminiTay",
-    "personality": "warrior"
+    "personality": "warrior",
+    "builder": true
   },
   {
     "name": "GoodTimesWithScar",
-    "personality": "entrepreneur"
+    "personality": "entrepreneur",
+    "builder": true
   },
   {
     "name": "Grian",
-    "personality": "troublemaker"
+    "personality": "troublemaker",
+    "builder": true
   },
   {
     "name": "ImpulseSV",
@@ -33,15 +37,18 @@
   },
   {
     "name": "LDShadowLady",
-    "personality": "collector"
+    "personality": "collector",
+    "builder": true
   },
   {
     "name": "MumboJumbo",
-    "personality": "inventor"
+    "personality": "inventor",
+    "builder": true
   },
   {
     "name": "PearlescentMoon",
-    "personality": "survivor"
+    "personality": "survivor",
+    "builder": true
   },
   {
     "name": "Rendog",
@@ -49,7 +56,8 @@
   },
   {
     "name": "Smajor1995",
-    "personality": "strategist"
+    "personality": "strategist",
+    "builder": true
   },
   {
     "name": "Skizzleman",
@@ -57,7 +65,8 @@
   },
   {
     "name": "Smallishbeans",
-    "personality": "berserker"
+    "personality": "berserker",
+    "builder": true
   },
   {
     "name": "SolidarityGaming",
