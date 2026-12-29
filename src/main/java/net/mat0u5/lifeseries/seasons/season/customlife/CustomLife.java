@@ -5,6 +5,9 @@ import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.seasons.boogeyman.BoogeymanManager;
 import net.mat0u5.lifeseries.seasons.secretsociety.SecretSociety;
+import net.mat0u5.lifeseries.seasons.season.secretlife.CustomSecretTasks;
+import net.mat0u5.lifeseries.seasons.season.secretlife.SecretKeeper;
+import net.mat0u5.lifeseries.seasons.season.secretlife.TaskManager;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeConfig;
@@ -40,6 +43,8 @@ public final class CustomLife extends Season {
     private CustomLifeProfile profile;
     private TwistActivationContext societyContext;
     String traderTag;
+    CustomLifeSizeShifting sizeShifting;
+    private CustomSecretTasks secretTasks;
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
 
@@ -57,7 +62,8 @@ public final class CustomLife extends Season {
     private static void validateBindings(CustomLifeProfile candidate) {
         if (candidate.rotation().enabled()
                 && candidate.selection().ownership().get(TIME_DILATION) != TwistOwnership.ROTATING
-                && candidate.selection().ownership().get(CustomLifeTraders.ID) != TwistOwnership.ROTATING) {
+                && candidate.selection().ownership().get(CustomLifeTraders.ID) != TwistOwnership.ROTATING
+                && candidate.selection().ownership().get(CustomLifeSizeShifting.ID) != TwistOwnership.ROTATING) {
             throw new IllegalArgumentException("Enabled rotation requires an eligible rotating twist");
         }
         var modes = candidate.selection().ownership();
@@ -68,13 +74,18 @@ public final class CustomLife extends Season {
             throw new IllegalArgumentException("Choose exactly one persistent lives system");
         }
         candidate.selection().ownership().forEach((id, mode) -> {
-            boolean objective = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id);
+            boolean objective = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id)
+                    || CustomSecretTasks.ID.equals(id);
             if (objective && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
                 throw new IllegalArgumentException(id + " requires persistent ownership");
             }
+            if (mode != TwistOwnership.DISABLED && CustomLifeSizeShifting.ID.equals(id)
+                    && !CustomLifeSizeShifting.supported()) {
+                throw new IllegalArgumentException("Size Shifting requires Minecraft 1.21.2 or newer");
+            }
             if (mode != TwistOwnership.DISABLED && !objective
                     && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)
-                    && !CustomLifeTraders.ID.equals(id)) {
+                    && !CustomLifeTraders.ID.equals(id) && !CustomLifeSizeShifting.ID.equals(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
@@ -98,10 +109,12 @@ public final class CustomLife extends Season {
                         .get("tick_offline_players") instanceof CustomLifeProfile.Flag flag && flag.value()));
         runtime.register(CustomLifeProfileConfig.definition(TIME_DILATION), CustomLifeTimeDilation::new);
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeTraders.ID), () -> new CustomLifeTraders(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeSizeShifting.ID), () -> new CustomLifeSizeShifting(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
                 () -> CustomLifeObjectives.society(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomSecretTasks.ID), () -> new CustomSecretTasks(this));
         owner = session;
         rotation = new CustomLifeRotationController(runtime, new Random(), DEFAULT_ROTATION_TICKS);
     }
@@ -113,6 +126,7 @@ public final class CustomLife extends Season {
                 throw new IllegalStateException("Enable the lives system before starting Custom Life");
             }
             profile = readProfile(server);
+            requireTaskLocations(profile);
             selectLives(profile);
             prepareRuntime(LifeSeries.currentSession);
             return super.sessionStart();
@@ -187,7 +201,13 @@ public final class CustomLife extends Season {
 
     @Override public void initialize() {
         super.initialize();
+        TaskManager.initializeForCustomLife();
         if (server != null) initializeProfile(server);
+    }
+
+    @Override public void reloadStart() {
+        super.reloadStart();
+        TaskManager.initializeForCustomLife();
     }
 
     @Override public void reload() {
@@ -280,8 +300,45 @@ public final class CustomLife extends Season {
 
     @Override public void onPlayerJoin(ServerPlayer player) {
         super.onPlayerJoin(player);
+        if (sizeShifting != null) sizeShifting.reattach(player);
         if (secretSociety.isMember(player)) player.addTag("society_member");
         else player.removeTag("society_member");
+    }
+
+    @Override public void onPlayerRespawn(ServerPlayer player) {
+        super.onPlayerRespawn(player);
+        if (sizeShifting != null) sizeShifting.reattach(player);
+        if (secretTasks != null && LifeSeries.currentSession.statusStarted()) {
+            secretTasks.onPlayerRespawn(player);
+        }
+    }
+
+    @Override public boolean isAllowedToAttack(ServerPlayer attacker, ServerPlayer victim, boolean allowSelfDefense) {
+        return secretTasks != null && LifeSeries.currentSession.statusStarted() && secretTasks.isInfected(attacker)
+                || super.isAllowedToAttack(attacker, victim, allowSelfDefense);
+    }
+
+    public CustomSecretTasks secretTasks() {
+        return secretTasks;
+    }
+
+    public void setSecretTasks(CustomSecretTasks binding) {
+        secretTasks = binding;
+    }
+
+    public boolean hasSecretTasksConfigured() {
+        var desired = currentProfile();
+        return desired != null && hasSecretTasks(desired);
+    }
+
+    private static boolean hasSecretTasks(CustomLifeProfile desired) {
+        return desired.selection().ownership().get(CustomSecretTasks.ID) == TwistOwnership.PERSISTENT;
+    }
+
+    private static void requireTaskLocations(CustomLifeProfile desired) {
+        if (hasSecretTasks(desired) && !SecretKeeper.checkSecretLifePositions()) {
+            throw new IllegalStateException("Set up the Secret Keeper buttons and reward location before enabling live tasks");
+        }
     }
 
     public void initializeProfile(MinecraftServer server) {
@@ -352,6 +409,7 @@ public final class CustomLife extends Season {
             return () -> useLivesManager(previousLives);
         }
         var previous = profile;
+        requireTaskLocations(candidate);
         if (usesTime(previous) != usesTime(candidate)) {
             throw new IllegalArgumentException("Changing the life unit requires a new session");
         }

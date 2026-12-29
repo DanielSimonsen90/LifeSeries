@@ -7,7 +7,13 @@ import net.minecraft.core.BlockPos;
 
 public class SecretLifeLocationConfig extends SimpleConfig {
     public SecretLifeLocationConfig() {
-        super(LifeSeries.MOD_ID+":secretlife_locations", "lifeseries/main", "DO_NOT_MODIFY_secretlife_locations.properties");
+        this(false);
+    }
+
+    SecretLifeLocationConfig(boolean custom) {
+        super(LifeSeries.MOD_ID + (custom ? ":customlife_task_locations" : ":secretlife_locations"),
+                "lifeseries/main", custom ? "DO_NOT_MODIFY_customlife_task_locations.properties"
+                        : "DO_NOT_MODIFY_secretlife_locations.properties");
     }
 
     public void loadLocations() {

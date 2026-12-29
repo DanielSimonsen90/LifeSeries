@@ -412,7 +412,10 @@ public enum ModifiableSound {
 
 	public static void registerAllSounds() {
 		for (ModifiableSound modifiableSound : ModifiableSound.values()) {
-			if (modifiableSound.requiredSeason != null && currentSeason != null && currentSeason.getSeason() != modifiableSound.requiredSeason) continue;
+            boolean customTaskSound = currentSeason != null && currentSeason.getSeason() == Seasons.CUSTOM_LIFE
+                    && modifiableSound.requiredSeason == Seasons.SECRET_LIFE;
+            if (!customTaskSound && modifiableSound.requiredSeason != null && currentSeason != null
+                    && currentSeason.getSeason() != modifiableSound.requiredSeason) continue;
 			ModifiableSoundManager.register(modifiableSound.name, modifiableSound.defaultSoundId, modifiableSound.cachedSoundId);
 		}
 	}

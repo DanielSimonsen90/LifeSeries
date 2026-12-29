@@ -126,7 +126,11 @@ public class SecretLife extends Season {
     }
 
     public void initializeItemSpawner() {
-        itemSpawner = new ItemSpawner();
+        itemSpawner = createTaskItemSpawner();
+    }
+
+    static ItemSpawner createTaskItemSpawner() {
+        ItemSpawner itemSpawner = new ItemSpawner();
         itemSpawner.addItem(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), 10);
         itemSpawner.addItem(new ItemStack(Items.ANCIENT_DEBRIS), 10);
         itemSpawner.addItem(new ItemStack(Items.EXPERIENCE_BOTTLE, 16), 10);
@@ -268,6 +272,7 @@ public class SecretLife extends Season {
         );
         itemSpawner.addItem(patat, 1);
         //?}
+        return itemSpawner;
     }
 
     @Override

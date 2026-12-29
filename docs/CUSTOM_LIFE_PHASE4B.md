@@ -1,6 +1,6 @@
 # Custom Life runtime verification
 
-Custom Life supports Count-Based Lives or Time-Based Lives. Time Dilation and Simple Traders can run as persistent or rotating twists. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
+Custom Life supports Count-Based Lives or Time-Based Lives. Time Dilation, Size Shifting and Simple Traders can run as persistent or rotating twists. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
 
 ## Count-Based Lives
 
@@ -20,6 +20,16 @@ Time-Based Lives uses the Limited Life color-tier punishment for both objectives
 - `setting.boogeyman.activation_mode=exclusive` schedules one objective. When both are enabled, `setting.boogeyman.choice=boogeyman` or `secret_society` selects which one. Boogeyman is the default in that case.
 - `setting.boogeyman.activation_mode=executor_choice` waits for `/custom-life objective boogeyman` or `/custom-life objective secret_society`. This is the default mode. The selection is persisted with the profile.
 
+## Secret Tasks
+
+Set `ownership.secret_tasks=PERSISTENT` with either lives system. It can start while Boogeyman and Secret Society wait for Executor Choice. Set the three Secret Keeper buttons and the reward location using `/task changeLocations` before starting. Task administration uses the existing `/task` commands.
+
+Normal Minecraft healing continues. Task rewards restore current health up to the player's maximum. Each full heart of overflow becomes an item reward from the task loot pool. Task failure reduces current health and can kill a player, applying the session's normal death rules. Custom Life applies assignments and outcomes immediately so a pause, disconnect or restart cannot cancel a queued health or item reward. Secret Life keeps its existing health rules and task presentation.
+
+## Size Shifting
+
+Set `ownership.size_shifting=PERSISTENT` or `ROTATING` on Minecraft 1.21.2 or newer. Holding sneak shrinks the player and holding jump grows them from the ground or in water if there is room. Sizes stay fixed during a pause. The binding uses its own scale modifier and removes it when disabled so other scale modifiers can remain.
+
 ## Simple Traders
 
 Set `ownership.simple_traders=PERSISTENT` or `ROTATING`. Custom Life uses the Simple Life spawn cadence and dirt-based offers. During activation it replaces the vanilla wandering trader spawner. The session clock pauses the spawn cadence, and activation ownership follows the traders and their llamas across chunk unloads. Changing from rotating to persistent preserves the active traders and cooldown. Disabling or rotating away releases the vanilla spawner and removes loaded entities owned by the twist on the next server tick. Entities in unloaded chunks are removed when they next tick.
@@ -29,8 +39,8 @@ Set `ownership.simple_traders=PERSISTENT` or `ROTATING`. Custom Life uses the Si
 | Area | Work to verify |
 | --- | --- |
 | Lives and progression | Bind Final Life progression. Compare Custom Life death penalties, kill rewards and gifts against their preset equivalents. |
-| Social mechanics | Bind Soulmate Bond, standalone Secret Tasks and Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including reward and penalty application for online players. |
-| Wildcards and extras | Bind Size Shifting, Hunger, Snails, Mob Swap, Callback and Sponsor Games. Verify their resource cleanup and preset behavior. |
+| Social mechanics | Bind Soulmate Bond and Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including reward and penalty application for online players. |
+| Wildcards and extras | Bind Hunger, Snails, Mob Swap, Callback and Sponsor Games. Verify their resource cleanup and preset behavior. |
 | World progression | Bind Winter Progression and Red Winter. Check pause, reload and preset behavior. |
 
 The abilities and Trivia work belongs to [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
@@ -73,3 +83,8 @@ The probe checks Executor Choice with Count-Based Lives, Combined with Time-Base
 Copy [CustomLifeTradersProbe.java](verification/CustomLifeTradersProbe.java) into the same events directory in a disposable checkout. Call `CustomLifeTradersProbe.start(server);` at the end of `Events.onServerStart` after session restoration. Run once in a fresh loopback Fabric world with `currentSeries=customlife`.
 
 The expected marker is `CUSTOM_LIFE_TRADERS_PASS`. The probe starts a rotation containing both Time Dilation and Simple Traders, checks that changing ownership preserves the trader activation and cooldown, and checks cleanup against an entity tagged by the Simple Life preset. It creates its own trader and llama to exercise the cleanup path.
+
+
+## Secret Tasks and Size Shifting probes
+
+The [Secret Tasks](verification/CustomSecretTasksProbe.java) and [Size Shifting](verification/CustomLifeSizeShiftingProbe.java) fixtures run on fresh Fabric 26.4 worlds. Put each fixture in the Java package it declares and call its `start(server)` after `currentSession.restoreTwists(server)` in a disposable checkout. Run one fixture per world. The expected markers are `CUSTOM_SECRET_TASKS_PASS` and `CUSTOM_LIFE_SIZE_SHIFTING_PASS`.

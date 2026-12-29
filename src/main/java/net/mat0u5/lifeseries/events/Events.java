@@ -12,6 +12,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilitie
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.ParryAbility;
+import net.mat0u5.lifeseries.seasons.season.secretlife.CustomSecretTasks;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretKeeper;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.morph.MorphManager;
@@ -90,6 +91,7 @@ public class Events {
             LifeSkinsManager.onPlayerJoin(player);
             currentSeason.onPlayerJoin(player);
             SessionTranscript.playerJoin(player);
+        CustomSecretTasks.removeExpiredBooks(player);
         MorphManager.onPlayerJoin(player);
         InBetweenManager.onPlayerJoin(player);
         DatapackIntegration.EVENT_PLAYER_JOIN.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
@@ -240,7 +242,7 @@ public class Events {
             }
             InteractionResult egguh = net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.useBlock(player, serverLevel, hitResult.getBlockPos());
             if (egguh != InteractionResult.PASS) return egguh;
-            if (currentSeason instanceof SecretLife) {
+            if (currentSeason instanceof SecretLife || CustomSecretTasks.canConfigure()) {
                 SecretKeeper.onBlockUse(player, serverLevel, hitResult);
             }
             if (blacklist == null) return InteractionResult.PASS;
@@ -281,7 +283,8 @@ public class Events {
         if (level.isClientSide()) return InteractionResult.PASS;
         if (InBetweenManager.shouldBlockInteractions(player)) return InteractionResult.FAIL;
         if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.protectedBlock(level, pos)) return InteractionResult.FAIL;
-        if (currentSeason instanceof SecretLife && SecretKeeper.preventBlockBreak(player, pos)) {
+        if ((currentSeason instanceof SecretLife || CustomSecretTasks.active() != null)
+                && SecretKeeper.preventBlockBreak(player, pos)) {
             return InteractionResult.FAIL;
         }
         if (blacklist == null) return InteractionResult.PASS;
