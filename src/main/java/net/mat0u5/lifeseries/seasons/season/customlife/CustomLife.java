@@ -14,7 +14,11 @@ import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeBoogeymanManager;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeSecretSociety;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
+import net.mat0u5.matlib.events.EventResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames;
 import net.mat0u5.lifeseries.seasons.session.Session;
+import net.mat0u5.lifeseries.seasons.twist.CallbackRotation;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
@@ -44,6 +48,9 @@ public final class CustomLife extends Season {
     private TwistActivationContext societyContext;
     String traderTag;
     CustomLifeSizeShifting sizeShifting;
+    CustomLifeSnails snailBinding;
+    CustomLifeCallback callback;
+    CustomLifeSoulmates soulmateBinding;
     private CustomSecretTasks secretTasks;
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
@@ -60,13 +67,15 @@ public final class CustomLife extends Season {
     }
 
     private static void validateBindings(CustomLifeProfile candidate) {
-        if (candidate.rotation().enabled()
-                && candidate.selection().ownership().get(TIME_DILATION) != TwistOwnership.ROTATING
-                && candidate.selection().ownership().get(CustomLifeTraders.ID) != TwistOwnership.ROTATING
-                && candidate.selection().ownership().get(CustomLifeSizeShifting.ID) != TwistOwnership.ROTATING) {
+        if (candidate.rotation().enabled() && candidate.selection().rotating().isEmpty()) {
             throw new IllegalArgumentException("Enabled rotation requires an eligible rotating twist");
         }
         var modes = candidate.selection().ownership();
+        var callbackMode = modes.getOrDefault(CallbackRotation.ID, TwistOwnership.DISABLED);
+        if (callbackMode == TwistOwnership.ROTATING || callbackMode == TwistOwnership.PERSISTENT
+                && !candidate.rotation().enabled()) {
+            throw new IllegalArgumentException("Callback must be persistent and requires enabled rotation");
+        }
         boolean count = modes.get(COUNT_LIVES) == TwistOwnership.PERSISTENT;
         boolean time = modes.get(TIME_LIVES) == TwistOwnership.PERSISTENT;
         if (count == time || modes.get(COUNT_LIVES) == TwistOwnership.ROTATING
@@ -75,7 +84,7 @@ public final class CustomLife extends Season {
         }
         candidate.selection().ownership().forEach((id, mode) -> {
             boolean objective = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id)
-                    || CustomSecretTasks.ID.equals(id);
+                    || CustomSecretTasks.ID.equals(id) || CustomLifeSoulmates.ID.equals(id);
             if (objective && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
                 throw new IllegalArgumentException(id + " requires persistent ownership");
             }
@@ -83,9 +92,15 @@ public final class CustomLife extends Season {
                     && !CustomLifeSizeShifting.supported()) {
                 throw new IllegalArgumentException("Size Shifting requires Minecraft 1.21.2 or newer");
             }
+            if (mode != TwistOwnership.DISABLED && SponsorGames.CUSTOM_ID.equals(id)
+                    && !SponsorGames.supportsCustomBinding()) {
+                throw new IllegalArgumentException("Sponsor Games requires Minecraft 1.20.5 or newer");
+            }
             if (mode != TwistOwnership.DISABLED && !objective
                     && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)
-                    && !CustomLifeTraders.ID.equals(id) && !CustomLifeSizeShifting.ID.equals(id)) {
+                    && !CustomLifeTraders.ID.equals(id) && !CustomLifeSizeShifting.ID.equals(id)
+                    && !SponsorGames.CUSTOM_ID.equals(id) && !CustomLifeSnails.ID.equals(id)
+                    && !CallbackRotation.ID.equals(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
@@ -110,6 +125,10 @@ public final class CustomLife extends Season {
         runtime.register(CustomLifeProfileConfig.definition(TIME_DILATION), CustomLifeTimeDilation::new);
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeTraders.ID), () -> new CustomLifeTraders(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeSizeShifting.ID), () -> new CustomLifeSizeShifting(this));
+        runtime.register(CustomLifeProfileConfig.definition(SponsorGames.CUSTOM_ID), SponsorGames::customBinding);
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeSnails.ID), () -> new CustomLifeSnails(this));
+        runtime.register(CustomLifeProfileConfig.definition(CallbackRotation.ID), () -> new CustomLifeCallback(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeSoulmates.ID), () -> new CustomLifeSoulmates(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
@@ -307,6 +326,7 @@ public final class CustomLife extends Season {
 
     @Override public void onPlayerRespawn(ServerPlayer player) {
         super.onPlayerRespawn(player);
+        if (snailBinding != null) snailBinding.onRespawn(player);
         if (sizeShifting != null) sizeShifting.reattach(player);
         if (secretTasks != null && LifeSeries.currentSession.statusStarted()) {
             secretTasks.onPlayerRespawn(player);
@@ -316,6 +336,48 @@ public final class CustomLife extends Season {
     @Override public boolean isAllowedToAttack(ServerPlayer attacker, ServerPlayer victim, boolean allowSelfDefense) {
         return secretTasks != null && LifeSeries.currentSession.statusStarted() && secretTasks.isInfected(attacker)
                 || super.isAllowedToAttack(attacker, victim, allowSelfDefense);
+    }
+
+    @Override public void onPlayerDisconnect(ServerPlayer player) {
+        super.onPlayerDisconnect(player);
+        if (snailBinding != null) snailBinding.onDisconnect(player);
+    }
+
+    int soulmateAssignmentSeconds() {
+        return number(profile, CustomLifeSoulmates.ID, "assign_seconds", 60);
+    }
+
+    private boolean soulmateFlag(String name) {
+        var settings = profile.settings().getOrDefault(CustomLifeSoulmates.ID, Map.of());
+        return !(settings.get(name) instanceof CustomLifeProfile.Flag flag) || flag.value();
+    }
+
+    boolean shareSoulmateLives() {
+        return soulmateFlag("share_lives");
+    }
+
+    boolean allowSoulmatePvp() {
+        return soulmateFlag("allow_partner_pvp");
+    }
+
+    @Override public EventResult onPrePlayerDamage(ServerPlayer player, DamageSource source, float amount) {
+        if (soulmateBinding != null && soulmateBinding.deniesDamage(player, source)) return EventResult.DENY;
+        return super.onPrePlayerDamage(player, source, amount);
+    }
+
+    @Override public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
+        super.onPlayerDamage(player, source, amount);
+        if (soulmateBinding != null) soulmateBinding.damage(player, source, amount);
+    }
+
+    @Override public void onPlayerHeal(ServerPlayer player, float amount) {
+        super.onPlayerHeal(player, amount);
+        if (soulmateBinding != null) soulmateBinding.heal(player, amount);
+    }
+
+    @Override public void onPlayerDeath(ServerPlayer player, DamageSource source) {
+        super.onPlayerDeath(player, source);
+        if (soulmateBinding != null) soulmateBinding.death(player, source);
     }
 
     public CustomSecretTasks secretTasks() {
@@ -372,7 +434,7 @@ public final class CustomLife extends Season {
     }
 
     public void startComposition() {
-        rotation.apply(CustomLifeObjectives.effectiveProfile(profile));
+        rotation.apply(CustomLifeObjectives.effectiveProfile(profile), rotationLimit(profile));
     }
 
     public CustomLifeProfile prepareRecovery(MinecraftServer server, Session session) throws IOException {
@@ -395,7 +457,27 @@ public final class CustomLife extends Season {
     }
 
     public void tickComposition() {
-        if (rotation != null) rotation.tick();
+        if (rotation == null) return;
+        if (callback == null) {
+            rotation.tick();
+            return;
+        }
+        var runtime = owner.getTwistRuntime();
+        if (!runtime.clock().running()) return;
+        int duration = owner.isInfiniteSession() ? 144000 : owner.getSessionLength().getTicks();
+        double turnOff = number(profile, CallbackRotation.ID, "turn_off_percent", 75) / 100.0;
+        int nextLimit = callback.schedule.tick(runtime.clock().elapsedTicks(), duration, turnOff,
+                profile.rotation().maxConcurrent());
+        if (nextLimit >= 0) rotation.rotate(nextLimit);
+    }
+
+    private int rotationLimit(CustomLifeProfile candidate) {
+        int cap = candidate.rotation().maxConcurrent();
+        if (!candidate.selection().persistent().contains(CallbackRotation.ID)) return cap;
+        if (callback == null) return 1;
+        var live = owner.getTwistRuntime().checkpoint();
+        return callback.schedule.activeLimit(cap, new net.mat0u5.lifeseries.seasons.twist.TwistSelection(live.ownership())
+                .rotating().size());
     }
 
     public Runnable applyLive(CustomLifeProfile candidate) {
@@ -413,7 +495,7 @@ public final class CustomLife extends Season {
         if (usesTime(previous) != usesTime(candidate)) {
             throw new IllegalArgumentException("Changing the life unit requires a new session");
         }
-        Runnable rollback = rotation.apply(effectiveProfile(candidate));
+        Runnable rollback = rotation.apply(effectiveProfile(candidate), rotationLimit(candidate));
         profile = candidate;
         return () -> {
             rollback.run();

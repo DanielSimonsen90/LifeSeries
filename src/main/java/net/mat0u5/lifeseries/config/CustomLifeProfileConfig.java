@@ -21,15 +21,19 @@ public final class CustomLifeProfileConfig {
     private static MinecraftServer owner;
     private static CustomLifeProfileStore store;
     private static CustomLifeProfiles profiles;
-    private static final Map<String, TwistDefinition> DEFINITIONS = Map.of(
-            "count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives")),
-            "time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives")),
-            "size_shifting", new TwistDefinition("size_shifting", Set.of(), Set.of()),
-            "simple_traders", new TwistDefinition("simple_traders", Set.of(), Set.of()),
-            "time_dilation", new TwistDefinition("time_dilation", Set.of(), Set.of()),
-            "boogeyman", new TwistDefinition("boogeyman", Set.of(), Set.of()),
-            "secret_tasks", new TwistDefinition("secret_tasks", Set.of(), Set.of()),
-            "secret_society", new TwistDefinition("secret_society", Set.of(), Set.of()));
+    private static final Map<String, TwistDefinition> DEFINITIONS = Map.ofEntries(
+            Map.entry("count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives"))),
+            Map.entry("time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives"))),
+            Map.entry("size_shifting", new TwistDefinition("size_shifting", Set.of(), Set.of())),
+            Map.entry("soulmate_bond", new TwistDefinition("soulmate_bond", Set.of(), Set.of())),
+            Map.entry("callback", new TwistDefinition("callback", Set.of(), Set.of())),
+            Map.entry("snails", new TwistDefinition("snails", Set.of(), Set.of())),
+            Map.entry("sponsor_games", new TwistDefinition("sponsor_games", Set.of(), Set.of())),
+            Map.entry("simple_traders", new TwistDefinition("simple_traders", Set.of(), Set.of())),
+            Map.entry("time_dilation", new TwistDefinition("time_dilation", Set.of(), Set.of())),
+            Map.entry("boogeyman", new TwistDefinition("boogeyman", Set.of(), Set.of())),
+            Map.entry("secret_tasks", new TwistDefinition("secret_tasks", Set.of(), Set.of())),
+            Map.entry("secret_society", new TwistDefinition("secret_society", Set.of(), Set.of())));
     private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
             "count_based_lives", Map.of(
                     "default_lives", wholeNumber(1, Integer.MAX_VALUE),
@@ -42,6 +46,11 @@ public final class CustomLifeProfileConfig {
                     "time_kill", wholeNumber(0, Integer.MAX_VALUE),
                     "time_death_boogeyman", wholeNumber(-Integer.MAX_VALUE, 0),
                     "time_kill_boogeyman", wholeNumber(0, Integer.MAX_VALUE)),
+            "callback", Map.of("turn_off_percent", wholeNumber(1, 100)),
+            "soulmate_bond", Map.of(
+                    "assign_seconds", wholeNumber(0, Integer.MAX_VALUE),
+                    "share_lives", new SettingRule(Flag.class, value -> true, "boolean"),
+                    "allow_partner_pvp", new SettingRule(Flag.class, value -> true, "boolean")),
             "boogeyman", Map.of(
                     "activation_mode", textChoice("exclusive", "combined", "executor_choice"),
                     "choice", textChoice("boogeyman", "secret_society")));

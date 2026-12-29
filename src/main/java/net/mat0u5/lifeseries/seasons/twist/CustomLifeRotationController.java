@@ -30,11 +30,15 @@ public final class CustomLifeRotationController {
      * The returned rollback must run before another apply or tick.
      */
     public Runnable apply(CustomLifeProfile candidate) {
+        return apply(candidate, candidate.rotation().maxConcurrent());
+    }
+
+    public Runnable apply(CustomLifeProfile candidate, int limit) {
         Objects.requireNonNull(candidate);
         var previous = profile;
         long previousWindow = nextWindow;
         long window = currentWindow() + 1;
-        Runnable rollback = runtime.applyReversible(resolve(candidate, runtime.manager().activeIds()));
+        Runnable rollback = runtime.applyReversible(resolve(candidate, runtime.manager().activeIds(), limit));
         profile = candidate;
         nextWindow = previous == null ? window : Math.max(window, previousWindow);
         return () -> {
@@ -61,8 +65,11 @@ public final class CustomLifeRotationController {
             throw new IllegalArgumentException("Saved profile does not match checkpoint persistent twists");
         }
         var rotating = new TwistSelection(ownership).rotating();
+        boolean callbackEnded = expected.contains(CallbackRotation.ID)
+                && CallbackRotation.ended(checkpoint.state().get(CallbackRotation.ID));
         if (!saved.selection().rotating().containsAll(rotating)
-                || saved.rotation().enabled() && rotating.isEmpty()
+                || saved.rotation().enabled() && rotating.isEmpty() && !callbackEnded
+                || callbackEnded && !rotating.isEmpty()
                 || rotating.size() > (saved.rotation().enabled() ? saved.rotation().maxConcurrent() : 0)) {
             throw new IllegalArgumentException("Saved profile does not match checkpoint rotating twists");
         }
@@ -73,7 +80,7 @@ public final class CustomLifeRotationController {
         if (profile == null || !profile.rotation().enabled() || !runtime.clock().running()) return;
         long window = currentWindow();
         if (window < nextWindow) return;
-        runtime.apply(resolve(profile, Set.of()));
+        rotate(profile.rotation().maxConcurrent());
         nextWindow = window + 1;
     }
 
@@ -81,14 +88,21 @@ public final class CustomLifeRotationController {
         return runtime.clock().elapsedTicks() / intervalTicks;
     }
 
-    private TwistSelection resolve(CustomLifeProfile candidate, Set<String> preserve) {
+    public void rotate(int limit) {
+        if (profile == null || !profile.rotation().enabled() || !runtime.clock().running()) return;
+        runtime.apply(resolve(profile, Set.of(), limit));
+    }
+
+    private TwistSelection resolve(CustomLifeProfile candidate, Set<String> preserve, int limit) {
         Map<String, TwistOwnership> desired = new LinkedHashMap<>();
         candidate.selection().persistent().forEach(id -> desired.put(id, TwistOwnership.PERSISTENT));
         if (candidate.rotation().enabled()) {
             var eligible = new ArrayList<>(candidate.selection().rotating().stream().sorted().toList());
             if (eligible.isEmpty()) throw new IllegalArgumentException("Rotation requires at least one eligible twist");
-            int limit = candidate.rotation().maxConcurrent();
-            if (limit < 1) throw new IllegalArgumentException("Rotation requires a positive concurrent twist limit");
+            if (limit < 0 || limit > candidate.rotation().maxConcurrent()) {
+                throw new IllegalArgumentException("Rotation exceeds its allowed concurrent twist limit");
+            }
+            if (limit == 0) return new TwistSelection(desired);
             Set<String> chosen = new LinkedHashSet<>();
             for (String id : eligible) {
                 if (preserve.contains(id)) include(id, eligible, chosen, desired.keySet(), limit);

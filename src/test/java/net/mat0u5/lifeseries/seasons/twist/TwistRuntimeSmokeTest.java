@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class TwistRuntimeSmokeTest {
     public static void main(String[] args) throws Exception {
         verifyCustomLifeRotation();
+        verifyCallbackRotation();
         verifyCustomLifeObjectives();
         verifyProfileValidation();
         verifyProfileRollback();
@@ -215,6 +216,21 @@ public final class TwistRuntimeSmokeTest {
             Files.deleteIfExists(path);
             Files.delete(directory);
         }
+    }
+
+    private static void verifyCallbackRotation() {
+        var callback = new CallbackRotation();
+        callback.start(0);
+        check(callback.tick(5999, 144000, .75, 2) == -1, "callback holds its first selection for five minutes");
+        check(callback.tick(6000, 144000, .75, 2) == 1, "callback begins with one rotating twist");
+        check(callback.tick(60000, 144000, .75, 2) == 2, "callback respects the cap when ramping up");
+        check(callback.tick(102000, 144000, .75, 2) == 2, "callback finale respects the cap");
+        check(callback.tick(108000, 144000, .75, 2) == 0, "callback releases rotating twists at the cutoff");
+        var restored = new CallbackRotation();
+        restored.restore(callback.save());
+        check(CallbackRotation.ended(restored.save()) && restored.activeLimit(2, 0) == 0,
+                "callback checkpoint retains the completed finale");
+        check(restored.tick(112000, 144000, .75, 2) == -1, "completed callback does not start again");
     }
 
     private static void verifyCustomLifeRotation() {

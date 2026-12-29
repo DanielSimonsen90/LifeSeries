@@ -1,6 +1,6 @@
 # Custom Life runtime verification
 
-Custom Life supports Count-Based Lives or Time-Based Lives. Time Dilation, Size Shifting and Simple Traders can run as persistent or rotating twists. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
+Custom Life supports Count-Based Lives or Time-Based Lives. Time Dilation, Size Shifting, Simple Traders, Snails and Sponsor Games can run as persistent or rotating twists. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
 
 ## Count-Based Lives
 
@@ -20,6 +20,10 @@ Time-Based Lives uses the Limited Life color-tier punishment for both objectives
 - `setting.boogeyman.activation_mode=exclusive` schedules one objective. When both are enabled, `setting.boogeyman.choice=boogeyman` or `secret_society` selects which one. Boogeyman is the default in that case.
 - `setting.boogeyman.activation_mode=executor_choice` waits for `/custom-life objective boogeyman` or `/custom-life objective secret_society`. This is the default mode. The selection is persisted with the profile.
 
+## Soulmate Bond
+
+Set `ownership.soulmate_bond=PERSISTENT` with either lives system. It randomly pairs online, eligible players after one minute of active session time and pairs additional unpaired players as they become available. Linked players share health, and a normal death propagates without awarding a second credited kill. The default bond also keeps both life balances aligned to the lower balance and permits partner PvP. Override these defaults with `setting.soulmate_bond.assign_seconds`, `setting.soulmate_bond.share_lives` and `setting.soulmate_bond.allow_partner_pvp`. Pairs survive reload and restart.
+
 ## Secret Tasks
 
 Set `ownership.secret_tasks=PERSISTENT` with either lives system. It can start while Boogeyman and Secret Society wait for Executor Choice. Set the three Secret Keeper buttons and the reward location using `/task changeLocations` before starting. Task administration uses the existing `/task` commands.
@@ -34,13 +38,23 @@ Set `ownership.size_shifting=PERSISTENT` or `ROTATING` on Minecraft 1.21.2 or ne
 
 Set `ownership.simple_traders=PERSISTENT` or `ROTATING`. Custom Life uses the Simple Life spawn cadence and dirt-based offers. During activation it replaces the vanilla wandering trader spawner. The session clock pauses the spawn cadence, and activation ownership follows the traders and their llamas across chunk unloads. Changing from rotating to persistent preserves the active traders and cooldown. Disabling or rotating away releases the vanilla spawner and removes loaded entities owned by the twist on the next server tick. Entities in unloaded chunks are removed when they next tick.
 
+## Snails and Sponsor Games
+
+Use `ownership.snails` or `ownership.sponsor_games` with `PERSISTENT` or `ROTATING`. Snails use the native pursuit and drowning rules. Custom Life pauses their movement and attacks and restores their saved location when the bound player returns in a loaded chunk. Otherwise the normal near-player spawn is used.
+
+Sponsor Games uses the Wild Life reward pool and settings. Time-Based Lives uses the equivalent life tier for reward eligibility. A pause freezes package descent, access timers and recipient cooldowns. Active and unclaimed packages keep their inventory and timers across restart and resume in loaded chunks. Disabling either twist removes its own entities.
+
+## Callback
+
+Set `ownership.callback=PERSISTENT` in a profile with rotation enabled and at least one rotating twist. Callback starts with one rotating mechanic, shortens the interval as the session progresses, and expands the finale up to the profile's concurrent cap. It holds the current selection in the brief lead-in to the finale and releases rotating mechanics at the cutoff. Persistent mechanics stay active. The default cutoff is 75% of the session. Set `setting.callback.turn_off_percent` to change it. Infinite sessions use the legacy two-hour reference duration.
+
 ## Open runtime work
 
 | Area | Work to verify |
 | --- | --- |
 | Lives and progression | Bind Final Life progression. Compare Custom Life death penalties, kill rewards and gifts against their preset equivalents. |
-| Social mechanics | Bind Soulmate Bond and Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including reward and penalty application for online players. |
-| Wildcards and extras | Bind Hunger, Snails, Mob Swap, Callback and Sponsor Games. Verify their resource cleanup and preset behavior. |
+| Social mechanics | Bind Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including reward and penalty application for online players. |
+| Wildcards and extras | Bind Hunger and Mob Swap. Verify their resource cleanup and preset behavior. |
 | World progression | Bind Winter Progression and Red Winter. Check pause, reload and preset behavior. |
 
 The abilities and Trivia work belongs to [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
@@ -88,3 +102,15 @@ The expected marker is `CUSTOM_LIFE_TRADERS_PASS`. The probe starts a rotation c
 ## Secret Tasks and Size Shifting probes
 
 The [Secret Tasks](verification/CustomSecretTasksProbe.java) and [Size Shifting](verification/CustomLifeSizeShiftingProbe.java) fixtures run on fresh Fabric 26.4 worlds. Put each fixture in the Java package it declares and call its `start(server)` after `currentSession.restoreTwists(server)` in a disposable checkout. Run one fixture per world. The expected markers are `CUSTOM_SECRET_TASKS_PASS` and `CUSTOM_LIFE_SIZE_SHIFTING_PASS`.
+
+
+## Sponsor Games, Snails and Callback probes
+
+[CustomLifeSponsorsProbe.java](verification/CustomLifeSponsorsProbe.java) exercises a combined profile on Fabric 26.4 with a server-side player fixture. Wire it from `Events.onServerStart` after session restoration and start a fresh disposable world twice. The expected markers are `CUSTOM_LIFE_SPONSORS_STARTED` and `CUSTOM_LIFE_SPONSORS_RECOVERED`. It checks actual package delivery, frozen descent and snail motion on pause, snail identity across reload, and recovery and cleanup of both mechanics.
+
+In a separate fresh world, use [CustomLifeCallbackProbe.java](verification/CustomLifeCallbackProbe.java) in the same hook. The expected marker is `CUSTOM_LIFE_CALLBACK_PASS`. It advances the logical clock to verify rotation ramp-up, the concurrency cap, the cutoff, and retention of the completed state on reload.
+
+
+## Soulmate Bond probe
+
+[CustomLifeSoulmatesProbe.java](verification/CustomLifeSoulmatesProbe.java) uses three server-side player fixtures in a fresh Fabric 26.4 world. Add its startup hook after session restoration. The expected marker is `CUSTOM_LIFE_SOULMATES_PASS`. It checks pairing, health sharing, the partner PvP rule, reload, and one Boogeyman credit for a kill that causes a linked death.
