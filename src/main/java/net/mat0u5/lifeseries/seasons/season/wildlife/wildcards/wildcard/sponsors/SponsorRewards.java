@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsor
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.*;
@@ -13,75 +14,153 @@ import net.minecraft.core.component.DataComponents;
 import java.util.*;
 
 final class SponsorRewards {
-    private record Candidate(SponsorConfig.Reward reward,ItemStack sample,double weight,boolean themed,boolean gear) {}
-    static List<ItemStack> generate(SponsorConfig config,SponsorConfig.Sponsor sponsor,SponsorConfig.Tier tier,SponsorConfig.Tier rewardTier,ServerPlayer player,int lives,Random random,boolean guarantee,Map<EquipmentSlot,ArmorGift> armorHistory,Map<String,ToolGift> toolHistory,int phase) {
-        Map<EquipmentSlot,ArmorGift> ownedArmor=new EnumMap<>(EquipmentSlot.class);
-        ownedArmor.putAll(armorHistory);
-        Map<String,ToolGift> ownedTools=new HashMap<>(toolHistory);
-        for(int i=0;i<player.getInventory().getContainerSize();i++)
-            rememberGear(player.getInventory().getItem(i),ownedArmor,ownedTools);
-        for(EquipmentSlot slot:List.of(EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET,EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND))
-            rememberGear(player.getItemBySlot(slot),ownedArmor,ownedTools);
-        var personality=config.personalities.get(sponsor.personality());
-        List<Candidate> pool=new ArrayList<>();
-        for(var r:config.rewards) {
-            if(r.minimumTier()>rewardTier.tier() || (r.maximumTier()!=null && rewardTier.tier()>r.maximumTier()) || r.minimumLives()>lives || (r.maximumLives()!=null && lives>r.maximumLives())) continue;
-            ItemStack stack=sample(r,rewardTier,player,random);
-            if(stack.isEmpty()) continue;
-            ArmorGift armor=armorGift(stack);
-            ToolGift tool=toolGift(stack);
-            if(armor!=null && !armor.isUpgradeFrom(ownedArmor.get(armor.slot()))) continue;
-            if(tool!=null && !tool.isUpgradeFrom(ownedTools.get(tool.kind()))) continue;
-            boolean gear=armor!=null || tool!=null;
-            // Do not hand out starter equipment after the early game.
-            if(phase>0 && ((armor!=null && armor.material()>0 && armor.material()<=2)
-                    || (tool!=null && tool.rank()<=2))) continue;
-            // Use the strongest matching tag multiplier, not a product of overlapping tags.
-            double preference=r.tags().stream().mapToDouble(tag -> personality.preferences().getOrDefault(tag,1.0)).max().orElse(1);
-            boolean themed=r.tags().stream().anyMatch(tag -> personality.preferences().getOrDefault(tag,1.0)>1);
-            double quality=r.minimumTier()==rewardTier.tier() && phase<2?2:1;
-            pool.add(new Candidate(r,stack,r.weight()*preference*quality*phaseWeight(r.tags(),gear,phase),themed,gear));
+    static List<ItemStack> generate(SponsorRequest request) {
+        PlayerState state = request.state();
+        Random random = request.random();
+        SponsorConfig.Tier tier = request.tier();
+        List<RewardCandidate> pool = candidates(request);
+        List<ItemStack> result = new ArrayList<>();
+        int count = tier.minStacks() + random.nextInt(tier.maxStacks() - tier.minStacks() + 1);
+        boolean themedSelected = false;
+        boolean premiumSelected = false;
+
+        if (!state.hasFood()) {
+            List<RewardCandidate> food = pool
+                    .stream()
+                    .filter(c -> c.reward().tags().contains("food") && PlayerState.isFood(c.sample()))
+                    .toList();
+            if (!food.isEmpty()) {
+                RewardCandidate selected = pick(food, random);
+                add(selected, request, result, pool);
+                themedSelected = selected.themed();
+                premiumSelected = isPremium(selected, request);
+            }
         }
-        List<ItemStack> result=new ArrayList<>();
-        int count=tier.minStacks()+random.nextInt(tier.maxStacks()-tier.minStacks()+1);
-        boolean themedSelected=false, premiumSelected=false;
-        for(int i=0;i<count && !pool.isEmpty();i++) {
+
+        if (request.sponsor().isBuilder()) addPalette(request, count, result, pool);
+
+        while (result.size() < count && !pool.isEmpty()) {
             // Reserve one tier-appropriate premium slot, and one personality slot if possible.
-            List<Candidate> choices=pool;
+            List<RewardCandidate> choices = pool;
             // Prioritize a current-tier reward before a themed reward, preferring
             // a candidate satisfying both whenever possible.
-            if(phase<2 && !premiumSelected && pool.stream().anyMatch(c -> c.reward().minimumTier()==rewardTier.tier())) {
-                choices=pool.stream().filter(c -> c.reward().minimumTier()==rewardTier.tier()).toList();
-                if(guarantee && !themedSelected && choices.stream().anyMatch(Candidate::themed))
-                    choices=choices.stream().filter(Candidate::themed).toList();
-            } else if(guarantee && !themedSelected) {
-                var themedChoices=pool.stream().filter(Candidate::themed).filter(c -> phase<2 || !c.gear()).toList();
-                if(!themedChoices.isEmpty()) choices=themedChoices;
+            if (request.phase() < 2 && !premiumSelected && pool.stream().anyMatch(c -> isPremium(c, request))) {
+                choices = pool.stream().filter(c -> isPremium(c, request)).toList();
+
+                if (request.guaranteeThemed() && !themedSelected && choices.stream().anyMatch(RewardCandidate::themed))
+                    choices = choices.stream().filter(RewardCandidate::themed).toList();
+            } else if (request.guaranteeThemed() && !themedSelected) {
+                var themedChoices = pool.stream().filter(RewardCandidate::themed).filter(c -> request.phase() < 2 || !c.gear()).toList();
+                if (!themedChoices.isEmpty()) choices = themedChoices;
             }
-            double pick=random.nextDouble()*choices.stream().mapToDouble(Candidate::weight).sum();
-            Candidate selected=choices.get(choices.size()-1);
-            for(Candidate c:choices) { pick-=c.weight(); if(pick<0){selected=c;break;} }
-            var q=selected.reward().quantity();
-            ItemStack stack=selected.sample().copy();
-            int amount=q.min()+random.nextInt(q.max()-q.min()+1);
-            int scaled=(int)Math.round(amount*tier.quantityMultiplier());
-            stack.setCount(Math.min(stack.getMaxStackSize(),Math.min(q.cap(),Math.max(1,scaled))));
-            result.add(stack);
-            themedSelected|=selected.themed();
-            premiumSelected|=selected.reward().minimumTier()==rewardTier.tier();
-            Item item=stack.getItem();
-            ArmorGift gifted=armorGift(stack);
-            ToolGift giftedTool=toolGift(stack);
-            pool.removeIf(c -> {
-                if(c.sample().is(item)) return true;
-                ArmorGift other=armorGift(c.sample());
-                ToolGift otherTool=toolGift(c.sample());
-                return (gifted!=null && other!=null && gifted.slot()==other.slot())
-                        || (giftedTool!=null && otherTool!=null && giftedTool.kind().equals(otherTool.kind()));
-            });
+
+            RewardCandidate selected = pick(choices, random);
+            add(selected, request, result, pool);
+            themedSelected |= selected.themed();
+            premiumSelected |= isPremium(selected, request);
         }
         return result;
     }
+
+    private static List<RewardCandidate> candidates(SponsorRequest request) {
+        SponsorConfig.Tier rewardTier = request.rewardTier();
+        PlayerState state = request.state();
+        GearState gear = GearState.of(state);
+        int phase = request.phase();
+        var personality = request.config().personalities.get(request.sponsor().personality());
+        List<RewardCandidate> pool = new ArrayList<>();
+
+        for (var configured : request.config().rewards) {
+            if (!isAvailable(configured, request) || configured.item().equals("minecraft:pink_wool")) continue;
+
+            var r = configured.item().equals("minecraft:white_wool")
+                    ? configured.withItem(BuildingPalette.favouriteWool(state.memory().placedBlocks))
+                    : configured;
+            if (!RewardRules.allows(r.item(), state)) continue;
+
+            ItemStack stack = sample(r, rewardTier, request.player(), request.random());
+            if (stack.isEmpty() || !gear.allows(stack)) continue;
+
+            ArmorGift armor = armorGift(stack);
+            ToolGift tool = toolGift(stack);
+            boolean isGear = armor != null || tool != null;
+            boolean replacesWorn = gear.replacesWorn(stack);
+
+            // Do not hand out starter equipment after the early game.
+            if (phase > 0 && !replacesWorn && ((armor != null && armor.material() > 0 && armor.material() <= 2)
+                    || (tool != null && tool.rank() <= 2))) continue;
+
+            // Use the strongest matching tag multiplier, not a product of overlapping tags.
+            double preference = r.tags().stream().mapToDouble(tag -> personality.preferences().getOrDefault(tag, 1.0)).max().orElse(1);
+            boolean themed = r.tags().stream().anyMatch(tag -> personality.preferences().getOrDefault(tag, 1.0) > 1);
+            double quality = r.minimumTier() == rewardTier.tier() && phase < 2 ? 2 : 1;
+            double need = replacesWorn ? 3 : RewardRules.urgency(r.item(), r.tags(), state);
+            pool.add(new RewardCandidate(r, stack, r.weight() * preference * quality * need * phaseWeight(r.tags(), isGear, phase), themed, isGear));
+        }
+        return pool;
+    }
+
+    private static boolean isAvailable(SponsorConfig.Reward r, SponsorRequest request) {
+        int tier = request.rewardTier().tier();
+        int lives = request.lives();
+        return r.minimumTier() <= tier
+                && (r.maximumTier() == null || tier <= r.maximumTier())
+                && r.minimumLives() <= lives
+                && (r.maximumLives() == null || lives <= r.maximumLives());
+    }
+
+    private static boolean isPremium(RewardCandidate candidate, SponsorRequest request) {
+        return candidate.reward().minimumTier() == request.rewardTier().tier();
+    }
+
+    private static RewardCandidate pick(List<RewardCandidate> choices, Random random) {
+        double remaining = random.nextDouble() * choices.stream().mapToDouble(RewardCandidate::weight).sum();
+        for (RewardCandidate candidate : choices) {
+            remaining -= candidate.weight();
+            if (remaining < 0) return candidate;
+        }
+        return choices.get(choices.size() - 1);
+    }
+
+    private static void add(RewardCandidate selected, SponsorRequest request, List<ItemStack> result, List<RewardCandidate> pool) {
+        var quantity = selected.reward().quantity();
+        ItemStack stack = selected.sample().copy();
+        int amount = quantity.min() + request.random().nextInt(quantity.max() - quantity.min() + 1);
+        int scaled = (int) Math.round(amount * request.tier().quantityMultiplier());
+        stack.setCount(Math.min(stack.getMaxStackSize(), Math.min(quantity.cap(), Math.max(1, scaled))));
+        result.add(stack);
+        removeOverlapping(stack, pool);
+    }
+
+    // Builders get up to two stacks of their own palette, always leaving room for another reward
+    private static void addPalette(SponsorRequest request, int count, List<ItemStack> result, List<RewardCandidate> pool) {
+        Random random = request.random();
+        for (String block : BuildingPalette.choose(request.state().memory().placedBlocks, random)) {
+            if (result.size() >= count - 1) return;
+
+            ItemStack stack = sample(SponsorConfig.Reward.block(block), request.rewardTier(), request.player(), random);
+            if (stack.isEmpty()) continue;
+
+            int scaled = (int) Math.round((16 + random.nextInt(17)) * request.tier().quantityMultiplier());
+            stack.setCount(Math.min(stack.getMaxStackSize(), scaled));
+            result.add(stack);
+            removeOverlapping(stack, pool);
+        }
+    }
+
+    private static void removeOverlapping(ItemStack gifted, List<RewardCandidate> pool) {
+        Item item = gifted.getItem();
+        ArmorGift armor = armorGift(gifted);
+        ToolGift tool = toolGift(gifted);
+        pool.removeIf(c -> {
+            if (c.sample().is(item)) return true;
+            ArmorGift otherArmor = armorGift(c.sample());
+            ToolGift otherTool = toolGift(c.sample());
+            return (armor != null && otherArmor != null && armor.slot() == otherArmor.slot())
+                    || (tool != null && otherTool != null && tool.kind().equals(otherTool.kind()));
+        });
+    }
+
     // Favor practical supplies over equipment as the session progresses.
     private static double phaseWeight(List<String> tags,boolean gear,int phase) {
         if(gear) return phase==0?1.5:phase==1?0.5:0.12;
@@ -91,13 +170,6 @@ final class SponsorRewards {
             return phase==2?1.6:1;
         if(tags.contains("minerals")) return phase==2?0.6:1;
         return 1;
-    }
-
-    private static void rememberGear(ItemStack stack,Map<EquipmentSlot,ArmorGift> armor,Map<String,ToolGift> tools) {
-        ArmorGift a=armorGift(stack);
-        if(a!=null && a.isUpgradeFrom(armor.get(a.slot()))) armor.put(a.slot(),a);
-        ToolGift t=toolGift(stack);
-        if(t!=null && t.isUpgradeFrom(tools.get(t.kind()))) tools.put(t.kind(),t);
     }
 
     record ToolGift(String kind,int rank,int enchantmentLevels) {
@@ -128,14 +200,22 @@ final class SponsorRewards {
             kind=id; rank=3;
         }
         if(kind==null) return null;
-        int enchantmentLevels=0;
+        return new ToolGift(kind,rank,enchantmentLevels(stack));
+    }
+
+    private static int enchantmentLevels(ItemStack stack) {
         //? if >= 1.20.5 {
+        int levels=0;
         var enchants=stack.get(DataComponents.ENCHANTMENTS);
-        if(enchants!=null) for(var entry:enchants.entrySet()) enchantmentLevels+=entry.getIntValue();
+        if(enchants!=null) for(var entry:enchants.entrySet()) levels+=entry.getIntValue();
+        return levels;
         //?} else {
-        /*enchantmentLevels = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(stack).values().stream().mapToInt(Integer::intValue).sum();
+        /*return net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(stack)
+                .values()
+                .stream()
+                .mapToInt(Integer::intValue)
+                .sum();
         *///?}
-        return new ToolGift(kind,rank,enchantmentLevels);
     }
 
     // Store actual generated enchantments after blacklist/clamping, not the
@@ -170,17 +250,14 @@ final class SponsorRewards {
         int material=id.startsWith("minecraft:leather_")?1:id.startsWith("minecraft:golden_")?2:
             id.startsWith("minecraft:chainmail_")?3:id.startsWith("minecraft:iron_")?4:
             id.startsWith("minecraft:diamond_")?5:id.startsWith("minecraft:netherite_")?6:0;
-        int enchantmentLevels=0;
-        var enchants=stack.get(DataComponents.ENCHANTMENTS);
-        if(enchants!=null) for(var entry:enchants.entrySet()) enchantmentLevels+=entry.getIntValue();
-        return new ArmorGift(slot,material,stats[0],stats[1],enchantmentLevels);
+        return new ArmorGift(slot,material,stats[0],stats[1],enchantmentLevels(stack));
         //?} else {
         /*return null;
         *///?}
     }
     private static ItemStack sample(SponsorConfig.Reward reward,SponsorConfig.Tier tier,ServerPlayer player,Random random) {
         try {
-            var id=Identifier.parse(reward.item());
+            var id=IdentifierHelper.parse(reward.item());
             if(!BuiltInRegistries.ITEM.containsKey(id)) return ItemStack.EMPTY;
             //? if <= 1.21.1 {
             //Item item=BuiltInRegistries.ITEM.get(id);
@@ -196,7 +273,7 @@ final class SponsorRewards {
             var registry=player.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
             var keys=new ArrayList<net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment>>();
             for(String name:reward.enchantments()) {
-                var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT,Identifier.parse(name));
+                var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT,IdentifierHelper.parse(name));
                 if(registry.get(key).isPresent() && (blacklist==null || !blacklist.getBannedEnchants().contains(key))) keys.add(key);
             }
             Collections.shuffle(keys,random);

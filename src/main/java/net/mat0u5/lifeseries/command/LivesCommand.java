@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorMemory;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -377,6 +378,7 @@ public class LivesCommand extends CustomCommand {
         if (checkBanned(source)) return -1;
 
         livesManager.resetAllPlayerLives();
+        SponsorMemory.reset();
         sendCommandFeedback(source, ModifiableText.LIVES_RESET_EVERYONE.get());
         sendDeathCountWarning(source);
         return 1;

@@ -1,9 +1,12 @@
 package net.mat0u5.lifeseries.events;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -43,6 +46,8 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Callback
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Hunger;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.MobSwap;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.TimeDilation;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorMemory;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionPacks;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
 import net.mat0u5.lifeseries.seasons.subin.SubInManager;
@@ -54,11 +59,14 @@ import net.mat0u5.matlib.utils.other.Time;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.LevelResource;
 
 final class LegacyPresetProbe {
     static void start(MinecraftServer server) {
@@ -79,6 +87,8 @@ final class LegacyPresetProbe {
         try {
             check(one != null && two != null, "fake players spawned");
             verifyPresetRoutingAndLinkedDeaths(server, one, two);
+            // CLARIFICATION: the linked death respawns LegacyTwo as a new player object
+            two = server.getPlayerList().getPlayerByName("LegacyTwo");
             verifySoulmateRecovery(one, two);
             verifyGardenSessions(server);
             verifyObjectiveActions();
@@ -89,6 +99,7 @@ final class LegacyPresetProbe {
             verifyTrivia(server, one, two);
             verifyNiceLifeWeather(server);
             verifyAbilityGrants(one, two);
+            verifySponsorDelivery(server, one, two);
             verifyWildcardCleanup(server);
         } catch (Throwable failure) {
             LifeSeries.LOGGER.error("LEGACY_PRESET_PROBE_FAILED", failure);
@@ -480,6 +491,7 @@ final class LegacyPresetProbe {
         night.serverData.setBoundPlayerUUID(one.getUUID());
         var handler = (NiceLifeTriviaHandler) night.triviaHandler;
         NiceLifeTriviaManager.bots.put(one.getUUID(), night);
+        NiceLifeTriviaManager.triviaInProgress = true;
         NiceLifeVotingManager.reset();
         NiceLifeVotingManager.forcedTriviaVote = Optional.of(NiceLifeVotingManager.VoteType.NICE_LIST);
         NiceLifeVotingManager.chooseVote();
@@ -494,6 +506,7 @@ final class LegacyPresetProbe {
         } finally {
             one.stopSleeping();
             NiceLifeTriviaManager.bots.remove(one.getUUID());
+            NiceLifeTriviaManager.triviaInProgress = false;
         }
         LifeSeries.LOGGER.info("LEGACY_TRIVIA_REWARD_VOTE_TESTED");
     }
@@ -508,6 +521,67 @@ final class LegacyPresetProbe {
         LifeSeries.currentSeason.switchOutOfSeason(Seasons.THIRD_LIFE);
         check(!server.overworld().getLevelData().isRaining(), "leaving Nice Life clears its weather");
         LifeSeries.LOGGER.info("LEGACY_NICE_LIFE_WEATHER_TESTED");
+    }
+
+    private static void verifySponsorDelivery(MinecraftServer server, ServerPlayer one, ServerPlayer two) throws Exception {
+        SeasonChanger.initializeSeason(Seasons.WILD_LIFE);
+        LifeSeries.currentSeason.initialize();
+        var config = WildLifeConfig.get();
+        config.SPONSOR_MIN_INTERVAL.set(1);
+        config.SPONSOR_MAX_INTERVAL.set(1);
+        for (var player : List.of(one, two)) {
+            player.setGameMode(GameType.SURVIVAL);
+            LifeSeries.livesManager.setPlayerLives(player, 3, true);
+        }
+        var memory = server.getWorldPath(LevelResource.ROOT).resolve("lifeseries").resolve("sponsor_memory.json");
+        SponsorMemory.reset();
+
+        var games = new SponsorGames();
+        games.activate();
+        tickSponsors(games, 200);
+        check(sponsorPackages(server).size() == 2, "each player gets one package until their cooldown ends");
+        check(totalBelief(memory, one) == 1 && totalBelief(memory, two) == 1, "delivery is remembered on disk");
+
+        var parcel = sponsorPackages(server).getFirst();
+        var recipient = parcel.getCustomName().getString().contains(one.getScoreboardName()) ? one : two;
+        check(SponsorGames.interact(recipient, parcel) == InteractionResult.FAIL, "package is closed while falling");
+        for (int tick = 0; tick < 400; tick++) SponsorGames.serverTick(server);
+        check(SponsorGames.interact(recipient, parcel) == InteractionResult.SUCCESS, "recipient opens a landed package");
+        recipient.closeContainer();
+        games.deactivate();
+        check(sponsorPackages(server).isEmpty(), "deactivation removes packages");
+
+        SponsorMemory.unload();
+        games.activate();
+        tickSponsors(games, 200);
+        check(totalBelief(memory, one) == 2 && totalBelief(memory, two) == 2, "memory survives a reload");
+        games.deactivate();
+        SponsorMemory.reset();
+        check(totalBelief(memory, one) == 0, "lives reset clears sponsor memory");
+        LifeSeries.LOGGER.info("LEGACY_SPONSOR_GAMES_TESTED");
+    }
+
+    private static void tickSponsors(SponsorGames games, int ticks) {
+        for (int tick = 0; tick < ticks; tick++) games.tickSessionOn();
+    }
+
+    private static List<Entity> sponsorPackages(MinecraftServer server) {
+        var found = new ArrayList<Entity>();
+        for (Entity entity : server.overworld().getAllEntities()) {
+            if (SponsorGames.isPackage(entity) && !entity.isRemoved()) found.add(entity);
+        }
+        return found;
+    }
+
+    private static int totalBelief(Path memory, ServerPlayer player) throws Exception {
+        var players = JsonParser.parseString(Files.readString(memory)).getAsJsonObject();
+        var remembered = players.getAsJsonObject(player.getUUID().toString());
+        if (remembered == null) return 0;
+        return remembered.getAsJsonObject("beliefs")
+                .entrySet()
+                .stream()
+                .mapToInt(belief -> belief.getValue().getAsInt())
+                .sum();
     }
 
     private static void verifyWildcardCleanup(MinecraftServer server) {

@@ -37,9 +37,9 @@ To answer open questions at any time, run `/issue open` on `feature/custom-life`
 
 Branch `feature/cl-baseline`. No open questions.
 
-- ⬛ Fix the Fabric 1.21 and 1.20 compile errors in the superpower and sponsor reward files.
-- ⬛ Decide whether the `online substitute resolves as partner` probe failure is a Double Life bug or an outdated fixture, fix it, and run the rest of the legacy preset probe.
-- ⬛ Bring `main`'s Sponsor Games changes into `feature/custom-life` and reconcile `SponsorGames.java`.
+- ✅ Fix the Fabric 1.21 and 1.20 compile errors in the superpower and sponsor reward files.
+- ✅ Decide whether the `online substitute resolves as partner` probe failure is a Double Life bug or an outdated fixture, fix it, and run the rest of the legacy preset probe.
+- ✅ Bring `main`'s Sponsor Games changes into `feature/custom-life` and reconcile `SponsorGames.java`.
 
 Context: "Verification" and "Open items" in `docs/CUSTOM_LIFE_PHASE4B.md`.
 

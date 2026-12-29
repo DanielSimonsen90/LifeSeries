@@ -48,3 +48,4 @@ jobs:
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TriviaEncounterSmokeTest
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LinkedVisitSmokeTest
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.ProfileEditorSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistPersistenceSmokeTest

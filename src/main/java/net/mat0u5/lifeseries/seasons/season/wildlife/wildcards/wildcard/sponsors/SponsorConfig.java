@@ -12,12 +12,32 @@ import java.util.*;
 final class SponsorConfig {
     private static final Gson GSON = new Gson();
     private static final Path ROOT = Path.of("config/lifeseries/wildlife/sponsors");
-    record Sponsor(String name, String personality) {
+    // Applied to sponsor files generated before the builder flag existed
+    private static final Set<String> DEFAULT_BUILDERS = Set.of(
+            "bdoubleo100",
+            "geminitay",
+            "goodtimeswithscar",
+            "grian",
+            "ldshadowlady",
+            "pearlescentmoon",
+            "rendog",
+            "smajor1995",
+            "zombiecleo"
+    );
+    record Sponsor(String name, String personality, Boolean builder) {
+        boolean isBuilder() { return builder==null ? DEFAULT_BUILDERS.contains(slug()) : builder; }
         String slug() { return Normalizer.normalize(name, Normalizer.Form.NFKC).trim().toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "-").replaceAll("^-|-$", ""); }
     }
     record Personality(String id, String name, Map<String,Double> preferences) {}
     record Quantity(int min,int max,int cap) {}
-    record Reward(String item,List<String> tags,int minimumTier,Integer maximumTier,int minimumLives,Integer maximumLives,Quantity quantity,double weight,List<String> enchantments) {}
+    record Reward(String item,List<String> tags,int minimumTier,Integer maximumTier,int minimumLives,Integer maximumLives,Quantity quantity,double weight,List<String> enchantments) {
+        static Reward block(String item) {
+            return new Reward(item,List.of("building"),1,null,1,null,new Quantity(16,32,64),1,null);
+        }
+        Reward withItem(String replacement) {
+            return new Reward(replacement,tags,minimumTier,maximumTier,minimumLives,maximumLives,quantity,weight,enchantments);
+        }
+    }
     record Tier(int tier,String name,int minStacks,int maxStacks,double quantityMultiplier,String color) {}
     final List<Sponsor> sponsors;
     final Map<String,Personality> personalities;
