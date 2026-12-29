@@ -102,7 +102,7 @@ public class TriviaBotServerData implements PlayerBoundEntity {
                     return true;
                 }
             }
-            else if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+            else if (LifeSeries.isSeason(Seasons.FINAL_LIFE) || bot.inBetweenBot()) {
                 if (!InBetweenManager.isInInBetween(player)) {
                     if (player != null) SimplePackets.STOP_TRIVIA_SOUNDS.sendToClient(player);
                     despawn();
@@ -147,7 +147,7 @@ public class TriviaBotServerData implements PlayerBoundEntity {
         if (customBots != null) customBots.onDespawn(bot);
         if (getBoundPlayerUUID() != null) {
             TriviaWildcard.bots.remove(getBoundPlayerUUID(), bot);
-            InBetweenTriviaManager.bots.remove(getBoundPlayerUUID(), bot); // Only if a newer bot didn't replace it
+            InBetweenTriviaManager.bots.values().removeIf(other -> other == bot); // Keyed by the owner of the visit
         }
         if (!bot.level().isClientSide()) {
             //? if <= 1.21 {

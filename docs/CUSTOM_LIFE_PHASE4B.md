@@ -56,7 +56,7 @@ When several abilities could save a player, they are tried in this order: Ground
 
 Ability cooldowns and spent charges survive a restart. They are saved when spent, and again at pause, session end and server stop, so after a crash a cooldown starts over in full. The Final Life preset keeps cooldowns in memory only.
 
-Not available yet: Summon (4C-3) and Wild Life Superpowers including Time Control (4C-4).
+[Summon](#summon) needs the In-Between. Not available yet: Wild Life Superpowers including Time Control (4C-4).
 
 ### Earned Abilities probe
 
@@ -64,7 +64,7 @@ Copy [CustomLifeAbilitiesProbe.java](verification/CustomLifeAbilitiesProbe.java)
 
 ## Trivia Bot
 
-Set `ownership.trivia_bot=PERSISTENT` or `ROTATING` with either lives system. It has two strategies, both on by default. Turn one off with `setting.trivia_bot.scheduled=false` or `setting.trivia_bot.nighttime=false`.
+Set `ownership.trivia_bot=PERSISTENT` or `ROTATING` with either lives system. It has three strategies, all on by default. Turn one off with `setting.trivia_bot.scheduled=false`, `setting.trivia_bot.nighttime=false` or `setting.trivia_bot.in_between=false`. The third is described under [In-Between Trivia](#in-between-trivia).
 
 - **Scheduled** visits follow Wild Life: the same questions, rewards, curses and number of bots per player, spread over the session. A player never gets more than the configured number, also when the schedule is replanned because someone joins. None arrive in the last five minutes, and infinite sessions use a two-hour window.
 - **Nighttime** visits follow Nice Life: a bot comes to each sleeping player once enough players are in bed around midnight, with Nice Life's questions, items and snowmen. While this strategy is enabled and the session is running, sleeping does not skip the night. The night ends when the visits are over. A visit that has not happened by morning is dropped. Offline players are not waited for, and there is no Nice or Naughty vote.
@@ -81,13 +81,45 @@ With [Earned Abilities](#earned-abilities) enabled, a correct Trivia answer and 
 
 [CustomLifeTriviaProbe.java](verification/CustomLifeTriviaProbe.java) uses server-side player fixtures. Wire its `start(server)` after session restoration in a disposable checkout and run a fresh Fabric 26.4 world twice with `currentSeries=customlife`. The expected markers are `CUSTOM_LIFE_TRIVIA_STARTED` and `CUSTOM_LIFE_TRIVIA_RECOVERED`. It does not cover the client screens.
 
+## The In-Between
+
+Set `ownership.in_between=PERSISTENT` together with `ownership.earned_abilities=PERSISTENT`, with either lives system. A player who dies during a session with a life left visits the In-Between, picks a ring and returns with that ability as an Owned grant. A visit stays open past session end until it is finished or canceled. The death numbers, trivia deaths and ability tiers come from the Final Life config.
+
+With [Soulmate Bond](#soulmate-bond) also selected, the pair shares one visit:
+
+- Both have to stand in the same ring, with both online. The ability is granted once to each of them, and each pays its normal heart cost. A ring offering an ability the other soulmate holds is left out.
+- The visit waits for a disconnected soulmate and survives a server restart.
+- A failed exit teleport is retried without repeating the grant.
+- A soulmate whose other half is out of lives, online or not, visits alone.
+- Second Wind, Shield Bash, Snail Protect, Ground Pound, Invisibility, Parry, Ride Ravager, Smoke Screen, Summon Vexes and Throw End Crystals share one cooldown between the two. Other abilities keep their own.
+
+### Summon
+
+Summon is available while the In-Between is selected. With Soulmate Bond, the pair has one Summon between them and it links at most a third player, who cannot use it. The three share health, visits and deaths. A bonded player cannot be summoned. Summons last until the session ends, and the summoned player then waits again. Executors use `/custom-life summon add <player>` and `/custom-life summon remove <player>`.
+
+### In-Between Trivia
+
+By default the third death of a player brings a Trivia Bot into the visit, which blocks the exit until the question is answered. A pair gets one question. They can change their answers until both match, and the result resolves once. A shared question has no time limit. Turn the strategy off with `setting.trivia_bot.in_between=false`. It also requires `trivia_bot` to be enabled.
+
+### End credits
+
+`setting.in_between.end_credits=true` shows credits to a player who is eliminated, then returns them to spectating. It is off by default. Custom Life credits have no logo and no Boogeyman section. Soulmates eliminated together each get their own.
+
+### Executor cancel
+
+`/custom-life visit cancel <player>` releases a visit without a reward. `/custom-life visit cancel-trivia <player>` removes only the Trivia Bot, which opens the exit. Disabling the In-Between releases every visitor and summon without a reward.
+
+### In-Between probe
+
+[CustomLifeInBetweenProbe.java](verification/CustomLifeInBetweenProbe.java) connects headless clients over the network protocol. Wire its `start(server)` after session restoration in a disposable checkout and run a fresh flat Fabric 26.4 world twice with `currentSeries=customlife`, `online-mode=false`, `white-list=false` and `network-compression-threshold=-1`. The expected markers are `CUSTOM_LIFE_IN_BETWEEN_STARTED` and `CUSTOM_LIFE_IN_BETWEEN_RECOVERED`. The second run checks an open shared visit after the restart, then Final Life's Summon pair. It does not cover client screens.
+
 ## Callback
 
 Set `ownership.callback=PERSISTENT` in a profile with rotation enabled and at least one rotating twist. Callback starts with one rotating mechanic, shortens the interval as the session progresses, and expands the finale up to the profile's concurrent cap. It holds the current selection in the brief lead-in to the finale and releases rotating mechanics at the cutoff. Persistent mechanics stay active. The default cutoff is 75% of the session. Set `setting.callback.turn_off_percent` to change it. Infinite sessions use the legacy two-hour reference duration.
 
 ## Final Life progression
 
-Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. [Earned abilities](#earned-abilities) are a separate twist. In-between visits are part of [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
+Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. [Earned abilities](#earned-abilities) and [the In-Between](#the-in-between) are separate twists.
 
 ## Nice/Naughty voting
 

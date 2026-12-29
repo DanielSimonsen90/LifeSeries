@@ -61,7 +61,7 @@ public class ThrowSwordsAbility extends Ability {
 		cooldown = ThrownWeaponManager.getCooldownTicks(ability());
 		cooldownPaused = player.isBlocking();
 		sendCooldownPacket(player);
-		AbilityManager.saveCooldowns();
+		AbilityManager.saveCooldowns(this);
 	}
 
 	private void sendCooldownPacket(ServerPlayer player) {

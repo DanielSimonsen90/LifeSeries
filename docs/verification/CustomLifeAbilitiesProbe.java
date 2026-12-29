@@ -318,7 +318,7 @@ final class CustomLifeAbilitiesProbe {
         // A fake player cannot hold a raised shield, so the bash cooldown is set directly
         var bash = AbilityManager.getAbility(player, Abilities.SHIELD_BASH);
         field(ShieldBashAbility.class, "currentCooldown").set(bash, 200);
-        AbilityManager.saveCooldowns();
+        AbilityManager.saveCooldowns(bash);
     }
 
     private static void verifyCooldownsRestored(MinecraftServer server) throws Exception {

@@ -61,7 +61,7 @@ public class SnailProtectAbility extends Ability {
 		if (snailEntity.isDeadOrDying()) {
 			snailEntity = null;
 			healTicks = HEAL_SECONDS.get() * 20;
-			AbilityManager.saveCooldowns();
+			AbilityManager.saveCooldowns(this);
 		}
 		else if (snailEntity.isTrackingBed()) {
 			if (snailEntity.canBePickedUp(player)) pickUpSnail(player);

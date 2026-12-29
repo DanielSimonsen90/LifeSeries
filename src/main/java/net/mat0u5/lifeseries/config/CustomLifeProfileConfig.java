@@ -25,6 +25,7 @@ public final class CustomLifeProfileConfig {
             Map.entry("count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives"))),
             Map.entry("time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives"))),
             Map.entry("earned_abilities", new TwistDefinition("earned_abilities", Set.of(), Set.of())),
+            Map.entry("in_between", new TwistDefinition("in_between", Set.of("earned_abilities"), Set.of())),
             Map.entry("size_shifting", new TwistDefinition("size_shifting", Set.of(), Set.of())),
             Map.entry("final_life_progression", new TwistDefinition(
                     "final_life_progression", Set.of("count_based_lives"), Set.of("time_based_lives"))),
@@ -44,9 +45,11 @@ public final class CustomLifeProfileConfig {
             Map.entry("trivia_bot", new TwistDefinition("trivia_bot", Set.of(), Set.of())),
             Map.entry("secret_society", new TwistDefinition("secret_society", Set.of(), Set.of())));
     private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
+            "in_between", Map.of("end_credits", new SettingRule(Flag.class, value -> true, "boolean")),
             "trivia_bot", Map.of(
                     "scheduled", new SettingRule(Flag.class, value -> true, "boolean"),
                     "nighttime", new SettingRule(Flag.class, value -> true, "boolean"),
+                    "in_between", new SettingRule(Flag.class, value -> true, "boolean"),
                     "trial_percent", wholeNumber(0, 100)),
             "secret_tasks", Map.of("trial_percent", wholeNumber(0, 100)),
             "earned_abilities", Map.of("equip_cap", wholeNumber(0, Integer.MAX_VALUE)),

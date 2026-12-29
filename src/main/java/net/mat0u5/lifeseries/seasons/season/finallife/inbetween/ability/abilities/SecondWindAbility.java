@@ -111,7 +111,7 @@ public class SecondWindAbility extends Ability {
 		heartbeatTimer = HEARTBEAT_INTERVAL / 3; // Faster start
 		heartbeatPlayer = player;
 		((ServerLevel) player.level()).sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + player.getBbHeight() * 0.6, player.getZ(), 15, 0.5, 0.4, 0.5, 0);
-		AbilityManager.saveCooldowns();
+		AbilityManager.saveCooldowns(this);
 		SimplePackets.SECOND_WIND.sendToClient(List.of("trigger", String.valueOf(cooldown)), player);
 	}
 

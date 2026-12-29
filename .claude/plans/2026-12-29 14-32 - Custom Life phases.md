@@ -61,11 +61,11 @@ Rules: "Timing, rotation and world settings" and "Trivia, abilities and shared v
 
 Branch `feature/cl-4c2`. Depends on 4C-1. Decisions: Q1, Q5, Q11, Q15, Q17.
 
-- ⚠️ One Trivia Bot with scheduled, nighttime and In-Between strategies, each with its own rewards. Remaining: the In-Between strategy (4C-3).
+- ✅ One Trivia Bot with scheduled, nighttime and In-Between strategies, each with its own rewards.
 - ✅ One active encounter per player. Collisions queue and keep their origin.
 - ✅ Session end lets an active question finish and drops queued ones. Live disable cancels without reward.
 - ✅ Trivia rewards and Secret Task submissions each give a trial at a configurable 10% chance.
-- ⚠️ Full disable clears all queued encounters and pending spawns. Disabling one strategy clears only its own. Canceling an In-Between encounter releases its exit gate. Remaining: the exit gate (4C-3).
+- ✅ Full disable clears all queued encounters and pending spawns. Disabling one strategy clears only its own. Canceling an In-Between encounter releases its exit gate.
 - ✅ Unfinished encounters recover after restart without duplicate bots or rewards.
 - ⬛ If any rotating binding gains a dependency or conflict, first add blocked-rotation handling: block only rotation, keep the session and current twists running, report why, retry after a safe reload, discard at session end. Report unfilled slots and pick the largest compatible subset. Not needed so far: `trivia_bot` adds no dependency or conflict.
 
@@ -75,15 +75,15 @@ Rules: "Trivia, abilities and shared visits" and "Timing, rotation and world set
 
 Branch `feature/cl-4c3`. Depends on 4C-1 and 4C-2. Decisions: Q6, Q7, Q9 to Q12, Q16.
 
-- ⬛ With Soulmate Bond and the In-Between selected, Summon is shared by the soulmate pair and links at most a third player, who cannot use it. A shared activation affects only the activator, with a shared cooldown.
-- ⬛ Temporary summons are cleaned up.
-- ⬛ One shared question per linked visit. Unmatched answers are revisable and matching answers resolve once.
-- ⬛ Answers survive disconnect. The visit waits for reconnection. An executor can cancel without reward.
-- ⬛ A shared power-up commits only with both players online and agreed, atomically and once. An executor can cancel without a grant.
-- ⬛ A shared answer rolls once and applies to both. A shared power-up costs each soulmate the normal amount.
-- ⬛ A visit stays open past session end and season finale until completed or canceled.
-- ⬛ Exit is coordinated. A failed teleport is retried without repeating the grant, and the player who got out keeps playing.
-- ⬛ The Final Life Summon preset keeps its current behavior.
+- ✅ With Soulmate Bond and the In-Between selected, Summon is shared by the soulmate pair and links at most a third player, who cannot use it. A shared activation affects only the activator, with a shared cooldown.
+- ✅ Temporary summons are cleaned up.
+- ✅ One shared question per linked visit. Unmatched answers are revisable and matching answers resolve once.
+- ✅ Answers survive disconnect. The visit waits for reconnection. An executor can cancel without reward.
+- ✅ A shared power-up commits only with both players online and agreed, atomically and once. An executor can cancel without a grant.
+- ✅ A shared answer rolls once and applies to both. A shared power-up costs each soulmate the normal amount.
+- ✅ A visit stays open past session end and season finale until completed or canceled.
+- ✅ Exit is coordinated. A failed teleport is retried without repeating the grant, and the player who got out keeps playing.
+- ✅ The Final Life Summon preset keeps its current behavior.
 
 Rules: "Trivia, abilities and shared visits". Technical defaults: "Trivia Bot, shared In-Between and exit state machine" in the archive.
 

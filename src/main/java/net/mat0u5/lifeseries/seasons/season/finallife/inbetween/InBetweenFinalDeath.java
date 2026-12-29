@@ -33,12 +33,16 @@ public class InBetweenFinalDeath {
 	private static final Map<UUID, DeathPos> finalDeaths = new HashMap<>();
 
 	public static void onFinalDeath(ServerPlayer player) {
-		if (!InBetweenManager.ENABLED.get() || FinalLifeBoogeymanManager.isFinalLifeBoogeyman(player)) return;
+		if (!InBetweenManager.isAvailable() || FinalLifeBoogeymanManager.isFinalLifeBoogeyman(player)) return;
 		finalDeaths.put(player.getUUID(), new DeathPos(player.level().dimension(), player.position(), player.getYRot(), player.getXRot()));
 	}
 
 	public static boolean hasFinalDied(ServerPlayer player) {
-		return finalDeaths.containsKey(player.getUUID());
+		return hasFinalDied(player.getUUID());
+	}
+
+	public static boolean hasFinalDied(UUID player) {
+		return finalDeaths.containsKey(player);
 	}
 
 	public static void onEntered(ServerPlayer player) {

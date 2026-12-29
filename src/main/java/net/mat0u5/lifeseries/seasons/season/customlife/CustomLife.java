@@ -1,6 +1,20 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenSeason;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaHandler;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.window.InBetweenFileSync;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestion;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
+import net.mat0u5.matlib.utils.player.ScoreboardUtils;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.level.GameType;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
@@ -41,12 +55,29 @@ import net.minecraft.world.item.Item;
 
 import java.io.IOException;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Stream;
 
 import static net.mat0u5.matlib.MatLib.server;
 
-public final class CustomLife extends Season {
+public final class CustomLife extends Season implements InBetweenSeason {
+    private static final Set<Abilities> SHARED_COOLDOWNS = EnumSet.of(
+            Abilities.SECOND_WIND,
+            Abilities.SHIELD_BASH,
+            Abilities.SNAIL_PROTECT,
+            Abilities.GROUND_POUND,
+            Abilities.INVISIBILITY,
+            Abilities.PARRY,
+            Abilities.RIDE_RAVAGER,
+            Abilities.SMOKE_SCREEN,
+            Abilities.SUMMON_VEXES,
+            Abilities.THROW_END_CRYSTALS);
     public static final String COUNT_LIVES = "count_based_lives";
     public static final String TIME_LIVES = "time_based_lives";
     public static final String TIME_DILATION = "time_dilation";
@@ -74,6 +105,8 @@ public final class CustomLife extends Season {
     CustomLifeAbilities abilities;
     CustomLifeTrivia trivia;
     final CustomLifeTriviaBots triviaBots = new CustomLifeTriviaBots();
+    CustomLifeInBetween inBetween;
+    private final CustomLifeVisits visits = new CustomLifeVisits();
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
 
@@ -117,7 +150,7 @@ public final class CustomLife extends Season {
                     || CustomSecretTasks.ID.equals(id) || CustomLifeSoulmates.ID.equals(id)
                     || CustomLifeFinalProgression.ID.equals(id) || CustomLifeWinter.ID.equals(id)
                     || CustomLifeRedWinter.ID.equals(id) || CustomLifeVoting.ID.equals(id)
-                    || CustomLifeAbilities.ID.equals(id);
+                    || CustomLifeAbilities.ID.equals(id) || CustomLifeInBetween.ID.equals(id);
             if (persistentOnly && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
                 throw new IllegalArgumentException(id + " requires persistent ownership");
             }
@@ -171,6 +204,7 @@ public final class CustomLife extends Season {
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeRedWinter.ID), () -> new CustomLifeRedWinter(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeAbilities.ID), () -> new CustomLifeAbilities(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeTrivia.ID), () -> new CustomLifeTrivia(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeInBetween.ID), () -> new CustomLifeInBetween(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
@@ -190,7 +224,9 @@ public final class CustomLife extends Season {
             requireTaskLocations(profile);
             selectLives(profile);
             prepareRuntime(LifeSeries.currentSession);
-            return super.sessionStart();
+            boolean started = super.sessionStart();
+            if (started) AbilityManager.onSessionStart();
+            return started;
         } catch (IOException | RuntimeException failure) {
             server.createCommandSourceStack().sendFailure(Component.literal("Custom Life: " + failure.getMessage()));
             return false;
@@ -230,7 +266,12 @@ public final class CustomLife extends Season {
         if (profile != null) return profile;
         if (server == null) return null;
         try {
-            return readProfile(server);
+            // Asked every tick, so a world without a saved profile must not cost an exception
+            var saved = CustomLifeProfileConfig.profiles(server).read().orElse(null);
+            if (saved == null) return null;
+
+            validateBindings(saved.profile());
+            return saved.profile();
         } catch (IOException | RuntimeException unavailable) {
             return null;
         }
@@ -266,7 +307,15 @@ public final class CustomLife extends Season {
         super.initialize();
         TaskManager.initializeForCustomLife();
         AbilityManager.loadStoredAbilities();
+        visits.load();
+        InBetweenTriviaHandler.initializeItemSpawners();
+        InBetweenTriviaManager.initialize();
         if (server != null) initializeProfile(server);
+    }
+
+    @Override public void createScoreboards() {
+        super.createScoreboards();
+        CustomLifeInBetween.createScoreboards();
     }
 
     @Override public void reloadStart() {
@@ -366,13 +415,15 @@ public final class CustomLife extends Season {
     @Override public void onPlayerJoin(ServerPlayer player) {
         super.onPlayerJoin(player);
         AbilityManager.onPlayerJoin(player);
+        if (usesInBetween()) InBetweenFileSync.checkPlayerMemories(player);
         if (sizeShifting != null) sizeShifting.reattach(player);
         if (secretSociety.isMember(player)) player.addTag("society_member");
         else player.removeTag("society_member");
     }
 
     @Override public void onPlayerRespawn(ServerPlayer player) {
-        super.onPlayerRespawn(player);
+        if (!InBetweenManager.isInInBetween(player)) super.onPlayerRespawn(player);
+        InBetweenManager.onPlayerRespawn(player);
         if (snailBinding != null) snailBinding.onRespawn(player);
         if (sizeShifting != null) sizeShifting.reattach(player);
         if (secretTasks != null && LifeSeries.currentSession.statusStarted()) {
@@ -392,6 +443,8 @@ public final class CustomLife extends Season {
         if (voting != null) voting.releaseGlow(player);
         super.onPlayerDisconnect(player);
         ThrownWeapon.returnWeapons(player);
+        InBetweenManager.onPlayerDisconnect(player);
+        InBetweenFileSync.onPlayerDisconnect(player);
         AbilityManager.onPlayerDisconnect(player);
         if (snailBinding != null) snailBinding.onDisconnect(player);
     }
@@ -414,6 +467,9 @@ public final class CustomLife extends Season {
     }
 
     @Override public EventResult onPrePlayerDamage(ServerPlayer player, DamageSource source, float amount) {
+        EventResult inBetweenResult = InBetweenManager.onPrePlayerDamage(player, source);
+        if (!inBetweenResult.isPass()) return inBetweenResult;
+        if (SummonAbility.isBeingSummoned(player) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return EventResult.DENY;
         if (soulmateBinding != null && soulmateBinding.deniesDamage(player, source)) return EventResult.DENY;
         if (AbilityManager.preventDamage(player, source, amount)) return EventResult.DENY;
         return super.onPrePlayerDamage(player, source, amount);
@@ -431,8 +487,12 @@ public final class CustomLife extends Season {
     }
 
     @Override public void onPlayerDeath(ServerPlayer player, DamageSource source) {
+        if (!isBonded(player.getUUID())) SummonAbility.onPlayerDeath(player);
         SnailProtectAbility.onPlayerDeath(player);
+        InBetweenManager.onPlayerDeath(player);
+        boolean wasAlive = ((IPlayer) player).ls$isAlive();
         super.onPlayerDeath(player, source);
+        if (wasAlive && ((IPlayer) player).ls$isDead() && playsEndCredits()) InBetweenFinalDeath.onFinalDeath(player);
         WildLifeTriviaHandler.removeCursesOnDeath(player);
         if (soulmateBinding != null) soulmateBinding.death(player, source);
         if (voting != null) voting.death(player);
@@ -457,6 +517,14 @@ public final class CustomLife extends Season {
         super.tick(server);
         WildLifeTriviaHandler.tickSliding();
 
+        // Outside the check below, since disabling the In-Between can leave a failed exit behind
+        if (server.getTickCount() % 20 == 0) retryExits();
+
+        if (usesInBetween()) {
+            InBetweenManager.tick();
+            InBetweenFileSync.tick();
+        }
+
         if (!abilitiesBound()) return;
         ThrownWeaponManager.onTick();
         AbilityManager.tick();
@@ -464,6 +532,11 @@ public final class CustomLife extends Season {
 
     @Override public void switchOutOfSeason(Seasons changedTo) {
         super.switchOutOfSeason(changedTo);
+        InBetweenManager.exitInBetweenAllPlayers();
+        InBetweenFileSync.switchOutOfSeason();
+        InBetweenTriviaManager.killAllBots();
+        ScoreboardUtils.removeObjective(FinalLife.DEATHS_SCOREBOARD);
+        ScoreboardUtils.removeObjective(InBetweenTriviaManager.LAST_TRIVIA_VISIT_SCOREBOARD);
         ThrownWeapon.returnAllWeapons();
         ThrownWeaponManager.removeAllThrowableWeaponNBTs();
     }
@@ -622,6 +695,224 @@ public final class CustomLife extends Season {
                 : super.boogeymanKillLifeDelta();
     }
 
+    private static boolean selects(CustomLifeProfile desired, String twist) {
+        return desired != null
+                && desired.selection().ownership().getOrDefault(twist, TwistOwnership.DISABLED) != TwistOwnership.DISABLED;
+    }
+
+    private static boolean flag(CustomLifeProfile desired, String twist, String name) {
+        var settings = desired.settings().getOrDefault(twist, Map.of());
+        return !(settings.get(name) instanceof CustomLifeProfile.Flag flag) || flag.value();
+    }
+
+    private boolean playsEndCredits() {
+        if (!entersInBetween()) return false;
+        var settings = currentProfile().settings().getOrDefault(CustomLifeInBetween.ID, Map.of());
+        return settings.get("end_credits") instanceof CustomLifeProfile.Flag flag && flag.value();
+    }
+
+    /** Lets everyone out of what the new profile no longer offers. Nothing is granted. */
+    private void releaseDisabledVisits(CustomLifeProfile previous, CustomLifeProfile next) {
+        if (!selects(previous, CustomLifeInBetween.ID)) return;
+
+        if (!selects(next, CustomLifeInBetween.ID)) {
+            releaseSummons();
+            visits.all().forEach(entry -> entry.visit().close());
+            visits.save();
+            InBetweenManager.exitInBetweenAllPlayers();
+            return;
+        }
+        boolean trivia = selects(next, CustomLifeTrivia.ID) && flag(next, CustomLifeTrivia.ID, "in_between");
+        if (!trivia) InBetweenManager.openInstances().forEach(InBetweenTriviaManager::cancel);
+    }
+
+    /** Summons are temporary: the summoned player goes back to waiting. */
+    private void releaseSummons() {
+        for (UUID summoned : AbilityManager.releaseSummons()) {
+            ServerPlayer player = PlayerUtils.getPlayer(summoned);
+            if (player == null) continue;
+            if (InBetweenManager.isInInBetween(player)) InBetweenManager.exitInBetween(player, null);
+            player.setGameMode(GameType.SPECTATOR);
+        }
+    }
+
+    /** Gets out whoever a closed visit left inside, such as after a failed teleport. */
+    private void retryExits() {
+        PlayerUtils
+                .getAllPlayers()
+                .stream()
+                .filter(player -> player.isAlive() && visitClosed(player.getUUID()) && InBetweenManager.isInInBetween(player))
+                .forEach(player -> InBetweenManager.exitInBetween(player, null));
+    }
+
+    /** Lets a visit's players out without a reward. */
+    public void cancelVisit(ServerPlayer player) {
+        var entry = visits.find(SummonAbility.getUUIDOrSummonerUUID(player.getUUID()));
+        if (entry == null && !InBetweenManager.isInInBetween(player)) {
+            throw new IllegalStateException(player.getScoreboardName() + " has no open visit");
+        }
+        if (entry != null) {
+            entry.visit().close();
+            visits.save();
+        }
+        if (InBetweenManager.isInInBetween(player)) InBetweenManager.exitInBetween(player, null);
+    }
+
+    /** Takes a visit's Trivia Bot away without a reward. Its other requirements still apply. */
+    public void cancelVisitTrivia(ServerPlayer player) {
+        var instance = InBetweenManager.getInstance(player);
+        if (instance == null) throw new IllegalStateException(player.getScoreboardName() + " has no open visit");
+        InBetweenTriviaManager.cancel(instance);
+    }
+
+    @Override public boolean usesInBetween() {
+        return selects(currentProfile(), CustomLifeInBetween.ID);
+    }
+
+    @Override public boolean entersInBetween() {
+        return inBetween != null;
+    }
+
+    @Override public int getDeaths(ServerPlayer player) {
+        Integer deaths = ScoreboardUtils.getScore(player, FinalLife.DEATHS_SCOREBOARD);
+        return deaths == null ? 0 : deaths;
+    }
+
+    @Override public void setDeaths(ServerPlayer player, int deaths) {
+        ScoreboardUtils.setScore(player, FinalLife.DEATHS_SCOREBOARD, deaths);
+    }
+
+    /** Soulmate Bond and the In-Between together are what pairs share visits, cooldowns and Summon. */
+    public boolean isBonded(UUID player) {
+        return soulmateBinding != null && soulmateBinding.partnerOf(player) != null && usesInBetween();
+    }
+
+    /** The soulmate whose cooldown this ability spends too, or null. */
+    public UUID sharedCooldownPartner(UUID player, Abilities ability) {
+        return SHARED_COOLDOWNS.contains(ability) && isBonded(player) ? soulmateBinding.partnerOf(player) : null;
+    }
+
+    /** The pair has one Summon between them. */
+    public void onSummoned(ServerPlayer summoner) {
+        if (isBonded(summoner.getUUID())) AbilityManager.spendSummon(soulmateBinding.partnerOf(summoner.getUUID()));
+    }
+
+    @Override public UUID visitOwner(UUID player) {
+        if (InBetweenFinalDeath.hasFinalDied(player)) return player;
+        UUID summoner = SummonAbility.getUUIDOrSummonerUUID(player);
+        var entry = visits.find(summoner);
+        return entry == null ? summoner : entry.visit().owner();
+    }
+
+    @Override public List<ServerPlayer> companions(UUID player) {
+        if (InBetweenFinalDeath.hasFinalDied(player)) return List.of();
+        var entry = visits.find(player);
+        if (entry == null) return InBetweenSeason.super.companions(player);
+        return entry
+                .visit()
+                .participants()
+                .stream()
+                .flatMap(participant -> Stream.of(
+                        participant.equals(player) ? null : PlayerUtils.getPlayer(participant),
+                        SummonAbility.getSoulmate(participant)))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    @Override public boolean sharesVisit(UUID player) {
+        if (InBetweenFinalDeath.hasFinalDied(player)) return false;
+        return visits.find(SummonAbility.getUUIDOrSummonerUUID(player)) != null;
+    }
+
+    @Override public boolean awaitsVisit(UUID player) {
+        var entry = visits.find(player);
+        return entry != null && !entry.visit().closed();
+    }
+
+    @Override public boolean visitClosed(UUID player) {
+        var entry = visits.find(player);
+        return entry != null && entry.visit().closed();
+    }
+
+    @Override public void onVisitStarted(ServerPlayer player) {
+        UUID id = player.getUUID();
+        if (InBetweenFinalDeath.hasFinalDied(id) || visits.find(id) != null || !isBonded(id)) return;
+        UUID partner = soulmateBinding.partnerOf(id);
+        if (!isEliminated(partner)) visits.open(id, partner);
+    }
+
+    /** Whether the player has run out of lives, online or not. Players without assigned lives have not. */
+    private boolean isEliminated(UUID player) {
+        ServerPlayer online = PlayerUtils.getPlayer(player);
+        Integer lives = online == null
+                ? livesManager.getScoreLives(PlayerUtils.getNameFromUUIDOrRaw(player))
+                : livesManager.getPlayerLives(online);
+        return lives != null && lives <= 0;
+    }
+
+    @Override public void onVisitLeft(UUID player) {
+        visits.depart(player);
+    }
+
+    @Override public void onSharedCommit(UUID player) {
+        var entry = visits.find(player);
+        if (entry == null) return;
+        entry.visit().close();
+        visits.save();
+    }
+
+    @Override public List<ServerPlayer> agreeingSoulmates(UUID player) {
+        var entry = visits.find(player);
+        if (entry == null || entry.visit().closed()) return null;
+        var soulmates = entry
+                .visit()
+                .participants()
+                .stream()
+                .map(PlayerUtils::getPlayer)
+                .filter(InBetweenManager::isInInBetween)
+                .toList();
+        return soulmates.size() == entry.visit().participants().size() ? soulmates : null;
+    }
+
+    @Override public boolean usesInBetweenTrivia() {
+        var desired = currentProfile();
+        if (desired == null) return false;
+        boolean available = trivia != null || desired.selection().persistent().contains(CustomLifeTrivia.ID);
+        return available && triviaFlag("in_between");
+    }
+
+    @Override public OptionalInt agreeOnAnswer(UUID player, int answer) {
+        var entry = visits.find(player);
+        if (entry == null) return OptionalInt.of(answer);
+        var agreed = entry.visit().answer(player, answer,
+                participant -> InBetweenManager.isInInBetween(PlayerUtils.getPlayer(participant)));
+        visits.save();
+        return agreed;
+    }
+
+    @Override public boolean sharedTriviaPending(UUID player) {
+        var entry = visits.find(player);
+        return entry != null && !entry.visit().closed() && !entry.visit().triviaResolved();
+    }
+
+    @Override public void resolveSharedTrivia(UUID player) {
+        var entry = visits.find(player);
+        if (entry == null) return;
+        entry.visit().resolveTrivia();
+        visits.save();
+    }
+
+    @Override public TriviaQuestion sharedQuestion(UUID player) {
+        var entry = visits.find(player);
+        return entry == null ? null : entry.question();
+    }
+
+    @Override public void setSharedQuestion(UUID player, TriviaQuestion question) {
+        var entry = visits.find(player);
+        if (entry != null) visits.setQuestion(entry, question);
+    }
+
     public void startComposition() {
         rotation.apply(CustomLifeObjectives.effectiveProfile(profile), rotationLimit(profile));
         endDisabledTrials(profile);
@@ -677,16 +968,20 @@ public final class CustomLife extends Season {
         }
         if (!LifeSeries.currentSession.statusStarted() && !LifeSeries.currentSession.statusPaused()) {
             LivesManager previousLives = livesManager;
+            var saved = currentProfile();
             selectLives(candidate);
+            releaseDisabledVisits(saved, candidate);
             return () -> useLivesManager(previousLives);
         }
         var previous = profile;
+        var replaced = currentProfile();
         requireTaskLocations(candidate);
         if (usesTime(previous) != usesTime(candidate)) {
             throw new IllegalArgumentException("Changing the life unit requires a new session");
         }
         Runnable rollback = rotation.apply(effectiveProfile(candidate), rotationLimit(candidate));
         profile = candidate;
+        releaseDisabledVisits(replaced, candidate);
         Runnable restoreTrials = endDisabledTrials(candidate);
         return () -> {
             rollback.run();
@@ -728,6 +1023,7 @@ public final class CustomLife extends Season {
 
     @Override
     public void sessionEnd() {
+        releaseSummons();
         profile = null;
         if (owner != null) {
             rotation = new CustomLifeRotationController(owner.getTwistRuntime(), new Random(), DEFAULT_ROTATION_TICKS);

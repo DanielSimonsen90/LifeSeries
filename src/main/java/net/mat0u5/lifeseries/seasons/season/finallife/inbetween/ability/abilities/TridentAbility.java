@@ -264,7 +264,7 @@ public class TridentAbility extends Ability {
 			return;
 		}
 		spinTicks = SPIN_TICKS;
-		AbilityManager.saveCooldowns();
+		AbilityManager.saveCooldowns(this);
 		playSound(player, ModifiableSound.FINALLIFE_TRIDENT_SPIN, 1.4f);
 		sendSpinPacket(player);
 		sendCooldownPacket(player);

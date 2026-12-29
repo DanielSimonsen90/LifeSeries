@@ -8,6 +8,7 @@ import net.mat0u5.lifeseries.entity.triviabot.server.trivia.NiceLifeTriviaHandle
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaEncounter;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
@@ -210,6 +211,11 @@ final class CustomLifeTrivia implements Twist {
         }
         if (bots.takeFinished(id)) {
             queue.complete(id);
+            return;
+        }
+        if (InBetweenManager.isInInBetween(player)) {
+            if (bots.get(id) != null && !bots.resolved(id)) bots.cancel(id);
+            arriving.remove(id);
             return;
         }
         if (bots.get(id) != null || arriving.contains(id)) return;
