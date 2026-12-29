@@ -84,9 +84,31 @@ public class TaskManager {
     public static List<String> redTasks_all;
     public static final Random rnd = new Random();
 
+    private static boolean customState;
+
     public static void initialize() {
-        usedTasksConfig = new StringListConfig("lifeseries/main", "DO_NOT_MODIFY_secretlife_used_tasks.properties");
-        locationsConfig = new SecretLifeLocationConfig();
+        initialize(false);
+    }
+
+    public static void initializeForCustomLife() {
+        initialize(true);
+    }
+
+    private static void initialize(boolean custom) {
+        if (customState != custom) {
+            new SecretTasks().resetForSession();
+            assignedTasks.clear();
+            preAssignedTasks.clear();
+            appendTask.clear();
+            infectedPlayers.clear();
+            SecretKeeper.pendingConfirmationTasks.clear();
+            SecretKeeper.secretKeeperBeingUsed = false;
+            SecretKeeper.searchingForLocations = false;
+            customState = custom;
+        }
+        usedTasksConfig = new StringListConfig("lifeseries/main", custom
+                ? "DO_NOT_MODIFY_customlife_used_tasks.properties" : "DO_NOT_MODIFY_secretlife_used_tasks.properties");
+        locationsConfig = new SecretLifeLocationConfig(custom);
         locationsConfig.loadLocations();
         reloadTasks();
     }
@@ -211,6 +233,7 @@ public class TaskManager {
         SessionTranscript.assignTask(player, task, linesStr);
 
         ItemStackUtils.setCustomComponentBoolean(book, "SecretTask", true);
+        CustomSecretTasks.markBook(book);
         ItemStackUtils.setCustomComponentInt(book, "TaskDifficulty", task.getDifficulty());
         return book;
     }
@@ -271,6 +294,11 @@ public class TaskManager {
             UUID uuid = SubInManager.getOrSub(player);
 			tasksChosenFor.add(uuid);
         }
+        if (CustomSecretTasks.active() != null) {
+            assignRandomTasks(allowedPlayers, type);
+            SecretKeeper.secretKeeperBeingUsed = false;
+            return;
+        }
         PlayerUtils.sendTitleToPlayers(allowedPlayers, ModifiableText.SECRETLIFE_TASK_TITLE.get(),20,35,0);
         ModifiableSound.SECRETLIFE_TASK.play(allowedPlayers);
 
@@ -305,14 +333,14 @@ public class TaskManager {
 
     public static ItemStack getPlayersTaskBook(ServerPlayer player) {
         for (ItemStack item : PlayerUtils.getPlayerInventory(player)) {
-            if (ItemStackUtils.hasCustomComponentEntry(item,"SecretTask")) return item;
+            if (CustomSecretTasks.acceptsBook(item)) return item;
         }
         return null;
     }
 
     public static boolean hasNonRedTaskBook(ServerPlayer player) {
         for (ItemStack item : PlayerUtils.getPlayerInventory(player)) {
-            if (!ItemStackUtils.hasCustomComponentEntry(item,"SecretTask")) continue;
+            if (!CustomSecretTasks.acceptsBook(item)) continue;
             if (!ItemStackUtils.hasCustomComponentEntry(item,"TaskDifficulty")) continue;
             int difficulty = ItemStackUtils.getCustomComponentInt(item, "TaskDifficulty");
             if (difficulty == 1 || difficulty == 2) return true;
@@ -323,7 +351,7 @@ public class TaskManager {
     public static boolean removePlayersTaskBook(ServerPlayer player) {
         boolean success = false;
         for (ItemStack item : PlayerUtils.getPlayerInventory(player)) {
-            if (ItemStackUtils.hasCustomComponentEntry(item,"SecretTask")) {
+            if (CustomSecretTasks.acceptsBook(item)) {
                 PlayerUtils.clearItemStack(player, item);
                 success = true;
             }
@@ -335,7 +363,7 @@ public class TaskManager {
     public static boolean getPlayerKillPermitted(ServerPlayer player) {
         ItemStack item = getPlayersTaskBook(player);
         if (item == null) return false;
-        if (!ItemStackUtils.hasCustomComponentEntry(item,"SecretTask")) return false;
+        if (!CustomSecretTasks.acceptsBook(item)) return false;
         if (!ItemStackUtils.hasCustomComponentEntry(item,"TaskDifficulty")) return false;
         if (!ItemStackUtils.hasCustomComponentEntry(item,"KillPermitted")) return false;
         return ItemStackUtils.getCustomComponentBoolean(item, "KillPermitted");
@@ -344,7 +372,7 @@ public class TaskManager {
     public static TaskTypes getPlayersTaskType(ServerPlayer player) {
         ItemStack item = getPlayersTaskBook(player);
         if (item == null) return null;
-        if (!ItemStackUtils.hasCustomComponentEntry(item,"SecretTask")) return null;
+        if (!CustomSecretTasks.acceptsBook(item)) return null;
         if (!ItemStackUtils.hasCustomComponentEntry(item,"TaskDifficulty")) return null;
         int difficulty = ItemStackUtils.getCustomComponentInt(item, "TaskDifficulty");
         if (difficulty == 1) return TaskTypes.EASY;

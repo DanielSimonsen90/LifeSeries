@@ -5,6 +5,7 @@ import net.mat0u5.lifeseries.entity.snail.server.SnailPathfinding;
 import net.mat0u5.lifeseries.entity.snail.server.SnailServerData;
 import net.mat0u5.lifeseries.entity.snail.server.SnailSounds;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeSnails;
 import net.mat0u5.lifeseries.utils.interfaces.IEntity;
 import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.mat0u5.matlib.config.entry.ConfigRef;
@@ -136,6 +137,7 @@ public class Snail extends Monster {
 
     @Override
     public void tick() {
+        if (CustomLifeSnails.freezeOrDiscard(this)) return;
         serverData.tick();
         clientData.tick();
         super.tick();

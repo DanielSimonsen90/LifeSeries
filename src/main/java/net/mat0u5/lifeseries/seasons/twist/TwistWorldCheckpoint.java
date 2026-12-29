@@ -16,6 +16,11 @@ public final class TwistWorldCheckpoint {
     }
 
     public Optional<TwistCheckpoint.SessionTime> restore(TwistRuntime runtime) throws IOException {
+        return restore(runtime, ignored -> {});
+    }
+
+    public Optional<TwistCheckpoint.SessionTime> restore(
+            TwistRuntime runtime, java.util.function.Consumer<TwistCheckpoint> validate) throws IOException {
         TwistCheckpoint checkpoint;
         try {
             checkpoint = TwistCheckpointStore.load(path);
@@ -27,6 +32,7 @@ public final class TwistWorldCheckpoint {
             long elapsedMicros = Math.multiplyExact(checkpoint.elapsedTicks(), 50_000L);
             time = new TwistCheckpoint.SessionTime(elapsedMicros, elapsedMicros);
         }
+        validate.accept(checkpoint);
         runtime.restore(checkpoint);
         owned = true;
         return Optional.of(time);

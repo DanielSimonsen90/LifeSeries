@@ -90,6 +90,9 @@ public class SeasonChanger {
 	}
 
 	public static boolean changeSeasonTo(Seasons season, ChangeSeasonArgs args) {
+		if (!args.changeSession() && (season == Seasons.CUSTOM_LIFE || LifeSeries.getSeason() == Seasons.CUSTOM_LIFE)) {
+			return false;
+		}
 		TaskScheduler.clearTasks();
 		LifeSeries.getMainConfig().setProperty("currentSeries", season.getId());
 		if (args.changeLives()) livesManager.resetAllPlayerLivesInner();

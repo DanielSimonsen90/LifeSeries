@@ -342,6 +342,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         SimplePackets.FIX_SIZECHANGING_BUGS.setClientReceive(payload -> LifeSeriesClient.FIX_SIZECHANGING_BUGS = payload.value());
         SimplePackets.ANIMAL_DISGUISE_ARMOR.setClientReceive(payload -> Morph.showArmor = payload.value());
         SimplePackets.ANIMAL_DISGUISE_HANDS.setClientReceive(payload -> Morph.showHandItems = payload.value());
+        SimplePackets.CUSTOM_LIFE_WINTER.setClientReceive(payload -> LifeSeriesClient.customLifeWinter = payload.value());
         SimplePackets.NICELIFE_DISABLE_SNOW.setClientReceive(payload -> LifeSeriesClient.NICELIFE_DISABLE_SNOW = payload.value());
         SimplePackets.SERVER_MINIMAL_ARMOR.setClientReceive(payload -> {
             boolean newValue = payload.value();

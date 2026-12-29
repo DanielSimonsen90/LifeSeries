@@ -5,6 +5,7 @@ import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.registries.EffectRegistry;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLife;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeSnails;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
 import net.mat0u5.lifeseries.utils.interfaces.IEntity;
 import net.mat0u5.lifeseries.utils.interfaces.IMorph;
@@ -106,7 +107,7 @@ public abstract class EntityMixin implements IMorph, IEntity {
     @Inject(method = "getAirSupply", at = @At("RETURN"), cancellable = true)
     public void getAir(CallbackInfoReturnable<Integer> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
-        if (currentSeason instanceof WildLife) {
+        if (currentSeason instanceof WildLife || CustomLifeSnails.canLinkAir()) {
             if (!Snail.SHOULD_DROWN_PLAYER.get()) return;
             if (Snails.snails.isEmpty()) return;
             Entity entity = (Entity) (Object) this;

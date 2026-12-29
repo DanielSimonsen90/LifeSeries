@@ -1,7 +1,14 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.twist.Twist;
+import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
+import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
+import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeLivesManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.*;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -9,6 +16,9 @@ import net.mat0u5.matlib.utils.world.LevelUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+//? if >= 1.20.5 {
+import net.minecraft.network.chat.ComponentSerialization;
+//?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +35,11 @@ import java.util.*;
 import static net.mat0u5.matlib.MatLib.server;
 
 public final class SponsorGames extends Wildcard {
+    public static final String CUSTOM_ID = "sponsor_games";
+    private static final Gson GSON = new Gson();
+    private TwistActivationContext customContext;
+    private boolean custom;
+    private final Map<UUID, DropState> pending = new LinkedHashMap<>();
     private static final String TAG="lifeseries_sponsor_package";
     private static final Map<UUID,Package> packages=new HashMap<>();
     private final Map<UUID,Map<String,Integer>> history=new HashMap<>();
@@ -37,6 +52,7 @@ public final class SponsorGames extends Wildcard {
     private int nextDrop;
     private static MinecraftServer lastServer;
     private static final class Package {
+        final SponsorGames owner;
         final ArmorStand entity;
         final UUID recipient;
         final Component title;
@@ -45,28 +61,100 @@ public final class SponsorGames extends Wildcard {
         final int exclusiveTicks, lifetimeTicks;
         final boolean publicAccess;
         int age,landedAge=-1;
-        Package(ArmorStand entity,UUID recipient,Component title,BlockPos landing,List<ItemStack> items,int exclusiveTicks,int lifetimeTicks,boolean publicAccess) {
-            this.entity=entity;this.recipient=recipient;this.title=title;this.landing=landing;
+        Package(SponsorGames owner, ArmorStand entity,UUID recipient,Component title,BlockPos landing,List<ItemStack> items,int exclusiveTicks,int lifetimeTicks,boolean publicAccess) {
+            this.owner=owner;this.entity=entity;this.recipient=recipient;this.title=title;this.landing=landing;
             this.exclusiveTicks=exclusiveTicks;this.lifetimeTicks=lifetimeTicks;this.publicAccess=publicAccess;
             for(int i=0;i<items.size();i++) inventory.setItem(i,items.get(i));
         }
         boolean canOpen(ServerPlayer p) {
-            return landedAge>=0 && age-landedAge<lifetimeTicks && eligible(p) &&
+            return owner.canAdvance() && landedAge>=0 && age-landedAge<lifetimeTicks && eligible(p) &&
                 (recipient.equals(p.getUUID()) || (publicAccess && age-landedAge>=exclusiveTicks));
         }
     }
     @Override public Wildcards getType(){return Wildcards.SPONSOR_GAMES;}
     public static void ensureDefaults(){SponsorConfig.ensureDefaults();}
     @Override public void activate(){
-        history.clear();armorHistory.clear();toolHistory.clear();recipientReadyAt.clear();sessionTicks=0;
-        try {config=SponsorConfig.load();}
-        catch(Exception e){config=null;LifeSeries.LOGGER.error("Sponsor Games configuration invalid; drops disabled until next activation",e);
-            PlayerUtils.broadcastMessageToAdmins(Component.literal("Sponsor Games config invalid; see server log."));}
+        resetProgress();
+        loadConfig();
         schedule();
         super.activate();
     }
+
+    private void resetProgress() {
+        history.clear();
+        armorHistory.clear();
+        toolHistory.clear();
+        recipientReadyAt.clear();
+        sessionTicks = 0;
+    }
+
+    private void loadConfig() {
+        try {config=SponsorConfig.load();}
+        catch(Exception e){config=null;LifeSeries.LOGGER.error("Sponsor Games configuration invalid; drops disabled until next activation",e);
+            PlayerUtils.broadcastMessageToAdmins(Component.literal("Sponsor Games config invalid; see server log."));}
+    }
+
     @Override public void deactivate(){
-        clearPackages();history.clear();armorHistory.clear();toolHistory.clear();recipientReadyAt.clear();config=null;super.deactivate();
+        clearOwnedPackages();
+        resetProgress();
+        config = null;
+        super.deactivate();
+    }
+
+    private boolean canAdvance() {
+        return !custom || customContext != null && customContext.valid() && customContext.clock().running();
+    }
+
+    public static boolean supportsCustomBinding() {
+        //? if >= 1.20.5 {
+        return true;
+        //?} else {
+        /*return false;
+        *///?}
+    }
+
+    public static Twist customBinding() {
+        var games = new SponsorGames();
+        games.custom = true;
+        return new Twist() {
+            private Progress saved;
+
+            @Override public String id() { return CUSTOM_ID; }
+
+            @Override public void activate(TwistActivationContext context) {
+                games.customContext = context;
+                games.loadConfig();
+                if (saved == null) {
+                    games.resetProgress();
+                    games.schedule();
+                } else {
+                    games.recover(saved);
+                    saved = null;
+                }
+                context.own(() -> {
+                    games.customContext = null;
+                    packages.values().stream().filter(drop -> drop.owner == games).forEach(SponsorGames::closeMenus);
+                    TaskScheduler.schedulePriorityTask(1, () -> {
+                        if (games.customContext == null) {
+                            games.clearOwnedPackages();
+                            games.pending.clear();
+                        }
+                    });
+                });
+            }
+
+            @Override public void onSessionTick() {
+                games.reattachPackages();
+                games.tickSessionOn();
+            }
+
+            @Override public void pause() {
+                packages.values().stream().filter(drop -> drop.owner == games).forEach(SponsorGames::closeMenus);
+            }
+
+            @Override public String saveState() { return GSON.toJson(games.checkpoint()); }
+            @Override public void restoreState(String state) { saved = GSON.fromJson(state, Progress.class); }
+        };
     }
     private void schedule(){
         var c=WildLifeConfig.get();
@@ -96,14 +184,17 @@ public final class SponsorGames extends Wildcard {
         var giftedArmor=armorHistory.computeIfAbsent(p.getUUID(),ignored -> new EnumMap<>(EquipmentSlot.class));
         var giftedTools=toolHistory.computeIfAbsent(p.getUUID(),ignored -> new HashMap<>());
         var settings=WildLifeConfig.get();
-        long elapsed=LifeSeries.currentSession.getPassedTime().getTicks();
+        long elapsed = custom ? customContext.clock().elapsedTicks() : LifeSeries.currentSession.getPassedTime().getTicks();
         long mid=20L*Math.max(0,settings.SPONSOR_MID_GAME.get());
         long late=Math.max(mid,20L*Math.max(0,settings.SPONSOR_LATE_GAME.get()));
         int phase=net.mat0u5.lifeseries.garden.GardenEventService.finale() || elapsed>=late ? 2 : elapsed>=mid ? 1 : 0;
         // Belief still controls package size and title; the shared game clock
         // controls the minimum quality of the candidate reward pool.
         var rewardTier=config.tiers.get(Math.min(Math.max(count,phase),config.tiers.size()-1));
-        var rewards=SponsorRewards.generate(config,sponsor,tier,rewardTier,p,((IPlayer)p).ls$getLives(),random,settings.SPONSOR_THEMED.get(),giftedArmor,giftedTools,phase);
+        int score = ((IPlayer)p).ls$getLives();
+        int rewardLives = custom && LifeSeries.livesManager instanceof LimitedLifeLivesManager
+                ? LimitedLifeLivesManager.getEquivalentLives(score) : score;
+        var rewards=SponsorRewards.generate(config,sponsor,tier,rewardTier,p,rewardLives,random,settings.SPONSOR_THEMED.get(),giftedArmor,giftedTools,phase);
         if(rewards.isEmpty()) return;
         if(deliver(p,sponsor,tier,rewards)) {
             counts.put(sponsor.slug(),Math.min(count+1,config.tiers.size()));
@@ -116,6 +207,93 @@ public final class SponsorGames extends Wildcard {
             recipientReadyAt.put(p.getUUID(),sessionTicks+20L*Math.max(600,WildLifeConfig.get().SPONSOR_RECIPIENT_COOLDOWN.get()));
         }
     }
+    private Progress checkpoint() {
+        var drops = new LinkedHashMap<>(pending);
+        packages.forEach((id, drop) -> {
+            if (drop.owner == this) drops.put(id, snapshot(drop));
+        });
+        return new Progress(sessionTicks, nextDrop, history, armorHistory, toolHistory, recipientReadyAt, drops);
+    }
+
+    private void recover(Progress data) {
+        resetProgress();
+        sessionTicks = data.sessionTicks();
+        nextDrop = data.nextDrop();
+        history.putAll(data.history());
+        data.armorHistory().forEach((player, gifts) -> {
+            var slots = new EnumMap<EquipmentSlot, SponsorRewards.ArmorGift>(EquipmentSlot.class);
+            slots.putAll(gifts);
+            armorHistory.put(player, slots);
+        });
+        toolHistory.putAll(data.toolHistory());
+        recipientReadyAt.putAll(data.recipientReadyAt());
+        pending.clear();
+        data.drops().forEach((id, saved) -> {
+            var existing = packages.get(id);
+            if (existing == null || existing.owner != this) pending.put(id, saved);
+        });
+    }
+
+    private static DropState snapshot(Package drop) {
+        //? if >= 1.20.5 {
+        var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        var items = new LinkedHashMap<Integer, JsonElement>();
+        for (int slot = 0; slot < drop.inventory.getContainerSize(); slot++) {
+            var stack = drop.inventory.getItem(slot);
+            if (!stack.isEmpty()) items.put(slot, ItemStack.CODEC.encodeStart(ops, stack).getOrThrow());
+        }
+        return new DropState(drop.entity.level().dimension().toString(), drop.landing.getX(),
+                drop.landing.getY(), drop.landing.getZ(), drop.entity.getY(), drop.recipient,
+                ComponentSerialization.CODEC.encodeStart(ops, drop.title).getOrThrow(),
+                items, drop.exclusiveTicks, drop.lifetimeTicks, drop.publicAccess, drop.age, drop.landedAge);
+        //?} else {
+        /*throw new IllegalStateException("Custom Life Sponsor Games requires Minecraft 1.20.5 or newer");
+        *///?}
+    }
+
+    private void reattachPackages() {
+        //? if >= 1.20.5 {
+        if (server == null || pending.isEmpty()) return;
+        var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        for (Iterator<DropState> it = pending.values().iterator(); it.hasNext();) {
+            DropState state = it.next();
+            ServerLevel world = null;
+            for (ServerLevel level : server.getAllLevels()) {
+                if (level.dimension().toString().equals(state.level())) {
+                    world = level;
+                    break;
+                }
+            }
+            if (world == null) continue;
+            var landing = new BlockPos(state.x(), state.y(), state.z());
+            var entityPos = BlockPos.containing(state.x(), state.entityY(), state.z());
+            if (!world.hasChunkAt(entityPos)) continue;
+            var title = ComponentSerialization.CODEC.parse(ops, state.title()).getOrThrow();
+            var items = new LinkedHashMap<Integer, ItemStack>();
+            state.items().forEach((slot, stack) -> items.put(slot, ItemStack.CODEC.parse(ops, stack).getOrThrow()));
+            ArmorStand stand = createStand(world, entityPos, title);
+            if (stand == null) continue;
+            stand.setPos(landing.getX() + .5, state.entityY(), landing.getZ() + .5);
+            Package drop = new Package(this, stand, state.recipient(), title, landing, List.of(),
+                    state.exclusiveTicks(), state.lifetimeTicks(), state.publicAccess());
+            items.forEach(drop.inventory::setItem);
+            drop.age = state.age();
+            drop.landedAge = state.landedAge();
+            packages.put(stand.getUUID(), drop);
+            it.remove();
+        }
+        //?}
+    }
+
+    private record DropState(String level, int x, int y, int z, double entityY, UUID recipient,
+                             JsonElement title, Map<Integer, JsonElement> items, int exclusiveTicks,
+                             int lifetimeTicks, boolean publicAccess, int age, int landedAge) {}
+
+    private record Progress(long sessionTicks, int nextDrop, Map<UUID, Map<String, Integer>> history,
+                            Map<UUID, Map<EquipmentSlot, SponsorRewards.ArmorGift>> armorHistory,
+                            Map<UUID, Map<String, SponsorRewards.ToolGift>> toolHistory,
+                            Map<UUID, Long> recipientReadyAt, Map<UUID, DropState> drops) {}
+
     private boolean deliver(ServerPlayer p,SponsorConfig.Sponsor sponsor,SponsorConfig.Tier tier,List<ItemStack> rewards){
         ServerLevel level=((IPlayer)p).ls$getServerLevel();
         BlockPos landing=null;
@@ -140,8 +318,24 @@ public final class SponsorGames extends Wildcard {
             }
         }
         if(landing==null) return false;
-        ArmorStand stand=LevelUtils.spawnEntity(EntityTypes.ARMOR_STAND,level,landing.above(height));
-        if(stand==null) return false;
+        Component title=Component.literal(sponsor.name()+" → "+p.getScoreboardName()+" | "+tier.name())
+            .withStyle(style -> style.withColor(Integer.parseInt(tier.color().substring(1),16)));
+        ArmorStand stand = createStand(level, landing.above(height), title);
+        if (stand == null) return false;
+        stand.setPos(landing.getX()+.5,landing.getY()+height,landing.getZ()+.5);
+        var c=WildLifeConfig.get();
+        int lifetime=Math.max(1,Math.min(3600,c.SPONSOR_LIFETIME.get()))*20;
+        int exclusive=Math.min(lifetime,Math.max(0,Math.min(3600,c.SPONSOR_EXCLUSIVE.get()))*20);
+        Package drop=new Package(this, stand,p.getUUID(),title,landing,rewards,exclusive,lifetime,c.SPONSOR_PUBLIC.get());
+        packages.put(stand.getUUID(),drop);
+        // Sound only: no lightning entity, damage, fire or screen flash.
+        level.playSound(null,landing.getX()+.5,landing.getY(),landing.getZ()+.5,SoundEvents.LIGHTNING_BOLT_THUNDER,SoundSource.WEATHER,1f,1f);
+        p.sendSystemMessage(Component.literal(sponsor.name()+" believes in you! Tier "+tier.tier()+" — "+tier.name()+" package incoming at "+landing.getX()+", "+landing.getY()+", "+landing.getZ()+"."));
+        return true;
+    }
+    private static ArmorStand createStand(ServerLevel level, BlockPos position, Component title) {
+        ArmorStand stand = LevelUtils.spawnEntity(EntityTypes.ARMOR_STAND, level, position);
+        if (stand == null) return null;
         stand.addTag(TAG);
         stand.setInvisible(true);
         stand.setNoGravity(true);
@@ -150,21 +344,12 @@ public final class SponsorGames extends Wildcard {
         *///?} else {
         stand.setPermanentlyInvulnerable(true);
         //?}
-        stand.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CHEST));
-        Component title=Component.literal(sponsor.name()+" → "+p.getScoreboardName()+" | "+tier.name())
-            .withStyle(style -> style.withColor(Integer.parseInt(tier.color().substring(1),16)));
-        stand.setCustomName(title);stand.setCustomNameVisible(true);
-        stand.setPos(landing.getX()+.5,landing.getY()+height,landing.getZ()+.5);
-        var c=WildLifeConfig.get();
-        int lifetime=Math.max(1,Math.min(3600,c.SPONSOR_LIFETIME.get()))*20;
-        int exclusive=Math.min(lifetime,Math.max(0,Math.min(3600,c.SPONSOR_EXCLUSIVE.get()))*20);
-        Package drop=new Package(stand,p.getUUID(),title,landing,rewards,exclusive,lifetime,c.SPONSOR_PUBLIC.get());
-        packages.put(stand.getUUID(),drop);
-        // Sound only: no lightning entity, damage, fire or screen flash.
-        level.playSound(null,landing.getX()+.5,landing.getY(),landing.getZ()+.5,SoundEvents.LIGHTNING_BOLT_THUNDER,SoundSource.WEATHER,1f,1f);
-        p.sendSystemMessage(Component.literal(sponsor.name()+" believes in you! Tier "+tier.tier()+" — "+tier.name()+" package incoming at "+landing.getX()+", "+landing.getY()+", "+landing.getZ()+"."));
-        return true;
+        stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CHEST));
+        stand.setCustomName(title);
+        stand.setCustomNameVisible(true);
+        return stand;
     }
+
     public static boolean isPackage(Entity entity) {
         //? if <= 1.21.11 {
         /*return entity.getTags().contains(TAG);
@@ -187,6 +372,13 @@ public final class SponsorGames extends Wildcard {
         for(Iterator<Package> it=packages.values().iterator();it.hasNext();){
             Package drop=it.next();
             ArmorStand entity=drop.entity;
+            if (!drop.owner.canAdvance()) continue;
+            if (drop.owner.custom && entity.level() instanceof ServerLevel level && !level.hasChunkAt(drop.landing)) {
+                drop.owner.pending.put(entity.getUUID(), snapshot(drop));
+                remove(drop);
+                it.remove();
+                continue;
+            }
             if(entity.isRemoved() || !(entity.level() instanceof ServerLevel level) || !level.hasChunkAt(drop.landing)){
                 remove(drop);it.remove();continue;
             }
@@ -227,13 +419,26 @@ public final class SponsorGames extends Wildcard {
             }
         }
     }
-    private static void remove(Package drop){
-        // Close only menus using this inventory; discard contents rather than dropping loot.
+    private static void closeMenus(Package drop) {
         if(server!=null) for(ServerPlayer p:PlayerUtils.getAllPlayers()){
             if(p.containerMenu instanceof ChestMenu menu && menu.getContainer()==drop.inventory) p.closeContainer();
         }
-        drop.inventory.clearContent();drop.entity.discard();
     }
+
+    private static void remove(Package drop) {
+        closeMenus(drop);
+        drop.inventory.clearContent();
+        drop.entity.discard();
+    }
+
+    private void clearOwnedPackages() {
+        packages.values().removeIf(drop -> {
+            if (drop.owner != this) return false;
+            remove(drop);
+            return true;
+        });
+    }
+
     private static void clearPackages(){packages.values().forEach(SponsorGames::remove);packages.clear();}
     public static void serverStop(MinecraftServer s){clearPackages();lastServer=null;}
 }

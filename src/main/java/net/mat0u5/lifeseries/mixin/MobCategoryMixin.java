@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.mixin;
 
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
@@ -25,6 +26,10 @@ public class MobCategoryMixin {
         if (!group.getName().equalsIgnoreCase("monster") && !group.getName().equalsIgnoreCase("creature")) {
             return;
         }
+        if (currentSeason instanceof CustomLife custom && group == MobCategory.CREATURE) {
+            int capacity = custom.mobSwapAnimalCapacity();
+            if (capacity >= 0) cir.setReturnValue(capacity);
+        }
         if (currentSeason instanceof WildLife) {
             if (WildcardManager.isActiveWildcard(Wildcards.MOB_SWAP)) {
                 MobSwap.getSpawnCapacity(group, cir);
@@ -38,6 +43,7 @@ public class MobCategoryMixin {
         if (LifeSeries.isClientOrDisabled()) return;
         MobCategory group = (MobCategory)(Object)this;
         if (!group.getName().equalsIgnoreCase("creature")) return;
+        if (currentSeason instanceof CustomLife custom && custom.mobSwapFastSpawning()) cir.setReturnValue(false);
 
         if (currentSeason instanceof WildLife) {
             if (WildcardManager.isActiveWildcard(Wildcards.MOB_SWAP)) {

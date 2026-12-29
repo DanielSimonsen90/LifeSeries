@@ -28,6 +28,7 @@ import net.minecraft.world.level.gamerules.GameRules;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 import static net.mat0u5.lifeseries.LifeSeries.currentSession;
 import static net.mat0u5.matlib.MatLib.server;
@@ -257,6 +258,10 @@ public class MobSwap extends Wildcard {
     }
 
     private static void killNonNamedMobs() {
+        removeMobs(entity -> true);
+    }
+
+    public static void removeMobs(Predicate<Entity> allowed) {
         if (server == null) return;
         for (ServerLevel level : server.getAllLevels()) {
             List<Entity> toKill = new ArrayList<>();
@@ -266,7 +271,7 @@ public class MobSwap extends Wildcard {
                 if (entity instanceof Snail) return;
                 if (entity instanceof TriviaBot) return;
                 if (entity.hasCustomName()) return;
-                toKill.add(entity);
+                if (allowed.test(entity)) toKill.add(entity);
             });
 
             boolean mobLoot = OtherUtils.getBooleanGameRule(level, GameRules.MOB_DROPS);
@@ -283,6 +288,10 @@ public class MobSwap extends Wildcard {
     }
 
     private static void transformNonNamedMobs(double progress) {
+        transformMobs(progress, bossChance, "mobswap", entity -> true);
+    }
+
+    public static void transformMobs(double progress, double bossOdds, String tag, Predicate<Entity> allowed) {
         int dangerThresholdMin = Math.min(50, (int) (progress * 70));
         int dangerThresholdMax = Math.max(80, Math.min(115, (int) (progress * 50) + 80));
 
@@ -296,7 +305,8 @@ public class MobSwap extends Wildcard {
                 if (entity instanceof TriviaBot) return;
                 if (entity.hasCustomName()) return;
 
-                EntityType<?> randomMob = getRandomMob(progress, dangerThresholdMin, dangerThresholdMax);
+                if (!allowed.test(entity)) return;
+                EntityType<?> randomMob = getRandomMob(progress, bossOdds, dangerThresholdMin, dangerThresholdMax);
                 if (randomMob != null) {
                     Entity newMob = LevelUtils.spawnEntity(randomMob, level, entity.blockPosition());
                     if (newMob != null) {
@@ -305,7 +315,7 @@ public class MobSwap extends Wildcard {
                         *///?} else {
                         newMob.snapTo(entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot());
                         //?}
-                        newMob.addTag("mobswap");
+                        newMob.addTag(tag);
                         if (newMob instanceof Mob mobEntity) {
                             mobEntity.setPersistenceRequired();
                         }
@@ -321,7 +331,7 @@ public class MobSwap extends Wildcard {
         }
     }
 
-    private static EntityType<?> getRandomMob(double progress, int dangerThresholdMin, int dangerThresholdMax) {
+    private static EntityType<?> getRandomMob(double progress, double bossOdds, int dangerThresholdMin, int dangerThresholdMax) {
         List<EntityType<?>> possibleMobs = new ArrayList<>();
 
         for (Map.Entry<EntityType<?>, Integer> entry : entityEntries.entrySet()) {
@@ -332,7 +342,7 @@ public class MobSwap extends Wildcard {
         }
 
         if (progress > BOSS_SPAWN_CUTOFF.get()) {
-            if (Math.random() < bossChance) {
+            if (Math.random() < bossOdds) {
                 double random = Math.random();
                 if (random < 0.33) {
                     return EntityTypes.WARDEN;
@@ -397,14 +407,16 @@ public class MobSwap extends Wildcard {
 
     public static void isAcceptableSpawnPosition(ServerLevel level, ChunkAccess chunk, BlockPos.MutableBlockPos pos, double squaredDistance, CallbackInfoReturnable<Boolean> cir) {
         if (!fastAnimalSpawn) return;
-        if (squaredDistance < 4) {
-            cir.setReturnValue(false);
-        }
+        if (squaredDistance < 4) cir.setReturnValue(false);
+        cir.setReturnValue(isFastSpawnPosition(level, chunk, pos));
+    }
+
+    public static boolean isFastSpawnPosition(ServerLevel level, ChunkAccess chunk, BlockPos.MutableBlockPos pos) {
         //? if <= 1.21.4 {
-        /*cir.setReturnValue(Objects.equals(new ChunkPos(pos), chunk.getPos()) || level.isNaturalSpawningAllowed(pos));
+        /*return Objects.equals(new ChunkPos(pos), chunk.getPos()) || level.isNaturalSpawningAllowed(pos);
         *///?} else {
         ChunkPos chunkPos = LevelUtils.chunkPosFromBlockPos(pos);
-        cir.setReturnValue(Objects.equals(chunkPos, chunk.getPos()) || level.canSpawnEntitiesInChunk(chunkPos));
+        return Objects.equals(chunkPos, chunk.getPos()) || level.canSpawnEntitiesInChunk(chunkPos);
         //?}
     }
 }

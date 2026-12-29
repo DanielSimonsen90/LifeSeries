@@ -47,6 +47,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     public static long MIMICRY_COOLDOWN_REMAINING_MS = 0;
     public static long CURSE_SLIDING = 0;
     public static boolean NICELIFE_SNOWY_NETHER = true;
+    public static boolean customLifeWinter;
     public static boolean NICELIFE_DISABLE_SNOW = false;
     public static boolean SERVER_MINIMAL_ARMOR = false;
     public static boolean RECEIVED_SNOWY_NETHER = false;
@@ -207,6 +208,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
         MIMICRY_COOLDOWN_REMAINING_MS = 0;
         CURSE_SLIDING = 0;
         NICELIFE_SNOWY_NETHER = true;
+        customLifeWinter = false;
         NICELIFE_DISABLE_SNOW = false;
         SERVER_MINIMAL_ARMOR = false;
         RECEIVED_SNOWY_NETHER = false;

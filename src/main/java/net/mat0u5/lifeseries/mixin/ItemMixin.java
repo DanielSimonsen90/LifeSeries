@@ -4,6 +4,8 @@ import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLife;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
+import org.spongepowered.asm.mixin.Unique;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Hunger;
@@ -56,6 +58,19 @@ public abstract class ItemMixin {
     //?}
     public void getComponents(CallbackInfoReturnable<DataComponentMap> cir) {
         if (LifeSeries.modDisabled()) return;
+        if (ls$isCustomHunger()) {
+            //? if <= 1.21.11 {
+            /*Item item = (Item) (Object) this;
+            *///?} else {
+            Item item = ((ItemStack) (Object) this).getItem();
+            //?}
+            if (ls$canChangeFood(item)) {
+                var components = new PatchedDataComponentMap(normalComponents());
+                Hunger.defaultFoodComponents(item, components);
+                cir.setReturnValue(components);
+            }
+            return;
+        }
         boolean isLogicalSide = LifeSeries.isLogicalSide();
         boolean hungerActive = false;
         if (isLogicalSide) {
@@ -91,6 +106,20 @@ public abstract class ItemMixin {
     }
     //?}
 
+    @Unique
+    private boolean ls$isCustomHunger() {
+        if (LifeSeries.isLogicalSide()) return currentSeason instanceof CustomLife custom && custom.hungerActive();
+        var client = LifeSeries.getClientAccessor();
+        return client != null && client.getCurrentSeason() == Seasons.CUSTOM_LIFE
+                && client.getActiveWildcards().contains(Wildcards.HUNGER);
+    }
+
+    @Unique
+    private boolean ls$canChangeFood(Item item) {
+        if (LifeSeries.isLogicalSide()) return currentSeason instanceof CustomLife custom && custom.hungerVersion(item) != null;
+        return !Hunger.bannedFoodItems.contains(item) && !Hunger.nonEdible.contains(item);
+    }
+
     //? if < 1.20.5 {
     /*@Inject(method = "isEdible", at = @At("HEAD"), cancellable = true)
     public void isEdible(CallbackInfoReturnable<Boolean> cir) {
@@ -101,6 +130,10 @@ public abstract class ItemMixin {
     @Inject(method = "getFoodProperties", at = @At("HEAD"), cancellable = true)
     public void makeEdible(CallbackInfoReturnable<FoodProperties> cir) {
         if (LifeSeries.modDisabled()) return;
+        if (ls$isCustomHunger() && ls$canChangeFood((Item) (Object) this)) {
+            cir.setReturnValue(Foods.BREAD);
+            return;
+        }
         boolean isLogicalSide = LifeSeries.isLogicalSide();
         boolean hungerActive = false;
         if (isLogicalSide) {
@@ -132,6 +165,25 @@ public abstract class ItemMixin {
     public void finishUsing(Level level, LivingEntity user, CallbackInfoReturnable<ItemStack> cir) {
     //?}
         if (LifeSeries.isClientOrDisabled()) return;
+        if (currentSeason instanceof CustomLife custom && custom.hungerActive()) {
+            //? if <= 1.21.11 {
+            /*Item item = (Item) (Object) this;
+            *///?} else {
+            Item item = ((ItemStack) (Object) this).getItem();
+            //?}
+            Integer version = custom.hungerVersion(item);
+            if (version != null) {
+                //? if < 1.20.5 {
+                /*boolean edible = ls$foodProperties() != null;
+                *///?} else if <= 1.21.11 {
+                /*boolean edible = normalComponents().has(net.minecraft.core.component.DataComponents.FOOD);
+                *///?} else {
+                boolean edible = item.builtInRegistryHolder().components().has(net.minecraft.core.component.DataComponents.FOOD);
+                //?}
+                Hunger.finishUsing(item, edible, user, version);
+            }
+            return;
+        }
         if (currentSeason instanceof WildLife && WildcardManager.isActiveWildcard(Wildcards.HUNGER)) {
             //? if <= 1.21.11 {
             /*Item item = (Item) (Object) this;

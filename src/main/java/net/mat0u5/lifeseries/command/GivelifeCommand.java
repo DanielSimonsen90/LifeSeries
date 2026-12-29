@@ -93,6 +93,12 @@ public class GivelifeCommand extends CustomCommand {
         int giveAmount = 1;
         if (LifeSeries.isSeason(Seasons.LIMITED_LIFE)) {
             giveAmount = -LimitedLife.NEW_DEATH_NORMAL.getSeconds();
+        } else if (LifeSeries.currentSeason instanceof net.mat0u5.lifeseries.seasons.season.customlife.CustomLife custom) {
+            giveAmount = custom.giftLifeAmount();
+            if (giveAmount == 0) {
+                sendCommandFailure(source, Component.literal("The active profile has no time gift amount"));
+                return -1;
+            }
         }
 
         Integer currentLives = ((IPlayer) self).ls$getLives();

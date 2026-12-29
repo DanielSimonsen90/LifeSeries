@@ -29,6 +29,14 @@ public class LimitedLifeLivesManager extends LivesManager {
         super(TimeBasedLives::new);
     }
 
+    protected LimitedLifeLivesManager(String objective) {
+        super(objective, TimeBasedLives::new);
+    }
+
+    protected TimeBasedLives timeLives() {
+        return (TimeBasedLives) lifeScores;
+    }
+
     public boolean chargeSecond() {
         return ((TimeBasedLives) lifeScores).chargeSecond();
     }
@@ -125,10 +133,14 @@ public class LimitedLifeLivesManager extends LivesManager {
         return TimeBasedLives.equivalentLives(limitedLifeLives, RED_TIME.get(), YELLOW_TIME.get(), DEFAULT_TIME.get());
     }
 
+    protected int giftSeconds() {
+        return -LimitedLife.NEW_DEATH_NORMAL.getSeconds();
+    }
+
     @Override
     public void receiveLifeFromOtherPlayer(Component playerName, ServerPlayer target, boolean isRevive) {
         ModifiableSound.LIVES_RECEIVE.play(target, 10, 1);
-        Component amount = Component.literal(LimitedLife.NEW_DEATH_NORMAL.copy().multiply(-1).formatLong());
+        Component amount = Component.literal(Time.seconds(giftSeconds()).formatLong());
 
         if (seasonConfig.GIVELIFE_BROADCAST.get()) {
             PlayerUtils.broadcastMessageExcept(ModifiableText.GIVELIFE_RECEIVE_OTHER.get(target, amount, playerName), target);

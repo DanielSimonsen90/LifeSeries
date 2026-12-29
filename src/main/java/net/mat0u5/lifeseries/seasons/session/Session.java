@@ -6,7 +6,9 @@ import net.mat0u5.lifeseries.events.Events;
 import net.mat0u5.lifeseries.mixin.MobEffectInstanceAccessor;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLife;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
 import net.mat0u5.lifeseries.seasons.twist.TwistCheckpoint;
 import net.mat0u5.lifeseries.seasons.twist.TwistRuntime;
 import net.mat0u5.lifeseries.seasons.twist.TwistResourceScope;
@@ -44,6 +46,8 @@ public class Session {
     private final TwistRuntime twistRuntime = new TwistRuntime(new TwistRegistry());
     private TwistWorldCheckpoint worldTwistCheckpoint;
     private boolean awaitingRecoveryResume;
+    private boolean closingWorld;
+    private boolean pausedBySchedule;
     private int ticksUntilCheckpoint = 200;
 
     private TwistWorldCheckpoint worldCheckpoint(MinecraftServer server) {
@@ -58,8 +62,14 @@ public class Session {
     public void restoreTwists(MinecraftServer server) {
         TwistWorldCheckpoint checkpoint = worldCheckpoint(server);
         try {
-            var restoredTime = checkpoint.restore(twistRuntime);
+            CustomLife custom = currentSeason instanceof CustomLife mode ? mode : null;
+            var saved = custom != null && java.nio.file.Files.exists(checkpoint.path())
+                    ? custom.prepareRecovery(server, this) : null;
+            var restoredTime = checkpoint.restore(twistRuntime, data -> {
+                if (custom != null) CustomLifeRotationController.requireCompatibleCheckpoint(custom.effectiveProfile(saved), data);
+            });
             if (restoredTime.isEmpty()) return;
+            if (custom != null) custom.recoverComposition(saved);
             TwistCheckpoint.SessionTime time = restoredTime.get();
             passedTime = Time.micros(time.elapsedMicros());
             fullPassedTime = Time.micros(time.totalElapsedMicros());
@@ -79,7 +89,12 @@ public class Session {
         } finally {
             worldTwistCheckpoint = null;
             ticksUntilCheckpoint = 200;
-            sessionEnd();
+            closingWorld = true;
+            try {
+                sessionEnd();
+            } finally {
+                closingWorld = false;
+            }
         }
     }
 
@@ -159,7 +174,7 @@ public class Session {
         if (!currentSeason.sessionStart()) return false;
         closeCountdown();
         if (!SESSION_START_COUNTDOWN.get()) {
-            startSession();
+            return startSession();
         }
         else {
             sessionStartInProgress = 150;
@@ -188,10 +203,31 @@ public class Session {
         sessionStartInProgress = 0;
     }
 
-    private void startSession() {
+    public boolean isStarting() {
+        return countdownResources != null;
+    }
+
+    private boolean startSession() {
         closeCountdown();
-        changeStatus(SessionStatus.STARTED);
-        twistRuntime.start();
+        if (currentSeason instanceof CustomLife custom) {
+            twistRuntime.start();
+            try {
+                custom.startComposition();
+            } catch (RuntimeException failure) {
+                try {
+                    twistRuntime.stop();
+                } catch (RuntimeException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+                clearSessionActions();
+                LifeSeries.LOGGER.error("Could not start Custom Life composition", failure);
+                return false;
+            }
+            changeStatus(SessionStatus.STARTED);
+        } else {
+            changeStatus(SessionStatus.STARTED);
+            twistRuntime.start();
+        }
         passedTime = Time.zero();
         fullPassedTime = Time.zero();
         net.mat0u5.lifeseries.garden.GardenEventService.resetStartingWorld();
@@ -210,6 +246,7 @@ public class Session {
 
         SessionTranscript.sessionStart();
         SessionTranscript.logPlayers();
+        return true;
     }
 
     public void resetPassedTime() {
@@ -236,7 +273,15 @@ public class Session {
 
     public void sessionEnd() {
         awaitingRecoveryResume = false;
+        pausedBySchedule = false;
         closeCountdown();
+        try {
+            if (!closingWorld && currentSeason instanceof CustomLife custom) {
+                custom.finishObjectives();
+            }
+        } catch (RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not finish Custom Life objectives", failure);
+        }
         try {
             twistRuntime.stop();
         } catch (RuntimeException failure) {
@@ -264,6 +309,7 @@ public class Session {
     }
 
     public void sessionPause() {
+        pausedBySchedule = false;
         if (statusPaused()) {
             awaitingRecoveryResume = false;
             PlayerUtils.broadcastMessage(ModifiableText.SESSION_UNPAUSING.get());
@@ -422,6 +468,7 @@ public class Session {
 
     public void tick(MinecraftServer server) {
         twistRuntime.tick();
+        if (currentSeason instanceof CustomLife custom) custom.tickComposition();
         if (--ticksUntilCheckpoint == 0) {
             ticksUntilCheckpoint = 200;
             saveTwists(server);
@@ -443,7 +490,10 @@ public class Session {
         }
         discardQueuedPauses();
         boolean inQueuedPause = isInQueuedPause();
-        if (!awaitingRecoveryResume && (statusStarted() && inQueuedPause || statusPaused() && !inQueuedPause)) {
+        if (!awaitingRecoveryResume && statusStarted() && inQueuedPause) {
+            sessionPause();
+            pausedBySchedule = true;
+        } else if (statusPaused() && pausedBySchedule && !inQueuedPause) {
             sessionPause();
         }
 

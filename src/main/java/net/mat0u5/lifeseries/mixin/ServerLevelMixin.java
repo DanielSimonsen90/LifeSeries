@@ -5,7 +5,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTraders;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeMobSwap;
 import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.core.BlockPos;
@@ -15,6 +18,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -27,6 +32,16 @@ import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
 @Mixin(value = ServerLevel.class, priority = 1)
 @MixinEnvironment(type = MixinEnvironment.Env.MAIN)
 public class ServerLevelMixin {
+    @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
+    private void ls$removeInactiveTwistEntities(Entity entity, CallbackInfo ci) {
+        if (CustomLifeTraders.discardExpiredTrader(entity) || CustomLifeMobSwap.discardExpiredMob(entity)) ci.cancel();
+    }
+
+    @Inject(method = "tickPassenger", at = @At("HEAD"), cancellable = true)
+    private void ls$removeInactiveTwistPassenger(Entity vehicle, Entity passenger, CallbackInfo ci) {
+        if (CustomLifeTraders.discardExpiredTrader(passenger) || CustomLifeMobSwap.discardExpiredMob(passenger)) ci.cancel();
+    }
+
 
     @Inject(method = "broadcastEntityEvent", at = @At("HEAD"))
     public void broadcast(Entity entity, byte status, CallbackInfo ci) {
@@ -39,7 +54,7 @@ public class ServerLevelMixin {
     //? if <= 1.20 {
     /*@WrapOperation(method = "tickChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextInt(I)I", ordinal = 1))
     public int originalPrecipitation(RandomSource instance, int i, Operation<Integer> original) {
-        if (LifeSeries.isClientOrDisabled() || !LifeSeries.isSeason(Seasons.NICE_LIFE) || NiceLife.DISABLE_SNOW) {
+        if (!ls$controlsSnow()) {
             return original.call(instance, i);
         }
         return i;
@@ -47,20 +62,32 @@ public class ServerLevelMixin {
     *///?} else if <= 1.20.2 {
     /*@WrapOperation(method = "tickChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;tickIceAndSnow(ZLnet/minecraft/core/BlockPos;)V"))
     public void originalPrecipitation(ServerLevel level, boolean bl, BlockPos pos, Operation<Void> original) {
-        if (LifeSeries.isClientOrDisabled() || !LifeSeries.isSeason(Seasons.NICE_LIFE) || NiceLife.DISABLE_SNOW) {
+        if (!ls$controlsSnow()) {
             original.call(level, bl, pos);
         }
     }
     *///?} else {
     @WrapOperation(method = "tickChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;tickPrecipitation(Lnet/minecraft/core/BlockPos;)V"))
     public void originalPrecipitation(ServerLevel level, BlockPos pos, Operation<Void> original) {
-        if (LifeSeries.isClientOrDisabled() || !LifeSeries.isSeason(Seasons.NICE_LIFE) || NiceLife.DISABLE_SNOW) {
+        if (!ls$controlsSnow()) {
             original.call(level, pos);
         }
     }
     //?}
+    @Unique
+    private boolean ls$controlsSnow() {
+        if (LifeSeries.isClientOrDisabled()) return false;
+        if (currentSeason instanceof CustomLife custom) {
+            return ((ServerLevel) (Object) this).dimension() == Level.OVERWORLD && custom.winterActive();
+        }
+        return LifeSeries.isSeason(Seasons.NICE_LIFE) && !NiceLife.DISABLE_SNOW;
+    }
+
     @Inject(method = "tickChunk", at = @At(value = "HEAD"))
     public void customPrecipitation(LevelChunk levelChunk, int i, CallbackInfo ci) {
+        if (LifeSeries.isLogicalNonDisabled() && currentSeason instanceof CustomLife custom) {
+            custom.tickWinterChunk((ServerLevel) (Object) this, levelChunk.getPos(), i);
+        }
         if (LifeSeries.isLogicalNonDisabled() && LifeSeries.isSeason(Seasons.NICE_LIFE)) {
             ChunkPos chunkPos = levelChunk.getPos();
             ServerLevel level = (ServerLevel) (Object) this;

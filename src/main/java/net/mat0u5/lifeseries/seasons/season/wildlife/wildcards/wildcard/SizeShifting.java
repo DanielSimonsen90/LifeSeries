@@ -72,7 +72,7 @@ public class SizeShifting extends Wildcard {
         return AttributeUtils.SCALE.of(player).get();
     }
 
-    private static boolean canGrow(ServerPlayer player, double previous, double next) {
+    public static boolean canGrow(ServerPlayer player, double previous, double next) {
         var box = player.getBoundingBox();
         double ratio = next / previous;
         double halfX = box.getXsize() * ratio / 2;

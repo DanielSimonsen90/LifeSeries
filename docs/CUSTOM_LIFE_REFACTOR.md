@@ -11,7 +11,7 @@ The umbrella is [PR #27](https://github.com/DanielSimonsen90/LifeSeries/pull/27)
 | 1. Discovery and catalogue | Decisions accepted | Identify complete mechanics and the presets that compose them. The catalogue below records the baseline. |
 | 2. Compatibility and interactions | Core decisions accepted | Specify dependencies, conflicts, ownership, scheduling, abilities and shared encounters. Open product choices are called out below. |
 | 3. Core architecture and legacy extraction | Merged | Session runtime, validation, lifecycle, persistence and legacy rules landed through [#29](https://github.com/DanielSimonsen90/LifeSeries/pull/29) and [#31](https://github.com/DanielSimonsen90/LifeSeries/pull/31). Broader gameplay parity remains a Phase 5 gate. |
-| 4. Custom Life configuration and gameplay | Next | Deliver the configurable session end to end, including runtime bindings, rotation, abilities and encounters, and the executor GUI. |
+| 4. Custom Life configuration and gameplay | In progress. 4A merged in [#32](https://github.com/DanielSimonsen90/LifeSeries/pull/32), 4B in review in [#33](https://github.com/DanielSimonsen90/LifeSeries/pull/33), 4C next. See the [4B handoff](CUSTOM_LIFE_PHASE4B.md#phase-4b-handoff). | Deliver the configurable session end to end, including runtime bindings, rotation, abilities and encounters, and the executor GUI. |
 | 5. Integration and release | Pending | Verify existing presets, Garden Life and Custom Life, run the umbrella build, playtest, and prepare the umbrella PR for merge. |
 
 ## Phase 1. Catalogue and boundaries

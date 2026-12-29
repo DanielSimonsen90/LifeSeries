@@ -8,6 +8,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class TwistRuntimeSmokeTest {
     public static void main(String[] args) throws Exception {
+        verifyCustomLifeRotation();
+        verifyCallbackRotation();
+        verifyCustomLifeObjectives();
         verifyProfileValidation();
         verifyProfileRollback();
         TwistRegistry registry = new TwistRegistry();
@@ -213,6 +216,93 @@ public final class TwistRuntimeSmokeTest {
             Files.deleteIfExists(path);
             Files.delete(directory);
         }
+    }
+
+    private static void verifyCallbackRotation() {
+        var callback = new CallbackRotation();
+        callback.start(0);
+        check(callback.tick(5999, 144000, .75, 2) == -1, "callback holds its first selection for five minutes");
+        check(callback.tick(6000, 144000, .75, 2) == 1, "callback begins with one rotating twist");
+        check(callback.tick(60000, 144000, .75, 2) == 2, "callback respects the cap when ramping up");
+        check(callback.tick(102000, 144000, .75, 2) == 2, "callback finale respects the cap");
+        check(callback.tick(108000, 144000, .75, 2) == 0, "callback releases rotating twists at the cutoff");
+        var restored = new CallbackRotation();
+        restored.restore(callback.save());
+        check(CallbackRotation.ended(restored.save()) && restored.activeLimit(2, 0) == 0,
+                "callback checkpoint retains the completed finale");
+        check(restored.tick(112000, 144000, .75, 2) == -1, "completed callback does not start again");
+    }
+
+    private static void verifyCustomLifeRotation() {
+        var runtime = new TwistRuntime(new TwistRegistry());
+        var activations = new AtomicInteger();
+        var ticks = new AtomicInteger();
+        runtime.register(new TwistDefinition("base", Set.of(), Set.of()), () -> new Twist() {
+            public String id() { return "base"; }
+            public void activate() { activations.incrementAndGet(); }
+        });
+        runtime.register(new TwistDefinition("extra", Set.of("base"), Set.of()), () -> new Twist() {
+            public String id() { return "extra"; }
+            public void onSessionTick() { ticks.incrementAndGet(); }
+        });
+        runtime.start();
+        var controller = new CustomLifeRotationController(runtime, new java.util.Random(0), 2);
+        var original = new CustomLifeProfile(1, "test",
+                new TwistSelection(Map.of("base", TwistOwnership.PERSISTENT, "extra", TwistOwnership.ROTATING)),
+                new CustomLifeProfile.Rotation(true, 1), Map.of());
+        controller.apply(original);
+        check(runtime.manager().activeIds().equals(Set.of("base", "extra")), "rotation satisfies persistent prerequisite");
+
+        var migrated = new CustomLifeProfile(1, "test",
+                new TwistSelection(Map.of("base", TwistOwnership.ROTATING, "extra", TwistOwnership.ROTATING)),
+                new CustomLifeProfile.Rotation(true, 2), Map.of());
+        var rollback = controller.apply(migrated);
+        check(activations.get() == 1, "migration preserves active instance");
+        check(runtime.checkpoint().ownership().get("base") == TwistOwnership.ROTATING, "ownership moved");
+        rollback.run();
+        check(runtime.checkpoint().ownership().get("base") == TwistOwnership.PERSISTENT
+                && activations.get() == 1, "migration rollback preserves active instance");
+
+        runtime.tick();
+        runtime.pause();
+        runtime.tick();
+        controller.tick();
+        check(runtime.clock().elapsedTicks() == 1 && ticks.get() == 1, "paused rotation does not tick world modifiers");
+        runtime.resume();
+        runtime.tick();
+        controller.tick();
+        check(runtime.manager().activeIds().contains("extra") && ticks.get() == 2,
+                "rotation and world modifier tick after resume");
+
+        var saved = runtime.checkpoint();
+        var resumed = new TwistRuntime(new TwistRegistry());
+        for (String id : Set.of("base", "extra")) {
+            resumed.register(runtime.definition(id), () -> new Twist() {
+                public String id() { return id; }
+            });
+        }
+        resumed.restore(saved);
+        var reopened = new CustomLifeRotationController(resumed, new java.util.Random(1), 2);
+        reopened.recover(original);
+        reopened.tick();
+        check(resumed.checkpoint().ownership().equals(saved.ownership()), "paused recovery keeps checkpoint selection");
+        resumed.stop();
+        runtime.stop();
+    }
+
+    private static void verifyCustomLifeObjectives() {
+        var boogeyman = CustomLifeObjectiveActivation.Objective.BOOGEYMAN;
+        var society = CustomLifeObjectiveActivation.Objective.SECRET_SOCIETY;
+        var tasks = CustomLifeObjectiveActivation.Objective.SECRET_TASKS;
+        var enabled = Set.of(boogeyman, society, tasks);
+        check(CustomLifeObjectiveActivation.resolve(CustomLifeObjectiveActivation.Mode.COMBINED, enabled, null)
+                .equals(enabled), "combined objectives run together");
+        check(CustomLifeObjectiveActivation.resolve(CustomLifeObjectiveActivation.Mode.EXCLUSIVE, enabled, boogeyman)
+                .equals(Set.of(boogeyman, tasks)), "exclusive objective leaves independent tasks");
+        check(CustomLifeObjectiveActivation.resolve(CustomLifeObjectiveActivation.Mode.EXECUTOR_CHOICE, enabled, null)
+                .equals(Set.of(tasks)), "pending executor choice leaves independent tasks");
+        check(CustomLifeObjectiveActivation.resolve(CustomLifeObjectiveActivation.Mode.EXECUTOR_CHOICE, enabled, society)
+                .equals(Set.of(society, tasks)), "executor choice activates one managed objective");
     }
 
     private static void check(boolean valid, String label) {
