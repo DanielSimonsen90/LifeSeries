@@ -13,6 +13,7 @@
     "AnvilMenuMixin",
     "BiomeMixin",
     "BlockDisplayAccessor",
+    "BlockItemMixin",
     "BlockMixin",
     "ItemStackBoogeymanMixin",
     "ChunkMapAccessor",

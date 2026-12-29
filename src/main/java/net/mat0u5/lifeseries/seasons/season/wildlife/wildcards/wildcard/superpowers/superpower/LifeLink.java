@@ -399,7 +399,7 @@ public class LifeLink extends Superpower {
                     Vec3 v=a.lerp(b,i/(double)count);
                     // The link is a private visual aid for its holder, not a public trail.
                     level.sendParticles(owner, ParticleTypes.HAPPY_VILLAGER, true,
-                            //? if >= 1.21.5 {
+                            //? if >= 1.21.4 {
                             false,
                             //?}
                             v.x,v.y,v.z,1,0,0,0,0);

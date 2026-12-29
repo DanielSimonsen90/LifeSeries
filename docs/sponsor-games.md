@@ -7,18 +7,19 @@ player is selected uniformly from those not on recipient cooldown. Successful
  and reconnecting do not reset it. If everyone is cooling down, the scheduled
  drop is skipped. Half the time a previously encountered sponsor is
 selected, if available. Each (recipient UUID, normalized sponsor name) tracks its
-own belief level. Counts survive deaths and cap at the last configured tier; they
-reset when the wildcard is deactivated. A failed delivery does not advance belief.
+own belief level. Counts survive deaths, sessions and restarts and cap at the last
+configured tier; only `/lives reset` clears them. A failed delivery does not advance belief.
 
 ## Configuration
 
 Files are copied from the bundled defaults into
 `config/lifeseries/wildlife/sponsors/` only when missing. Edit before activation;
-deactivate/reactivate to reload (resets history). Names derive case-insensitive
+deactivate/reactivate to reload. Names derive case-insensitive
 Unicode slugs; duplicate slugs and invalid references are skipped with warnings.
 Malformed files disable drops rather than overwrite custom configuration.
 
-* sponsors.json: name, personality reference (no explicit sponsor ID).
+* sponsors.json: name, personality reference (no explicit sponsor ID), optional
+  `builder` flag. Files without the flag use the bundled defaults.
 * personalities.json: reusable ID, display name, arbitrary tag-to-weight map.
 * rewards.json: registry item ID (including modded items), arbitrary tags, minimum
   tier, optional maximumTier, minimum and optional maximum lives, base quantity range and cap, weight,
@@ -44,7 +45,7 @@ shared three-row inventory on interaction after landing. No actual chest block
 is placed, preventing hopper access and terrain replacement. Recipient-only
 access lasts 30 seconds; public access then lasts 90 seconds by default. Contents
 are discarded on expiry, including deposited items. Empty packages disappear.
-Packages and session history are transient; restart/deactivation clears them.
+Packages are transient; restart/deactivation clears them.
 A tagged orphan entity is removed when loaded.
 
 ## Manual test checklist
@@ -58,22 +59,31 @@ A tagged orphan entity is removed when loaded.
   open menu closure and no drops on cleanup. Check underground and near borders.
 - Verify deactivation, session end, restart cleanup and callback interaction.
 
-## Armour progression
+## What sponsors notice
 
-Each sponsor remembers the best armour delivered to each recipient in each of the
-four equipment slots. Identical and inferior armour are excluded, and a package
-contains at most one piece for each slot. History updates on successful delivery,
-not on opening, and survives deaths and reconnects within the active wildcard.
-Material rank takes precedence for vanilla armour; defense, toughness and actual
-permitted enchantment level totals break ties. Modded armour uses defense and
-toughness. Equal-level alternate enchantments are not upgrades. Non-armour
-wearables are excluded from this tracking. Other items may repeat across drops.
+* Food: a recipient with no food in their inventory gets a food stack in their next package.
+* Water buckets: only after recent fire or fall damage, without one in the inventory.
+* Redstone components (dispenser, dropper, piston, observer, repeater, comparator,
+  TNT): only for players who have placed redstone or carry a component. Dust is unrestricted.
+* Partners: arrows need a carried bow or crossbow, rails a carried minecart, minecarts
+  carried or placed rails, saddles a rideable animal within 16 blocks.
+* Needs: low arrows or torches, low health and nearly broken gear raise the odds of the matching reward.
+* Wool: white wool becomes the colour the recipient places most. Pink wool is only sent if that is it.
+* Builders: sponsors flagged `builder` add up to two stacks from the style the recipient
+  places most (see BuildingFamilies), once 32 blocks of that style have been placed.
 
-Legacy reward files without maximumTier are not overwritten: known vanilla leather
-and stone equipment defaults to tier I only, plain iron to tiers II–III and
- enchanted iron through IV (unless a custom minimum exceeds the ceiling).
-Explicit maximumTier overrides these defaults. A current-tier reward is prioritized
-before the themed slot; both are selected when available and compatible.
+## Gear progression
 
-Manual checks: repeated sponsor chestplate rolls, material and enchant upgrades,
-separate slots/sponsors, death/rejoin, old custom reward files, no armour downgrade.
+Gear is judged from the inventory, equipment, ender chest and earlier gifts. Once a
+recipient reaches a material stage, gear below it is excluded in every slot and tool
+type (netherite still allows diamond). Within a slot or type, only upgrades are sent,
+except that an item below 15% durability may be replaced at the same stage.
+
+## Memory
+
+Belief, gifted gear, placed blocks and redstone use are stored per player in
+`<world>/lifeseries/sponsor_memory.json`. Gifted gear counts as progress even if it
+was lost or never collected. `/lives reset` clears the memory.
+
+Manual checks: builder palette after placing 32 cobblestone, food with an empty
+inventory, no iron after any diamond item, memory after a restart, `/lives reset`.
