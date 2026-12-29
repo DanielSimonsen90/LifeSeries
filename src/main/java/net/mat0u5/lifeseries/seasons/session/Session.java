@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.session;
 
+import net.mat0u5.matlib.MatLib;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.events.Events;
@@ -96,6 +97,11 @@ public class Session {
                 closingWorld = false;
             }
         }
+    }
+
+    /** Saves ahead of the checkpoint interval, so a crash cannot replay what was just resolved. */
+    public void saveTwistsNow() {
+        if (MatLib.server != null && (statusStarted() || statusPaused())) saveTwists(MatLib.server);
     }
 
     private void saveTwists(MinecraftServer server) {
@@ -278,6 +284,7 @@ public class Session {
         try {
             if (!closingWorld && currentSeason instanceof CustomLife custom) {
                 custom.finishObjectives();
+                custom.finishTrivia();
             }
         } catch (RuntimeException failure) {
             LifeSeries.LOGGER.error("Could not finish Custom Life objectives", failure);

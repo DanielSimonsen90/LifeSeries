@@ -48,7 +48,7 @@ Sponsor Games uses the Wild Life reward pool and settings. Time-Based Lives uses
 
 Set `ownership.earned_abilities=PERSISTENT` with either lives system. Abilities can be used while the session is running. A paused or ended session blocks them and keeps every grant, and owned abilities keep their heart change. Ability settings and storage are shared with Final Life.
 
-A grant is **Owned** (permanent) or a **Trial** from Trivia Bot or Secret Tasks. A trial changes no hearts and ends at the player's next trigger of the same source, or when that source is disabled. Secret Tasks triggers this today. Granting an owned ability over a trial makes it permanent.
+A grant is **Owned** (permanent) or a **Trial** from Trivia Bot or Secret Tasks. A trial changes no hearts and ends at the player's next trigger of the same source, or when that source is disabled. Granting an owned ability over a trial makes it permanent.
 
 `setting.earned_abilities.equip_cap` limits how many abilities a player has equipped. The default, `0`, is unlimited. A grant at the cap is held unequipped, and lowering the cap leaves equipped abilities as they are. Players swap with `/custom-ability equip <ability>` and `/custom-ability unequip <ability>`. Executors can use `/custom-life ability grant <player> <ability>`, `/custom-life ability trial <player> <source> <ability>` and `/custom-life ability end-trials <player> <source>`.
 
@@ -56,11 +56,30 @@ When several abilities could save a player, they are tried in this order: Ground
 
 Ability cooldowns and spent charges survive a restart. They are saved when spent, and again at pause, session end and server stop, so after a crash a cooldown starts over in full. The Final Life preset keeps cooldowns in memory only.
 
-Not available yet: Summon (4C-3), Wild Life Superpowers including Time Control (4C-4), and the Trivia Bot trigger (4C-2).
+Not available yet: Summon (4C-3) and Wild Life Superpowers including Time Control (4C-4).
 
 ### Earned Abilities probe
 
 Copy [CustomLifeAbilitiesProbe.java](verification/CustomLifeAbilitiesProbe.java) into `src/main/java/net/mat0u5/lifeseries/events/` in a disposable checkout. Call `CustomLifeAbilitiesProbe.start(server);` after `currentSession.restoreTwists(server)`. Run a fresh Fabric 26.4 world twice with `currentSeries=customlife`. The expected markers are `CUSTOM_LIFE_ABILITIES_STARTED` and `CUSTOM_LIFE_ABILITIES_RECOVERED`. The second run checks the restored cooldowns, then switches to Final Life and checks its prevention order and that it saves no cooldowns. The lethal-hit check is compiled only on 26.3 and older, so also run the probe on Fabric 26.3.
+
+## Trivia Bot
+
+Set `ownership.trivia_bot=PERSISTENT` or `ROTATING` with either lives system. It has two strategies, both on by default. Turn one off with `setting.trivia_bot.scheduled=false` or `setting.trivia_bot.nighttime=false`.
+
+- **Scheduled** visits follow Wild Life: the same questions, rewards, curses and number of bots per player, spread over the session. A player never gets more than the configured number, also when the schedule is replanned because someone joins. None arrive in the last five minutes, and infinite sessions use a two-hour window.
+- **Nighttime** visits follow Nice Life: a bot comes to each sleeping player once enough players are in bed around midnight, with Nice Life's questions, items and snowmen. While this strategy is enabled and the session is running, sleeping does not skip the night. The night ends when the visits are over. A visit that has not happened by morning is dropped. Offline players are not waited for, and there is no Nice or Naughty vote.
+
+A player has one encounter at a time. A second one waits its turn and keeps its strategy. An offline player's encounter waits for them, and a dead player's is cancelled.
+
+At session end curses and trivia snails are removed. An opened question can still be answered and pays out its reward without any curse, while unopened and queued encounters are dropped. Disabling the twist, or rotating it out, cancels unanswered encounters without a reward, and a cancelled bot gives no curse. Disabling one strategy cancels only its own. After a restart or reload an unfinished encounter returns with a new question and timer, and an answered one is not repeated. A reward still being revealed when the server stops is lost.
+
+### Trials
+
+With [Earned Abilities](#earned-abilities) enabled, a correct Trivia answer and a successful Secret Task each have a 10% chance to give a trial of a random enabled ability the player does not hold. Change the chance with `setting.trivia_bot.trial_percent` and `setting.secret_tasks.trial_percent`, from 0 to 100. Summon is never given. A new Trivia visit ends the previous Trivia trial.
+
+### Trivia Bot probe
+
+[CustomLifeTriviaProbe.java](verification/CustomLifeTriviaProbe.java) uses server-side player fixtures. Wire its `start(server)` after session restoration in a disposable checkout and run a fresh Fabric 26.4 world twice with `currentSeries=customlife`. The expected markers are `CUSTOM_LIFE_TRIVIA_STARTED` and `CUSTOM_LIFE_TRIVIA_RECOVERED`. It does not cover the client screens.
 
 ## Callback
 
@@ -68,7 +87,7 @@ Set `ownership.callback=PERSISTENT` in a profile with rotation enabled and at le
 
 ## Final Life progression
 
-Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. [Earned abilities](#earned-abilities) are a separate twist. In-between visits and Trivia are part of [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
+Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. [Earned abilities](#earned-abilities) are a separate twist. In-between visits are part of [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
 
 ## Nice/Naughty voting
 

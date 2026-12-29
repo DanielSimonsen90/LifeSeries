@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.mixin;
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -29,7 +30,8 @@ public abstract class SleepStatusMixin {
                 }
             }
         }
-        if (LifeSeries.isSeason(Seasons.NICE_LIFE)) {
+        if (LifeSeries.isSeason(Seasons.NICE_LIFE)
+                || LifeSeries.currentSeason instanceof CustomLife custom && custom.triviaOwnsNight()) {
             cir.setReturnValue(false);
         }
     }

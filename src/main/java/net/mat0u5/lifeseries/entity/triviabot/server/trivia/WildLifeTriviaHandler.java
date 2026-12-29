@@ -19,6 +19,8 @@ import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.other.WeightedRandomizer;
+import net.mat0u5.lifeseries.utils.enums.TriviaGuiType;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTriviaBots;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.lifeseries.utils.world.DatapackIntegration;
 import net.mat0u5.lifeseries.utils.world.ItemSpawner;
@@ -199,8 +201,13 @@ public class WildLifeTriviaHandler extends TriviaHandler {
         if (difficulty == 3) timeToComplete = HARD_TIME.get();
     }
 
+    private boolean penaltyWaived() {
+        var customBots = CustomLifeTriviaBots.current();
+        return customBots != null && !customBots.allowsPenalty(bot);
+    }
+
     public void transformIntoSnail() {
-        if (bot.serverData.getBoundPlayer() != null) {
+        if (bot.serverData.getBoundPlayer() != null && !penaltyWaived()) {
             Snail triviaSnail = LevelUtils.spawnEntity(MobRegistry.SNAIL, (ServerLevel) bot.level(), bot.blockPosition());
             if (triviaSnail != null) {
                 triviaSnail.serverData.setBoundPlayer(bot.serverData.getBoundPlayer());
@@ -227,6 +234,27 @@ public class WildLifeTriviaHandler extends TriviaHandler {
             return true;
         }
         return false;
+    }
+
+    @Override
+    protected TriviaGuiType guiType() {
+        return WildLifeConfig.get().WILDCARD_TRIVIA_GUI_TYPE.get();
+    }
+
+    public static void removeCursesOnDeath(ServerPlayer player) {
+        cursedGigantificationPlayers.remove(player.getUUID());
+        cursedHeartPlayers.remove(player.getUUID());
+        PlayerUtils.resetMaxPlayerHealthIfNecessary(player);
+
+        cursedMoonJumpPlayers.remove(player.getUUID());
+        AttributeUtils.JUMP_STRENGTH.of(player).reset();
+    }
+
+    public static void tickSliding() {
+        for (UUID uuid : cursedSliding) {
+            ServerPlayer player = PlayerUtils.getPlayer(uuid);
+            SimplePackets.CURSE_SLIDING.sendToClient(System.currentTimeMillis(), player);
+        }
     }
 
     public void answeredCorrect() {
@@ -261,7 +289,7 @@ public class WildLifeTriviaHandler extends TriviaHandler {
 
     public void cursePlayer() {
         ServerPlayer player = bot.serverData.getBoundPlayer();
-        if (player == null) return;
+        if (player == null || penaltyWaived()) return;
         ModifiableSound.WILDLIFE_TRIVIA_CURSE.play(player, 0.2f, 1f);
         ServerLevel level = (ServerLevel) bot.level();
         Vec3 pos = bot.position();

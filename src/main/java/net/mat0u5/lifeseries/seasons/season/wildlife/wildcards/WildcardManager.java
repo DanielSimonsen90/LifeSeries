@@ -268,10 +268,7 @@ public class WildcardManager {
             WorldTickRate.set(20);
         }
 
-        for (UUID uuid : WildLifeTriviaHandler.cursedSliding) {
-            ServerPlayer player = PlayerUtils.getPlayer(uuid);
-            SimplePackets.CURSE_SLIDING.sendToClient(System.currentTimeMillis(), player);
-        }
+        WildLifeTriviaHandler.tickSliding();
     }
 
     public static void tickSessionOn() {

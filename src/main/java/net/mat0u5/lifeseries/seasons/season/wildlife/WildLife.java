@@ -310,12 +310,7 @@ public class WildLife extends Season {
 
         super.onPlayerDeath(player, source);
 
-        WildLifeTriviaHandler.cursedGigantificationPlayers.remove(player.getUUID());
-        WildLifeTriviaHandler.cursedHeartPlayers.remove(player.getUUID());
-        PlayerUtils.resetMaxPlayerHealthIfNecessary(player);
-
-        WildLifeTriviaHandler.cursedMoonJumpPlayers.remove(player.getUUID());
-        AttributeUtils.JUMP_STRENGTH.of(player).reset();
+        WildLifeTriviaHandler.removeCursesOnDeath(player);
 
         Superpower power = SuperpowersWildcard.getSuperpowerInstance(player);
         if (power instanceof Bloodlust bloodlust) {

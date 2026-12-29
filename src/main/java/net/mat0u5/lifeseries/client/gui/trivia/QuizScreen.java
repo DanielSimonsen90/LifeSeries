@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.client.gui.trivia;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.mat0u5.lifeseries.client.LifeSeriesClient;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.features.Trivia;
 import net.mat0u5.lifeseries.client.gui.EmptySleepScreen;
@@ -101,7 +102,7 @@ public class QuizScreen extends DefaultScreen {
         timerSeconds = Trivia.getRemainingSeconds();
         if (timerSeconds <= 0) {
             this.onClose();
-            if (LifeSeries.isSeason(Seasons.NICE_LIFE)) RenderUtils.setScreen(new EmptySleepScreen(false));
+            if (LifeSeriesClient.nighttimeTrivia()) RenderUtils.setScreen(new EmptySleepScreen(false));
         }
     }
 
@@ -242,7 +243,7 @@ public class QuizScreen extends DefaultScreen {
 
     @Override
     public boolean shouldCloseOnEsc() {
-        return !LifeSeries.isSeason(Seasons.NICE_LIFE);
+        return !LifeSeriesClient.nighttimeTrivia();
     }
 
     @Override

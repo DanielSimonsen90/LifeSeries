@@ -41,8 +41,14 @@ public final class CustomLifeProfileConfig {
             Map.entry("time_dilation", new TwistDefinition("time_dilation", Set.of(), Set.of())),
             Map.entry("boogeyman", new TwistDefinition("boogeyman", Set.of(), Set.of())),
             Map.entry("secret_tasks", new TwistDefinition("secret_tasks", Set.of(), Set.of())),
+            Map.entry("trivia_bot", new TwistDefinition("trivia_bot", Set.of(), Set.of())),
             Map.entry("secret_society", new TwistDefinition("secret_society", Set.of(), Set.of())));
     private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
+            "trivia_bot", Map.of(
+                    "scheduled", new SettingRule(Flag.class, value -> true, "boolean"),
+                    "nighttime", new SettingRule(Flag.class, value -> true, "boolean"),
+                    "trial_percent", wholeNumber(0, 100)),
+            "secret_tasks", Map.of("trial_percent", wholeNumber(0, 100)),
             "earned_abilities", Map.of("equip_cap", wholeNumber(0, Integer.MAX_VALUE)),
             "count_based_lives", Map.of(
                     "default_lives", wholeNumber(1, Integer.MAX_VALUE),

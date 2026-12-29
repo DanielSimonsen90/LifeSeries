@@ -226,6 +226,7 @@ public class SecretKeeper {
                 default -> 0;
             };
             rewardHealth(player, amount, type);
+            if (currentSeason instanceof CustomLife custom) custom.rollSecretTaskTrial(player);
             secretKeeperBeingUsed = false;
             DatapackIntegration.EVENT_TASK_SUCCEED.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
             chooseNewTaskForPlayerIfNecessary(player);

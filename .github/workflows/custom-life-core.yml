@@ -45,3 +45,4 @@ jobs:
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LegacyLivesSmokeTest
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LegacyGameplaySmokeTest
           java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.AbilityGrantStateSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TriviaEncounterSmokeTest

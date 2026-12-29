@@ -147,7 +147,7 @@ public class VoicechatMain implements VoicechatPlugin {
         }
     }
     private void roboticVoice(MicrophonePacketEvent event) {
-        if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+        if (!LifeSeries.isSeason(Seasons.WILD_LIFE) && !LifeSeries.isSeason(Seasons.CUSTOM_LIFE)) {
             return;
         }
         try {

@@ -48,7 +48,7 @@ Context: "Verification" and "Open items" in `docs/CUSTOM_LIFE_PHASE4B.md`.
 Branch `feature/cl-4c1`. Decisions: Q1 to Q3, Q6, Q8, Q17.
 
 - ✅ Trial and Owned grants, with Equipped as an independent flag.
-- ⬛ A trial lasts until the player's next trigger of the same source, or until that source is disabled. It then unequips, unless an Owned grant remains. Remaining: the Trivia Bot trigger (4C-2).
+- ✅ A trial lasts until the player's next trigger of the same source, or until that source is disabled. It then unequips, unless an Owned grant remains.
 - ✅ Equip cap is configurable and off by default. Owned abilities accumulate.
 - ✅ Trials cost no hearts.
 - ✅ Propose the exact survival priority list (passive effects first) for Daniel's approval.
@@ -61,13 +61,13 @@ Rules: "Timing, rotation and world settings" and "Trivia, abilities and shared v
 
 Branch `feature/cl-4c2`. Depends on 4C-1. Decisions: Q1, Q5, Q11, Q15, Q17.
 
-- ⬛ One Trivia Bot with scheduled, nighttime and In-Between strategies, each with its own rewards.
-- ⬛ One active encounter per player. Collisions queue and keep their origin.
-- ⬛ Session end lets an active question finish and drops queued ones. Live disable cancels without reward.
-- ⬛ Trivia rewards and Secret Task submissions each give a trial at a configurable 10% chance.
-- ⬛ Full disable clears all queued encounters and pending spawns. Disabling one strategy clears only its own. Canceling an In-Between encounter releases its exit gate.
-- ⬛ Unfinished encounters recover after restart without duplicate bots or rewards.
-- ⬛ If any rotating binding gains a dependency or conflict, first add blocked-rotation handling: block only rotation, keep the session and current twists running, report why, retry after a safe reload, discard at session end. Report unfilled slots and pick the largest compatible subset.
+- ⚠️ One Trivia Bot with scheduled, nighttime and In-Between strategies, each with its own rewards. Remaining: the In-Between strategy (4C-3).
+- ✅ One active encounter per player. Collisions queue and keep their origin.
+- ✅ Session end lets an active question finish and drops queued ones. Live disable cancels without reward.
+- ✅ Trivia rewards and Secret Task submissions each give a trial at a configurable 10% chance.
+- ⚠️ Full disable clears all queued encounters and pending spawns. Disabling one strategy clears only its own. Canceling an In-Between encounter releases its exit gate. Remaining: the exit gate (4C-3).
+- ✅ Unfinished encounters recover after restart without duplicate bots or rewards.
+- ⬛ If any rotating binding gains a dependency or conflict, first add blocked-rotation handling: block only rotation, keep the session and current twists running, report why, retry after a safe reload, discard at session end. Report unfilled slots and pick the largest compatible subset. Not needed so far: `trivia_bot` adds no dependency or conflict.
 
 Rules: "Trivia, abilities and shared visits" and "Timing, rotation and world settings". Reuse: the strategy selector from Phase 3.
 

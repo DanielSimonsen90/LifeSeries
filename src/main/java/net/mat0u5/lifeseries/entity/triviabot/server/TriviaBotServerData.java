@@ -5,6 +5,7 @@ import net.mat0u5.lifeseries.entity.PlayerBoundEntity;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTriviaBots;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
@@ -66,8 +67,10 @@ public class TriviaBotServerData implements PlayerBoundEntity {
     public void tick() {
         if (bot.level().isClientSide()) return;
         if (bot.isRemoved()) return;
-        bot.setSantaBot(LifeSeries.isSeason(Seasons.NICE_LIFE));
-        bot.setInBetweenBot(LifeSeries.isSeason(Seasons.FINAL_LIFE));
+        if (!LifeSeries.isSeason(Seasons.CUSTOM_LIFE)) {
+            bot.setSantaBot(LifeSeries.isSeason(Seasons.NICE_LIFE));
+            bot.setInBetweenBot(LifeSeries.isSeason(Seasons.FINAL_LIFE));
+        }
         if (despawnChecks()) return;
         bot.pathfinding.tick();
         bot.triviaHandler.tick();
@@ -110,7 +113,7 @@ public class TriviaBotServerData implements PlayerBoundEntity {
                     return true;
                 }
             }
-            else {
+            else if (CustomLifeTriviaBots.current() == null || !CustomLifeTriviaBots.current().owns(bot)) {
                 despawn();
                 return true;
             }
@@ -140,6 +143,8 @@ public class TriviaBotServerData implements PlayerBoundEntity {
     }
 
     public void despawn() {
+        var customBots = CustomLifeTriviaBots.current();
+        if (customBots != null) customBots.onDespawn(bot);
         if (getBoundPlayerUUID() != null) {
             TriviaWildcard.bots.remove(getBoundPlayerUUID(), bot);
             InBetweenTriviaManager.bots.remove(getBoundPlayerUUID(), bot); // Only if a newer bot didn't replace it
