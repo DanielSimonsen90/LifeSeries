@@ -91,6 +91,31 @@ public final class CustomLife extends Season implements InBetweenSeason {
     public static final String COUNT_LIVES = "count_based_lives";
     public static final String TIME_LIVES = "time_based_lives";
     public static final String TIME_DILATION = "time_dilation";
+    private static final Set<String> PERSISTENT_ONLY = Set.of(
+            CustomLifeObjectives.BOOGEYMAN,
+            CustomLifeObjectives.SOCIETY,
+            CustomSecretTasks.ID,
+            CustomLifeSoulmates.ID,
+            CustomLifeFinalProgression.ID,
+            CustomLifeWinter.ID,
+            CustomLifeRedWinter.ID,
+            CustomLifeVoting.ID,
+            CustomLifeAbilities.ID,
+            CustomLifeInBetween.ID);
+    private static final Set<String> ROTATABLE = Set.of(
+            TIME_DILATION,
+            CustomLifeTraders.ID,
+            CustomLifeSizeShifting.ID,
+            SponsorGames.CUSTOM_ID,
+            CustomLifeSnails.ID,
+            CustomLifeHunger.ID,
+            CustomLifeMobSwap.ID,
+            CustomLifeTrivia.ID,
+            CustomLifeSuperpowers.ID);
+    private static final Set<String> FIXED = Set.of(
+            COUNT_LIVES,
+            TIME_LIVES,
+            CallbackRotation.ID);
     private static final long DEFAULT_ROTATION_TICKS = 5 * 60 * 20L;
     private static final int DEFAULT_TRIAL_PERCENT = 10;
 
@@ -145,7 +170,23 @@ public final class CustomLife extends Season implements InBetweenSeason {
         return saved.profile();
     }
 
-    private static void validateBindings(CustomLifeProfile candidate) {
+    /** The ownership values this Minecraft version can bind for a twist. */
+    static List<TwistOwnership> allowedModes(String id) {
+        if (unsupportedReason(id) != null) return List.of(TwistOwnership.DISABLED);
+        else if (ROTATABLE.contains(id)) return List.of(TwistOwnership.DISABLED, TwistOwnership.PERSISTENT, TwistOwnership.ROTATING);
+        return List.of(TwistOwnership.DISABLED, TwistOwnership.PERSISTENT);
+    }
+
+    private static String unsupportedReason(String id) {
+        if (CustomLifeSizeShifting.ID.equals(id) && !CustomLifeSizeShifting.supported()) {
+            return "Size Shifting requires Minecraft 1.21.2 or newer";
+        } else if (SponsorGames.CUSTOM_ID.equals(id) && !SponsorGames.supportsCustomBinding()) {
+            return "Sponsor Games requires Minecraft 1.20.5 or newer";
+        }
+        return null;
+    }
+
+    static void validateBindings(CustomLifeProfile candidate) {
         if (candidate.rotation().enabled() && candidate.selection().rotating().isEmpty()) {
             throw new IllegalArgumentException("Enabled rotation requires an eligible rotating twist");
         }
@@ -162,28 +203,13 @@ public final class CustomLife extends Season implements InBetweenSeason {
             throw new IllegalArgumentException("Choose exactly one persistent lives system");
         }
         candidate.selection().ownership().forEach((id, mode) -> {
-            boolean persistentOnly = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id)
-                    || CustomSecretTasks.ID.equals(id) || CustomLifeSoulmates.ID.equals(id)
-                    || CustomLifeFinalProgression.ID.equals(id) || CustomLifeWinter.ID.equals(id)
-                    || CustomLifeRedWinter.ID.equals(id) || CustomLifeVoting.ID.equals(id)
-                    || CustomLifeAbilities.ID.equals(id) || CustomLifeInBetween.ID.equals(id);
-            if (persistentOnly && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
+            if (PERSISTENT_ONLY.contains(id) && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
                 throw new IllegalArgumentException(id + " requires persistent ownership");
-            }
-            if (mode != TwistOwnership.DISABLED && CustomLifeSizeShifting.ID.equals(id)
-                    && !CustomLifeSizeShifting.supported()) {
-                throw new IllegalArgumentException("Size Shifting requires Minecraft 1.21.2 or newer");
-            }
-            if (mode != TwistOwnership.DISABLED && SponsorGames.CUSTOM_ID.equals(id)
-                    && !SponsorGames.supportsCustomBinding()) {
-                throw new IllegalArgumentException("Sponsor Games requires Minecraft 1.20.5 or newer");
-            }
-            if (mode != TwistOwnership.DISABLED && !persistentOnly
-                    && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)
-                    && !CustomLifeTraders.ID.equals(id) && !CustomLifeSizeShifting.ID.equals(id)
-                    && !SponsorGames.CUSTOM_ID.equals(id) && !CustomLifeSnails.ID.equals(id)
-                    && !CallbackRotation.ID.equals(id) && !CustomLifeHunger.ID.equals(id) && !CustomLifeMobSwap.ID.equals(id)
-                    && !CustomLifeTrivia.ID.equals(id) && !CustomLifeSuperpowers.ID.equals(id)) {
+            } else if (mode == TwistOwnership.DISABLED) return;
+
+            String unsupported = unsupportedReason(id);
+            if (unsupported != null) throw new IllegalArgumentException(unsupported);
+            else if (!PERSISTENT_ONLY.contains(id) && !ROTATABLE.contains(id) && !FIXED.contains(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
@@ -1030,12 +1056,32 @@ public final class CustomLife extends Season implements InBetweenSeason {
                 .rotating().size());
     }
 
-    public Runnable applyLive(CustomLifeProfile candidate) {
+    private static boolean sessionRunning() {
+        return LifeSeries.currentSession.statusStarted() || LifeSeries.currentSession.statusPaused();
+    }
+
+    /** Throws the reason a candidate cannot be applied right now, without changing anything. */
+    void requireLiveApplicable(CustomLifeProfile candidate) {
         validateBindings(candidate);
+
         if (LifeSeries.currentSession.isStarting()) {
             throw new IllegalStateException("Profile edits must wait until the session countdown completes");
         }
-        if (!LifeSeries.currentSession.statusStarted() && !LifeSeries.currentSession.statusPaused()) {
+        if (!sessionRunning()) return;
+        requireTaskLocations(candidate);
+
+        if (usesTime(profile) != usesTime(candidate)) {
+            throw new IllegalArgumentException("Changing the life unit requires a new session");
+        }
+    }
+
+    boolean votingActive() {
+        return voting != null;
+    }
+
+    public Runnable applyLive(CustomLifeProfile candidate) {
+        requireLiveApplicable(candidate);
+        if (!sessionRunning()) {
             LivesManager previousLives = livesManager;
             var saved = currentProfile();
             selectLives(candidate);
@@ -1044,10 +1090,6 @@ public final class CustomLife extends Season implements InBetweenSeason {
         }
         var previous = profile;
         var replaced = currentProfile();
-        requireTaskLocations(candidate);
-        if (usesTime(previous) != usesTime(candidate)) {
-            throw new IllegalArgumentException("Changing the life unit requires a new session");
-        }
         Runnable rollback = rotation.apply(effectiveProfile(candidate), rotationLimit(candidate));
         profile = candidate;
         releaseDisabledVisits(replaced, candidate);

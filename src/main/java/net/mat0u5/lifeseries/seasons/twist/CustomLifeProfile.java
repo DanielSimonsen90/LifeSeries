@@ -47,11 +47,20 @@ public record CustomLifeProfile(
     }
 
     /** Settings may be omitted so the mechanic can keep its own defaults. */
-    public record SettingRule(Class<? extends SettingValue> type, Predicate<SettingValue> accepts, String expected) {
+    public record SettingRule(
+            Class<? extends SettingValue> type,
+            Predicate<SettingValue> accepts,
+            String expected,
+            List<String> choices) {
         public SettingRule {
             Objects.requireNonNull(type, "type");
             Objects.requireNonNull(accepts, "accepts");
             Objects.requireNonNull(expected, "expected");
+            choices = List.copyOf(choices);
+        }
+
+        public SettingRule(Class<? extends SettingValue> type, Predicate<SettingValue> accepts, String expected) {
+            this(type, accepts, expected, List.of());
         }
 
         public boolean matches(SettingValue value) {

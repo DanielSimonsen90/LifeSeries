@@ -101,11 +101,11 @@ Rules: "Timing, rotation and world settings" in the roadmap. Reuse: the Wild Lif
 
 Branch `feature/cl-4d`. Depends on 4C.
 
-- ⬛ Show the profile, enabled twists, settings, rotation eligibility, warnings and valid executor choices.
-- ⬛ Preview a live change and its validation result before applying it.
-- ⬛ Authorized encounter cancellation.
-- ⬛ Server-side validation stays authoritative. Ordinary players cannot change settings.
-- ⬛ Every twist the GUI offers has a verified runtime binding. Deferred ones are recorded.
+- ✅ Show the profile, enabled twists, settings, rotation eligibility, warnings and valid executor choices.
+- ✅ Preview a live change and its validation result before applying it.
+- ✅ Authorized encounter cancellation.
+- ✅ Server-side validation stays authoritative. Ordinary players cannot change settings.
+- ✅ Every twist the GUI offers has a verified runtime binding. Deferred ones are recorded.
 
 Rules: "Live changes and recovery" and the 4D row in the roadmap.
 

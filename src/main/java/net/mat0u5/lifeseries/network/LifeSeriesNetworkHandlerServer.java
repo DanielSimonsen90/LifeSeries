@@ -70,6 +70,7 @@ import net.mat0u5.matlib.utils.other.ActionText;
 import net.mat0u5.matlib.utils.other.TextUtils;
 import net.mat0u5.matlib.utils.other.VersionCompatibility;
 import net.mat0u5.matlib.utils.player.PermissionManager;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeEditor;
 import net.mat0u5.matlib.utils.player.ScoreboardUtils;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -425,6 +426,9 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             if (!unknownPlayers.isEmpty()) {
                 ((IPlayer) player).ls$message(ModifiableText.DOUBLELIFE_SOULMATE_ERROR_UNKNOWN.get(String.join(", ", unknownPlayers)));
             }
+        });
+        SimplePackets.CUSTOM_LIFE_EDITOR_REQUEST.setServerReceive((player, payload) -> {
+            if (PermissionManager.isAdmin(player)) CustomLifeEditor.handle(player, payload.value());
         });
         SimplePackets.CONFIG_SECRET_TASK.setServerReceive((player, payload) -> {
             if (PermissionManager.isAdmin(player)) {

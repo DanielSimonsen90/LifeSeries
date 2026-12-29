@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpo
 
 import net.mat0u5.lifeseries.compatibilities.CompatibilityManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.*;
+import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
@@ -92,12 +93,7 @@ public enum Superpowers {
 
     public String title() {
         if (this == EGGUH) return "Egguh Sanctuary";
-        StringBuilder title = new StringBuilder();
-        for (String word : getString().split("_")) {
-            if (!title.isEmpty()) title.append(' ');
-            title.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-        }
-        return title.toString();
+        return OtherUtils.titleCase(getString());
     }
 
     public String description() {
