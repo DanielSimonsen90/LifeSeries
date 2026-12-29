@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 18840)
-Total output lines: 888
-
 package net.mat0u5.lifeseries.config.modifiable;
 
 import net.mat0u5.lifeseries.LifeSeries;
@@ -432,7 +429,29 @@ public enum ModifiableText {
     ,SECRETLIFE_SESSION_START_INFO(Seasons.SECRET_LIFE, "§fClick {}§f to learn more about Task Selection on the Wiki.", List.of("ClickHere"))
     ,SECRETLIFE_FINALE_TASK(Seasons.SECRET_LIFE, "Win Secret Life.")
     ,WILDLIFE_SNAIL_DEFAULT_NAME(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), Formatted.PLAIN,"{}'s Snail", List.of("Player"))
-    ,WILDLIFE_SNAIL_NAME_REQUEST(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "{}§7 requests t…840 tokens truncated…e {} when the next superpower randomization happens", List.of("number of targets", "power"))
+    ,WILDLIFE_SNAIL_NAME_REQUEST(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "{}§7 requests their snail name to be §f{}§7", List.of("Player", "name"))
+    ,WILDLIFE_SNAIL_NAME_REQUEST_PROMPT(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "§7Click {}§7 to accept.", List.of("ClickHere"))
+    ,WILDLIFE_SNAIL_NAME_SET(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Set {}'s snail name to {}", List.of("Player", "name"))
+    ,WILDLIFE_SNAIL_NAME_RESET_SINGLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Reset {}'s snail name to {}", List.of("Player", "name"))
+    ,WILDLIFE_SNAIL_NAME_RESET_MULTIPLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Reset the snail name for {} targets", List.of("number of targets"))
+    ,WILDLIFE_SNAIL_NAME_GET(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "{}'s snail is called {}", List.of("Player", "name"))
+    ,WILDLIFE_SNAIL_TEXTURE_INFO(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE),"§fClick {}§f to open the Snail Textures info page on the Wiki.", List.of("ClickHere"))
+    ,WILDLIFE_SNAIL_TEXTURE_PRESET_INFO(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE),"§fClick {}§f to open the Snail Texture Presets info page on the Wiki.", List.of("ClickHere"))
+    ,WILDLIFE_SNAIL_TEXTURES_LIST(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "§7The following skins have been found: §f{}", List.of("list"))
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_ERROR(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Invalid snail skin preset")
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_ERROR_CUSTOM(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "That player already has a custom snail skin")
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_SET_SINGLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "{}'s snail skin preset was set to '{}'", List.of("Player", "skin"))
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_SET_MULTIPLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Set snail skin preset of {} targets to '{}'", List.of("number of targets", "skin"))
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_RANDOM_SINGLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Randomized {}'s snail skin preset", List.of("Player"))
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_RANDOM_MULTIPLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Randomized snail skin preset of {} targets", List.of("number of targets"))
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_RESET_SINGLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Reset {}'s snail skin preset", List.of("Player"))
+    ,WILDLIFE_SNAIL_TEXTURES_PRESET_RESET_MULTIPLE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "Reset snail skin preset of {} targets", List.of("number of targets"))
+    ,WILDLIFE_SNAIL_TEXTURES_RELOAD(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "§7Reloading snail textures...")
+    ,WILDLIFE_SNAIL_TEXTURES_NONE(List.of(Seasons.WILD_LIFE, Seasons.FINAL_LIFE), "§7No snail skins have been added yet. Run '§f/snail textures info§7' to learn how to add them.")
+    ,WILDLIFE_SUPERPOWER_ASSIGN_RESET_SINGLE(Seasons.WILD_LIFE, "Reset {}'s superpower assignment", List.of("Player"))
+    ,WILDLIFE_SUPERPOWER_ASSIGN_RESET_MULTIPLE(Seasons.WILD_LIFE, "Reset the superpower assignment of {} targets", List.of("number of targets"))
+    ,WILDLIFE_SUPERPOWER_ASSIGN_SINGLE(Seasons.WILD_LIFE, "Forced {}'s superpower to be {} when the next superpower randomization happens", List.of("Player", "power"))
+    ,WILDLIFE_SUPERPOWER_ASSIGN_MULTIPLE(Seasons.WILD_LIFE, "Forced the superpower of {} targets to be {} when the next superpower randomization happens", List.of("number of targets", "power"))
     ,WILDLIFE_SUPERPOWER_RANDOMIZE_SINGLE(Seasons.WILD_LIFE, "Randomized {}'s superpower", List.of("Player"))
     ,WILDLIFE_SUPERPOWER_RANDOMIZE_MULTIPLE(Seasons.WILD_LIFE, "Randomized the superpower of {} targets", List.of("number of targets"))
     ,WILDLIFE_SUPERPOWER_TRIGGER_MULTIPLE(Seasons.WILD_LIFE, "Trigerred the superpower of {} targets", List.of("number of targets"))

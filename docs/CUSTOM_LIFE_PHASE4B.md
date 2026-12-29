@@ -127,3 +127,32 @@ In a separate fresh world, use [CustomLifeCallbackProbe.java](verification/Custo
 ## Online runtime probe
 
 Copy [CustomLifeOnlineObjectivesProbe.java](verification/CustomLifeOnlineObjectivesProbe.java) into the events package and call its `start(server)` after session restoration. Use a fresh loopback Fabric 26.4 world with `currentSeries=customlife`, `online-mode=false`, `white-list=false` and `network-compression-threshold=-1`. It connects headless clients over the Minecraft network protocol and checks randomized count starts, timed objective assignments and death rewards, Final Life tiers, Winter, voting and wildcard interactions. Look for `CUSTOM_LIFE_ONLINE_OBJECTIVES_PASS` and `CUSTOM_LIFE_RUNTIME_PRESETS_PASS`. The second marker covers the Limited Life gift, Final Life tiers, Nice Life voting and Red Winter, and Wild Life Hunger and Mob Swap adapters. Client rendering is part of playtesting.
+
+## Phase 4B handoff
+
+Phase 4B is [PR #33](https://github.com/DanielSimonsen90/LifeSeries/pull/33), starting from `feature/custom-life` at `f2c7a1c1` (the Phase 4A merge).
+
+**Scope.** The runtime bindings above, capped rotation, objective activation modes, live ownership migration, and session start, pause, restart and end. The bindings follow the gameplay rules in the [roadmap](CUSTOM_LIFE_REFACTOR.md#phase-2-approved-gameplay-rules). Settings and defaults introduced here are described in the sections above.
+
+### Verification
+
+Commit `9a6a8a2b` left truncated tool output in `ModifiableText.java`, so no commit from it through `2075681f` compiles. The server probe results reported in PR #33 cannot be reproduced from those commits. The file is restored, and the following was run on the restored source:
+
+- All nine standalone smoke tests passed on JDK 25. The CI smoke workflow runs eight of them and omits `TwistPersistenceSmokeTest`.
+- `compileJava` passed for Fabric 26.4, 26.3, 26.1 and 1.21.11.
+- `compileJava` failed for Fabric 1.21 and 1.20 in superpower and sponsor reward files that this phase does not change. The [Phase 4A integration build](https://github.com/DanielSimonsen90/LifeSeries/actions/runs/52350497620) failed on the same targets.
+- All nine Custom Life server probes passed on a local Fabric 26.4 server, with every expected marker.
+- The Phase 3 [legacy preset probe](verification/README.md) on Fabric 1.21.11 passed the scoreboard checks for all eleven presets and the linked death check, then failed at `online substitute resolves as partner`. It fails the same way on `feature/custom-life`. The scenarios after that check did not run.
+
+The local compile and server runs skipped `kspKotlin`, which fails on the development machine before any Java is compiled. Server runs used an empty directory in place of its output.
+
+### Open items
+
+- Find out whether the failing substitute partner check is a Double Life bug or an outdated fixture, then run the rest of the legacy preset probe.
+- Fix the Fabric 1.21 and 1.20 compile errors before the umbrella merge.
+- `main` has newer Sponsor Games changes that `feature/custom-life` does not. This phase also edits `SponsorGames.java`, so expect to reconcile them.
+- The open product decisions for trial duration, equipped ability limits and accumulation policy are still unanswered. Phase 4C needs them.
+
+### Next slice
+
+Phase 4C: earned abilities, Trivia and the In-Between.
