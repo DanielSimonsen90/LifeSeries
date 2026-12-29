@@ -24,6 +24,7 @@ public final class CustomLifeProfileConfig {
     private static final Map<String, TwistDefinition> DEFINITIONS = Map.of(
             "count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives")),
             "time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives")),
+            "simple_traders", new TwistDefinition("simple_traders", Set.of(), Set.of()),
             "time_dilation", new TwistDefinition("time_dilation", Set.of(), Set.of()),
             "boogeyman", new TwistDefinition("boogeyman", Set.of(), Set.of()),
             "secret_society", new TwistDefinition("secret_society", Set.of(), Set.of()));

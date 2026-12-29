@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTraders;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
 import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -27,6 +28,16 @@ import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
 @Mixin(value = ServerLevel.class, priority = 1)
 @MixinEnvironment(type = MixinEnvironment.Env.MAIN)
 public class ServerLevelMixin {
+    @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
+    private void ls$removeInactiveTraders(Entity entity, CallbackInfo ci) {
+        if (CustomLifeTraders.discardExpiredTrader(entity)) ci.cancel();
+    }
+
+    @Inject(method = "tickPassenger", at = @At("HEAD"), cancellable = true)
+    private void ls$removeInactiveTraderPassenger(Entity vehicle, Entity passenger, CallbackInfo ci) {
+        if (CustomLifeTraders.discardExpiredTrader(passenger)) ci.cancel();
+    }
+
 
     @Inject(method = "broadcastEntityEvent", at = @At("HEAD"))
     public void broadcast(Entity entity, byte status, CallbackInfo ci) {

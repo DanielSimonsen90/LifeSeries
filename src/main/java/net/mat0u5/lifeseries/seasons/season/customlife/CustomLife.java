@@ -39,6 +39,7 @@ public final class CustomLife extends Season {
     private CustomLifeRotationController rotation;
     private CustomLifeProfile profile;
     private TwistActivationContext societyContext;
+    String traderTag;
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
 
@@ -55,8 +56,9 @@ public final class CustomLife extends Season {
 
     private static void validateBindings(CustomLifeProfile candidate) {
         if (candidate.rotation().enabled()
-                && candidate.selection().ownership().get(TIME_DILATION) != TwistOwnership.ROTATING) {
-            throw new IllegalArgumentException("Enabled rotation requires Time Dilation to be eligible");
+                && candidate.selection().ownership().get(TIME_DILATION) != TwistOwnership.ROTATING
+                && candidate.selection().ownership().get(CustomLifeTraders.ID) != TwistOwnership.ROTATING) {
+            throw new IllegalArgumentException("Enabled rotation requires an eligible rotating twist");
         }
         var modes = candidate.selection().ownership();
         boolean count = modes.get(COUNT_LIVES) == TwistOwnership.PERSISTENT;
@@ -71,7 +73,8 @@ public final class CustomLife extends Season {
                 throw new IllegalArgumentException(id + " requires persistent ownership");
             }
             if (mode != TwistOwnership.DISABLED && !objective
-                    && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)) {
+                    && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)
+                    && !CustomLifeTraders.ID.equals(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
@@ -94,6 +97,7 @@ public final class CustomLife extends Season {
                 profile != null && profile.settings().getOrDefault(TIME_LIVES, Map.of())
                         .get("tick_offline_players") instanceof CustomLifeProfile.Flag flag && flag.value()));
         runtime.register(CustomLifeProfileConfig.definition(TIME_DILATION), CustomLifeTimeDilation::new);
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeTraders.ID), () -> new CustomLifeTraders(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
@@ -327,6 +331,10 @@ public final class CustomLife extends Season {
     public void recoverComposition(CustomLifeProfile saved) {
         rotation.recover(effectiveProfile(saved));
         profile = saved;
+    }
+
+    public boolean hasSimpleTraders() {
+        return traderTag != null;
     }
 
     public void tickComposition() {

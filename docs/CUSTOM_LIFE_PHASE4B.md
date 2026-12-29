@@ -1,6 +1,6 @@
 # Custom Life runtime verification
 
-Custom Life can run persistent Count-Based Lives or Time-Based Lives and persistent or rotating Time Dilation. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
+Custom Life supports Count-Based Lives or Time-Based Lives. Time Dilation and Simple Traders can run as persistent or rotating twists. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
 
 ## Count-Based Lives
 
@@ -20,13 +20,17 @@ Time-Based Lives uses the Limited Life color-tier punishment for both objectives
 - `setting.boogeyman.activation_mode=exclusive` schedules one objective. When both are enabled, `setting.boogeyman.choice=boogeyman` or `secret_society` selects which one. Boogeyman is the default in that case.
 - `setting.boogeyman.activation_mode=executor_choice` waits for `/custom-life objective boogeyman` or `/custom-life objective secret_society`. This is the default mode. The selection is persisted with the profile.
 
+## Simple Traders
+
+Set `ownership.simple_traders=PERSISTENT` or `ROTATING`. Custom Life uses the Simple Life spawn cadence and dirt-based offers. During activation it replaces the vanilla wandering trader spawner. The session clock pauses the spawn cadence, and activation ownership follows the traders and their llamas across chunk unloads. Changing from rotating to persistent preserves the active traders and cooldown. Disabling or rotating away releases the vanilla spawner and removes loaded entities owned by the twist on the next server tick. Entities in unloaded chunks are removed when they next tick.
+
 ## Open runtime work
 
 | Area | Work to verify |
 | --- | --- |
 | Lives and progression | Bind Final Life progression. Compare Custom Life death penalties, kill rewards and gifts against their preset equivalents. |
 | Social mechanics | Bind Soulmate Bond, standalone Secret Tasks and Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including reward and penalty application for online players. |
-| Wildcards and extras | Bind Size Shifting, Hunger, Snails, Mob Swap, Callback, Sponsor Games and Simple Traders. Verify rotation with multiple eligible entries and resource cleanup when a live profile disables a mechanic. |
+| Wildcards and extras | Bind Size Shifting, Hunger, Snails, Mob Swap, Callback and Sponsor Games. Verify their resource cleanup and preset behavior. |
 | World progression | Bind Winter Progression and Red Winter. Check pause, reload and preset behavior. |
 
 The abilities and Trivia work belongs to [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
@@ -62,3 +66,10 @@ In a disposable checkout, copy [CustomLifeRuntimeProbe.java](verification/Custom
 Copy [CustomLifeObjectiveTimeProbe.java](verification/CustomLifeObjectiveTimeProbe.java) into the same events directory in a disposable checkout. Call `CustomLifeObjectiveTimeProbe.start(server);` at the end of `Events.onServerStart` after session restoration. Use a fresh loopback Fabric world with `currentSeries=customlife` and run the server three times against that world. The expected markers are `CUSTOM_LIFE_OBJECTIVES_STARTED`, `CUSTOM_LIFE_TIME_STARTED`, `CUSTOM_LIFE_TIME_RECOVERED` and `CUSTOM_LIFE_LIMITED_LIFE_PRESET_PASS`.
 
 The probe checks Executor Choice with Count-Based Lives, Combined with Time-Based Lives, scheduled Society activation, restart and reload, score isolation, offline ticking, and the difference between manual and queued pauses. The final run checks the time-score penalty for an offline Boogeyman and Limited Life's existing scoreboard and offline cadence. Player assignments and gameplay consequences need a multiplayer check.
+
+
+## Simple Traders probe
+
+Copy [CustomLifeTradersProbe.java](verification/CustomLifeTradersProbe.java) into the same events directory in a disposable checkout. Call `CustomLifeTradersProbe.start(server);` at the end of `Events.onServerStart` after session restoration. Run once in a fresh loopback Fabric world with `currentSeries=customlife`.
+
+The expected marker is `CUSTOM_LIFE_TRADERS_PASS`. The probe starts a rotation containing both Time Dilation and Simple Traders, checks that changing ownership preserves the trader activation and cooldown, and checks cleanup against an entity tagged by the Simple Life preset. It creates its own trader and llama to exercise the cleanup path.
