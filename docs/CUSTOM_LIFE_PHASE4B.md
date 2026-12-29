@@ -151,6 +151,14 @@ Mob Swap uses the Wild Life mob pool, spawn settings and increasing danger. Spaw
 
 Set `ownership.winter_progression=PERSISTENT` to add overworld snow accumulation using Nice Life's layer cadence and placement rules. Set `ownership.red_winter=PERSISTENT` alongside Winter Progression for heavier snowfall and the Red Winter colors when every eligible surviving online player is red. Pausing or ending releases the weather and sky overrides. Snow and ice already placed remain in the world.
 
+## Executor GUI
+
+Executors with the mod installed client-side open it with `/custom-life gui`. It shows the saved profile, or a starting draft when none is saved, along with each twist's ownership, settings and rotation eligibility, the warnings, and the choices available right now. Preview lists what a draft would change, or why it cannot be applied, and warns when applying would cancel visits, Trivia encounters or trials. Preview changes nothing. Apply is offered after a valid preview.
+
+Apply uses the same rules as `/custom-life profile apply`: a draft based on an older revision is refused, and so is an invalid one, leaving the running setup as it was. Reload discards unsaved edits and reads the saved profile again. While Custom Life is not selected, a preset keeps running untouched and the profile is only saved for later. A profile naming a twist without a Custom Life binding is refused in either case.
+
+The choices are the objective pick under Executor Choice, starting a Nice or Naughty vote, and cancelling an In-Between visit or its Trivia Bot. Ability grants and Summon changes remain commands. Ability, superpower, death number and objective timing settings remain in the config GUI. The server ignores GUI requests from players who are not executors.
+
 ## Mixed profile
 
 Use a disposable world on the current Fabric target. Stage this profile as described in [Phase 4A](CUSTOM_LIFE_PHASE4A.md).
@@ -210,6 +218,10 @@ In a separate fresh world, use [CustomLifeCallbackProbe.java](verification/Custo
 ## Online runtime probe
 
 Copy [CustomLifeOnlineObjectivesProbe.java](verification/CustomLifeOnlineObjectivesProbe.java) into the events package and call its `start(server)` after session restoration. Use a fresh loopback Fabric 26.4 world with `currentSeries=customlife`, `online-mode=false`, `white-list=false` and `network-compression-threshold=-1`. It connects headless clients over the Minecraft network protocol and checks randomized count starts, timed objective assignments and death rewards, Final Life tiers, Winter, voting and wildcard interactions. Look for `CUSTOM_LIFE_ONLINE_OBJECTIVES_PASS` and `CUSTOM_LIFE_RUNTIME_PRESETS_PASS`. The second marker covers the Limited Life gift, Final Life tiers, Nice Life voting and Red Winter, and Wild Life Hunger and Mob Swap adapters. Client rendering is part of playtesting.
+
+## Executor GUI probe
+
+Copy [CustomLifeEditorProbe.java](verification/CustomLifeEditorProbe.java) into the events package and call its `start(server)` after session restoration. Use a fresh loopback Fabric 26.4 world with `currentSeries=customlife`, `online-mode=false`, `white-list=false` and `network-compression-threshold=-1`. Headless clients send the GUI's packets. The expected marker is `CUSTOM_LIFE_EDITOR_PASS`, with a `CUSTOM_LIFE_EDITOR_OK` line per scenario. It checks authorization, stale and invalid drafts, previews and their warnings, the offered ownership values, reopening, the executor choices, encounter cancellation and applying under a preset. Screen rendering is part of playtesting.
 
 ## Phase 4B handoff
 

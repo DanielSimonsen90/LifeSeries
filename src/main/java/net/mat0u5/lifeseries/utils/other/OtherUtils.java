@@ -25,6 +25,17 @@ import net.minecraft.tags.ItemTags;
 
 public class OtherUtils extends net.mat0u5.matlib.utils.other.OtherUtils {
 
+    /** Turns an identifier such as {@code time_dilation} into {@code Time Dilation}. */
+    public static String titleCase(String id) {
+        StringBuilder title = new StringBuilder();
+        for (String word : id.split("_")) {
+            if (word.isEmpty()) continue;
+            if (!title.isEmpty()) title.append(' ');
+            title.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return title.toString();
+    }
+
     private static final Pattern TIME_PATTERN = Pattern.compile("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?");
     public static Time parseTimeFromArgument(String time) {
         try {

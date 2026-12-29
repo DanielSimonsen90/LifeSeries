@@ -12,6 +12,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -76,8 +77,11 @@ public final class CustomLifeProfileConfig {
 
     private static SettingRule textChoice(String... choices) {
         var allowed = Set.of(choices);
-        return new SettingRule(Text.class, value -> allowed.contains(((Text) value).value()),
-                String.join(", ", choices));
+        return new SettingRule(
+                Text.class,
+                value -> allowed.contains(((Text) value).value()),
+                String.join(", ", choices),
+                List.of(choices));
     }
 
     private static SettingRule wholeNumber(int minimum, int maximum) {
@@ -106,6 +110,14 @@ public final class CustomLifeProfileConfig {
         var definition = DEFINITIONS.get(id);
         if (definition == null) throw new IllegalArgumentException("Unknown profile twist: " + id);
         return definition;
+    }
+
+    public static Map<String, TwistDefinition> definitions() {
+        return DEFINITIONS;
+    }
+
+    public static Map<String, Map<String, SettingRule>> settingRules() {
+        return SETTINGS;
     }
 
     /** Access from the server thread. The caller owns validation and live application. */

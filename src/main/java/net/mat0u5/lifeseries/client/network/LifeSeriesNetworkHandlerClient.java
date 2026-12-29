@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.client.network;
 
 import com.google.auto.service.AutoService;
 import io.netty.buffer.Unpooled;
+import net.mat0u5.lifeseries.client.gui.customlife.CustomLifeScreen;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.features.abilities.AbilitiesClient;
 import net.mat0u5.lifeseries.client.features.abilities.AbilityChargesClient;
@@ -108,6 +109,9 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
     public void initializeSimplePacketReceivers() {
         //Long payload
         SimplePackets.CURSE_SLIDING.setClientReceive(payload -> LifeSeriesClient.CURSE_SLIDING = payload.number());
+
+        SimplePackets.CUSTOM_LIFE_EDITOR_STATE.setClientReceive(payload -> CustomLifeScreen.receiveState(payload.value()));
+        SimplePackets.CUSTOM_LIFE_EDITOR_REVIEW.setClientReceive(payload -> CustomLifeScreen.receiveReview(payload.value()));
 
         SimplePackets.DUNGEON_PHASE.setClientReceive(payload -> {
             LifeSeriesClient.dungeonPhase = payload.value();

@@ -46,6 +46,9 @@ public class SimplePackets {
     public static final SimpleStringListPacket TRIDENT_COOLDOWN = new SimpleStringListPacket("TRIDENT_COOLDOWN");
     public static final SimpleStringListPacket THROW_WEAPON_COOLDOWN = new SimpleStringListPacket("THROW_WEAPON_COOLDOWN");
     public static final SimpleStringListPacket PARRY = new SimpleStringListPacket("PARRY");
+    public static final SimpleStringListPacket CUSTOM_LIFE_EDITOR_STATE = new SimpleStringListPacket("CUSTOM_LIFE_EDITOR_STATE");
+    public static final SimpleStringListPacket CUSTOM_LIFE_EDITOR_REVIEW = new SimpleStringListPacket("CUSTOM_LIFE_EDITOR_REVIEW");
+    public static final SimpleStringListPacket CUSTOM_LIFE_EDITOR_REQUEST = new SimpleStringListPacket("CUSTOM_LIFE_EDITOR_REQUEST");
 
     public static final SimpleStringPacket CURRENT_SEASON = new SimpleStringPacket("CURRENT_SEASON");
     public static final SimpleStringPacket SESSION_STATUS = new SimpleStringPacket("SESSION_STATUS");

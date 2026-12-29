@@ -11,7 +11,9 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilitie
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeEditor;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
+import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
 import net.mat0u5.matlib.utils.player.PermissionManager;
@@ -49,6 +51,7 @@ public final class CustomLifeProfileCommand extends CustomCommand {
     @Override
     public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("custom-life").requires(requireAdminIf(() -> true))
+                .then(literal("gui").executes(context -> openEditor(context.getSource())))
                 .then(literal("profile")
                         .then(literal("list").executes(context -> execute(context.getSource(), (source, profiles) ->
                                 profiles.list().isEmpty() ? "No saved profile" : String.join(", ", profiles.list()))))
@@ -64,10 +67,8 @@ public final class CustomLifeProfileCommand extends CustomCommand {
                                 .executes(context -> execute(context.getSource(), (source, profiles) -> {
                                     long revision = getLong(context, "revision");
                                     CustomLifeProfile desired = candidate(source);
-                                    var saved = LifeSeries.currentSeason instanceof CustomLife custom
-                                            ? profiles.apply(() -> PermissionManager.isAdmin(source), revision, desired,
-                                                    (previous, next) -> custom.applyLive(next))
-                                            : profiles.saveDesired(() -> PermissionManager.isAdmin(source), revision, desired);
+                                    var saved = CustomLifeEditor.apply(
+                                            () -> PermissionManager.isAdmin(source), profiles, revision, desired);
                                     return "Saved profile " + saved.profile().id() + " at revision " + saved.revision();
                                 })))))
                 .then(literal("objective")
@@ -247,15 +248,21 @@ public final class CustomLifeProfileCommand extends CustomCommand {
 
     private int choose(CommandSourceStack source, String objective) {
         return execute(source, (executor, profiles) -> {
-            if (!(LifeSeries.currentSeason instanceof CustomLife custom)) {
-                throw new IllegalStateException("Select Custom Life before choosing an objective");
-            }
-            var saved = profiles.read().orElseThrow(() -> new IllegalStateException("No saved Custom Life profile"));
-            var desired = custom.chooseObjective(saved.profile(), objective);
-            profiles.apply(() -> PermissionManager.isAdmin(executor), saved.revision(), desired,
-                    (previous, next) -> custom.applyLive(next));
+            CustomLifeEditor.chooseObjective(() -> PermissionManager.isAdmin(executor), profiles, objective);
             return "Selected objective " + objective;
         });
+    }
+
+    private int openEditor(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (checkBanned(source) || player == null || !PermissionManager.isAdmin(source)) return 0;
+        else if (!LifeSeriesNetworkHandlerServer.wasHandshakeSuccessful(player)) {
+            source.sendFailure(Component.literal(
+                    "You need the Life Series mod installed client-side to open this GUI. Use /custom-life profile instead."));
+            return 0;
+        }
+        CustomLifeEditor.sendState(player);
+        return 1;
     }
 
     private static CustomLifeProfile candidate(CommandSourceStack source) throws IOException {
