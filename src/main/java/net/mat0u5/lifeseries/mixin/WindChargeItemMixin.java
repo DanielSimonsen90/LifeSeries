@@ -12,7 +12,7 @@ public interface WindChargeItemMixin {
 *///?} else {
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
-import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
@@ -48,7 +48,7 @@ public class WindChargeItemMixin {
         public void use(Level level, Player user, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
         if (user instanceof ServerPlayer player) {
-            if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) return;
+            if (!SuperpowerEvents.runsInCurrentSeason()) return;
             if (!SuperpowersWildcard.hasActivatedPower(player, Superpowers.WIND_CHARGE)) return;
 
             PlayerReference ref = PlayerReference.of(player);

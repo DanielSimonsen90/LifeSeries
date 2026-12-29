@@ -1,11 +1,19 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.minecraft.server.level.ServerPlayer;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeLivesManager;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 
 /** Time scores never reuse the count-life scoreboard. */
 final class CustomTimeLivesManager extends LimitedLifeLivesManager {
+    @Override
+    public void onPlayerLivesChanged(ServerPlayer player) {
+        super.onPlayerLivesChanged(player);
+        SuperpowerEvents.onPlayerLivesChanged(player);
+    }
+
     CustomTimeLivesManager() {
         super("custom_life_time");
     }

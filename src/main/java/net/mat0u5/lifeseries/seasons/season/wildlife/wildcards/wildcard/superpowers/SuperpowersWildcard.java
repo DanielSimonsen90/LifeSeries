@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers;
 
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink;
 import net.mat0u5.lifeseries.compatibilities.CompatibilityManager;
 import net.mat0u5.lifeseries.compatibilities.voicechat.VoicechatMain;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
@@ -121,7 +122,11 @@ public class SuperpowersWildcard extends Wildcard {
             }
         }
         if (!WILDCARD_SUPERPOWERS_DISABLE_INTRO_THEME.get()) {
-            ModifiableSound.WILDLIFE_SUPERPOWERS.play(allPlayers, 0.2f, 1);
+            var assigned = allPlayers
+                    .stream()
+                    .filter(SuperpowersWildcard::hasPower)
+                    .toList();
+            ModifiableSound.WILDLIFE_SUPERPOWERS.play(assigned, 0.2f, 1);
         }
     }
 
@@ -179,6 +184,16 @@ public class SuperpowersWildcard extends Wildcard {
     }
 
     public static void setSuperpower(ServerPlayer player, Superpowers superpower) {
+        assignSuperpower(player, superpower);
+
+        if (!WILDCARD_SUPERPOWERS_DISABLE_INTRO_THEME.get()) {
+            ModifiableSound.WILDLIFE_SUPERPOWERS.play(player, 0.2f, 1);
+        }
+    }
+
+    /** Gives the power without the intro theme. Returns null when this server cannot create it. */
+    @Nullable
+    public static Superpower assignSuperpower(ServerPlayer player, Superpowers superpower) {
         if (playerSuperpowers.containsKey(player.getUUID())) {
             playerSuperpowers.get(player.getUUID()).turnOff();
         }
@@ -189,10 +204,36 @@ public class SuperpowersWildcard extends Wildcard {
             refreshPowerCommands(player);
             if (instance instanceof WildcardPower rotating) rotating.tick();
         }
-        if (!WILDCARD_SUPERPOWERS_DISABLE_INTRO_THEME.get()) {
-            ModifiableSound.WILDLIFE_SUPERPOWERS.play(player, 0.2f, 1);
-        }
         Necromancy.checkRessurectedPlayersReset();
+        return instance;
+    }
+
+    /** A copy of who holds which power, including offline players. */
+    public static Map<UUID, Superpower> assignments() {
+        return Map.copyOf(playerSuperpowers);
+    }
+
+    /** The assignment itself, not the power it currently rolls or mimics. */
+    @Nullable
+    public static Superpower getAssignment(ServerPlayer player) {
+        return playerSuperpowers.get(player.getUUID());
+    }
+
+    /** Switches off whatever is running and keeps the assignments. */
+    public static void suspendSuperpowers() {
+        playerSuperpowers
+                .values()
+                .stream()
+                .filter(power -> power.active && !(power instanceof WildcardPower) && !(power instanceof LifeLink))
+                .forEach(Superpower::deactivate);
+    }
+
+    /** Whether a player may own this power outside the wildcard, following the same pool as the random roll. */
+    public static boolean isEarnable(Superpowers power) {
+        if (power == Superpowers.NULL || power == Superpowers.WILDCARD) return false;
+        else if (!Superpowers.getImplemented().contains(power) || blacklistedPowers.contains(power)) return false;
+        else if (power.isGardenPower() && !WildLifeConfig.get().WILDCARD_SUPERPOWERS_GARDEN_RANDOM.get()) return false;
+        return power != Superpowers.NECROMANCY || Necromancy.shouldBeIncluded();
     }
 
     public static Superpower.KeyPressResult pressedSuperpowerKey(ServerPlayer player) {

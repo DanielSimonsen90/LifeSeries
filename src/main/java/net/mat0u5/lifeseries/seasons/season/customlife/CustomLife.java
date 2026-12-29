@@ -34,6 +34,16 @@ import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeBoogeymanMana
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeSecretSociety;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
 import net.mat0u5.matlib.events.EventResult;
+import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Necromancy;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.EntityHitResult;
+//? if >= 1.21.2
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.CreakingPower;
 import net.minecraft.world.damagesource.DamageSource;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames;
 import net.mat0u5.lifeseries.seasons.session.Session;
@@ -106,6 +116,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
     CustomLifeTrivia trivia;
     final CustomLifeTriviaBots triviaBots = new CustomLifeTriviaBots();
     CustomLifeInBetween inBetween;
+    CustomLifeSuperpowers superpowers;
     private final CustomLifeVisits visits = new CustomLifeVisits();
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
@@ -116,6 +127,11 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     @Override public LivesManager createLivesManager() {
         return new LivesManager() {
+            @Override public void onPlayerLivesChanged(ServerPlayer player) {
+                super.onPlayerLivesChanged(player);
+                SuperpowerEvents.onPlayerLivesChanged(player);
+            }
+
             @Override public String getTeamForLives(Integer lives) {
                 return finalProgression == null ? super.getTeamForLives(lives) : finalProgression.teamForLives(lives);
             }
@@ -167,7 +183,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
                     && !CustomLifeTraders.ID.equals(id) && !CustomLifeSizeShifting.ID.equals(id)
                     && !SponsorGames.CUSTOM_ID.equals(id) && !CustomLifeSnails.ID.equals(id)
                     && !CallbackRotation.ID.equals(id) && !CustomLifeHunger.ID.equals(id) && !CustomLifeMobSwap.ID.equals(id)
-                    && !CustomLifeTrivia.ID.equals(id)) {
+                    && !CustomLifeTrivia.ID.equals(id) && !CustomLifeSuperpowers.ID.equals(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
@@ -205,6 +221,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeAbilities.ID), () -> new CustomLifeAbilities(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeTrivia.ID), () -> new CustomLifeTrivia(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeInBetween.ID), () -> new CustomLifeInBetween(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeSuperpowers.ID), () -> new CustomLifeSuperpowers(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
@@ -330,6 +347,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
             LifeSeries.seasonConfig.SECRET_SOCIETY.set(manager.isActive(CustomLifeObjectives.SOCIETY));
         }
         super.reload();
+        SuperpowerEvents.reloadSettings();
         AbilityManager.onReload();
     }
 
@@ -434,6 +452,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
     @Override public boolean isAllowedToAttack(ServerPlayer attacker, ServerPlayer victim, boolean allowSelfDefense) {
         Boolean rule = voting == null ? null : voting.attackRule(victim);
         if (rule != null) return rule;
+        else if (SuperpowerEvents.allowsAttack(attacker, victim)) return true;
         return secretTasks != null && LifeSeries.currentSession.statusStarted() && secretTasks.isInfected(attacker)
                 || super.isAllowedToAttack(attacker, victim, allowSelfDefense);
     }
@@ -446,6 +465,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         InBetweenManager.onPlayerDisconnect(player);
         InBetweenFileSync.onPlayerDisconnect(player);
         AbilityManager.onPlayerDisconnect(player);
+        SuperpowerEvents.onPlayerDisconnect(player);
         if (snailBinding != null) snailBinding.onDisconnect(player);
     }
 
@@ -472,12 +492,14 @@ public final class CustomLife extends Season implements InBetweenSeason {
         if (SummonAbility.isBeingSummoned(player) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return EventResult.DENY;
         if (soulmateBinding != null && soulmateBinding.deniesDamage(player, source)) return EventResult.DENY;
         if (AbilityManager.preventDamage(player, source, amount)) return EventResult.DENY;
-        return super.onPrePlayerDamage(player, source, amount);
+        EventResult result = super.onPrePlayerDamage(player, source, amount);
+        return SuperpowerEvents.deniesDamage(player, source) ? EventResult.DENY : result;
     }
 
     @Override public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
         AbilityManager.onPlayerDamage(player, source, amount);
+        if (!LifeSeries.isClientOrDisabled()) SuperpowerEvents.onPlayerDamage(player, source, amount);
         if (soulmateBinding != null) soulmateBinding.damage(player, source, amount);
     }
 
@@ -491,9 +513,11 @@ public final class CustomLife extends Season implements InBetweenSeason {
         SnailProtectAbility.onPlayerDeath(player);
         InBetweenManager.onPlayerDeath(player);
         boolean wasAlive = ((IPlayer) player).ls$isAlive();
+        if (SuperpowerEvents.beforePlayerDeath(player)) reloadPlayerTeam(player);
         super.onPlayerDeath(player, source);
         if (wasAlive && ((IPlayer) player).ls$isDead() && playsEndCredits()) InBetweenFinalDeath.onFinalDeath(player);
         WildLifeTriviaHandler.removeCursesOnDeath(player);
+        SuperpowerEvents.afterPlayerDeath(player);
         if (soulmateBinding != null) soulmateBinding.death(player, source);
         if (voting != null) voting.death(player);
     }
@@ -501,6 +525,41 @@ public final class CustomLife extends Season implements InBetweenSeason {
     @Override public void onAttackEntity(ServerPlayer player, Level level, Entity entity) {
         super.onAttackEntity(player, level, entity);
         AbilityManager.onAttackEntity(player, entity);
+        SuperpowerEvents.onAttackEntity(player, entity);
+    }
+
+    @Override public void onRightClickEntity(ServerPlayer player, Level level, InteractionHand hand, Entity entity,
+                                             EntityHitResult hitResult) {
+        super.onRightClickEntity(player, level, hand, entity, hitResult);
+        SuperpowerEvents.onRightClickEntity(player, entity);
+    }
+
+    @Override public void onPlayerKilledByPlayer(ServerPlayer victim, ServerPlayer killer) {
+        boolean wasAllowedToAttack = isAllowedToAttack(killer, victim, false);
+        boolean wasBoogeyCure = boogeymanManager.isBoogeymanThatCanBeCured(killer, victim);
+        super.onPlayerKilledByPlayer(victim, killer);
+        SuperpowerEvents.onPlayerKill(victim, killer, wasAllowedToAttack, wasBoogeyCure, () -> broadcastLifeGain(killer, victim));
+    }
+
+    @Override public void onMobDeath(LivingEntity entity, DamageSource source) {
+        super.onMobDeath(entity, source);
+        SuperpowerEvents.onMobDeath(entity, source);
+    }
+
+    @Override public boolean shouldBeInSpectator(ServerPlayer player) {
+        return !Necromancy.isRessurectedPlayer(player) && super.shouldBeInSpectator(player);
+    }
+
+    @Override public boolean modifyKeepInventory(ServerPlayer player, boolean originalKeepInventory) {
+        if (Necromancy.isRessurectedPlayer(player)) {
+            return WildLifeConfig.get().WILDCARD_SUPERPOWERS_ZOMBIES_KEEP_INVENTORY.get();
+        }
+        return super.modifyKeepInventory(player, originalKeepInventory);
+    }
+
+    @Override public EventResult modifyEntityDrops(LivingEntity entity, DamageSource damageSource) {
+        if (DungeonMaster.isSummon(entity)) return EventResult.DENY;
+        return super.modifyEntityDrops(entity, damageSource);
     }
 
     @Override public void preSubIn(ServerPlayer player) {
@@ -516,6 +575,10 @@ public final class CustomLife extends Season implements InBetweenSeason {
     @Override public void tick(MinecraftServer server) {
         super.tick(server);
         WildLifeTriviaHandler.tickSliding();
+        SuperpowersWildcard.onTick();
+        //? if >= 1.21.2 {
+        if (server.getTickCount() % 200 == 0) CreakingPower.killUnassignedMobs();
+        //?}
 
         // Outside the check below, since disabling the In-Between can leave a failed exit behind
         if (server.getTickCount() % 20 == 0) retryExits();
@@ -547,6 +610,10 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     public boolean abilitiesUsable() {
         return abilities != null && abilities.usable();
+    }
+
+    public boolean superpowersActive() {
+        return superpowers != null;
     }
 
     /** Zero means unlimited. */
@@ -598,7 +665,9 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     @Override public String getTeamForPlayer(ServerPlayer player) {
         String special = voting == null ? null : voting.team(player);
-        return special == null ? super.getTeamForPlayer(player) : special;
+        if (special != null) return special;
+        String powerTeam = SuperpowerEvents.team(player);
+        return powerTeam == null ? super.getTeamForPlayer(player) : powerTeam;
     }
 
     public void startVote(boolean nice) {

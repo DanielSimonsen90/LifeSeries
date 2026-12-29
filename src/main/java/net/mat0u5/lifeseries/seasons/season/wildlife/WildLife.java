@@ -13,8 +13,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.*;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.PreBuiltSnailSkins;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.*;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
@@ -110,9 +109,7 @@ public class WildLife extends Season {
 
     @Override
     public boolean isAllowedToAttack(ServerPlayer attacker, ServerPlayer victim, boolean allowSelfDefense) {
-        if (Necromancy.isRessurectedPlayer(victim) || Necromancy.isRessurectedPlayer(attacker)) {
-            return true;
-        }
+        if (SuperpowerEvents.allowsAttack(attacker, victim)) return true;
         return super.isAllowedToAttack(attacker, victim, allowSelfDefense);
     }
 
@@ -121,38 +118,13 @@ public class WildLife extends Season {
         boolean wasAllowedToAttack = isAllowedToAttack(killer, victim, false);
         boolean wasBoogeyCure = boogeymanManager.isBoogeymanThatCanBeCured(killer, victim);
         super.onPlayerKilledByPlayer(victim, killer);
-        if ((wasAllowedToAttack || wasBoogeyCure) && !PlayerUtils.isFakePlayer(victim)
-                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof Bloodlust bloodlust) {
-            bloodlust.onKill(victim, true);
-        }
-        if (((IPlayer) victim).ls$isOnAtLeastLives(4, false) && wasAllowedToAttack && !wasBoogeyCure) {
-            if (Necromancy.isRessurectedPlayer(killer)) {
-                if (WildLifeConfig.get().WILDCARD_SUPERPOWERS_ZOMBIES_REVIVE_BY_KILLING_DARK_GREEN.get()) {
-                    Integer currentLives = ((IPlayer)killer).ls$getLives();
-                    if (currentLives == null) currentLives = 0;
-                    int lives = currentLives + 1;
-                    if (lives <= 0) {
-                        if (!livesManager.LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(killer.getScoreboardName(), LivesManager.SCOREBOARD_NAME, lives);
-                    }
-                    else {
-                        broadcastLifeGain(killer, victim);
-                        ((IPlayer) killer).ls$addLife();
-                    }
-                }
-            }
-        }
+        SuperpowerEvents.onPlayerKill(victim, killer, wasAllowedToAttack, wasBoogeyCure, () -> broadcastLifeGain(killer, victim));
     }
 
     @Override
     public void onMobDeath(LivingEntity entity, DamageSource source) {
         super.onMobDeath(entity, source);
-        if (source.getEntity() instanceof ServerPlayer killer
-                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof DungeonMaster master) master.onKill(entity);
-        if (entity instanceof Snail || entity instanceof net.mat0u5.lifeseries.entity.triviabot.TriviaBot) return;
-        if (source.getEntity() instanceof ServerPlayer killer
-                && SuperpowersWildcard.getSuperpowerInstance(killer) instanceof Bloodlust bloodlust) {
-            bloodlust.onKill(entity, false);
-        }
+        SuperpowerEvents.onMobDeath(entity, source);
     }
 
     @Override
@@ -242,30 +214,11 @@ public class WildLife extends Season {
         MobSwap.MAX_DELAY = 20 * WildLifeConfig.get().WILDCARD_MOBSWAP_START_SPAWN_DELAY.get();
         MobSwap.MIN_DELAY = 20 * WildLifeConfig.get().WILDCARD_MOBSWAP_END_SPAWN_DELAY.get();
 
-        SuperpowersWildcard.setBlacklist(WildLifeConfig.get().WILDCARD_SUPERPOWERS_POWER_BLACKLIST.get());
         Callback.setBlacklist(WildLifeConfig.get().WILDCARD_CALLBACK_WILDCARDS_BLACKLIST.get());
         Callback.INITIAL_ACTIVATION_INTERVAL = 20 * WildLifeConfig.get().WILDCARD_CALLBACK_INITIAL_ACTIVATION_INTERVAL.get();
         Callback.INITIAL_DEACTIVATION_INTERVAL = (int)(30*20 * ((double)Callback.INITIAL_ACTIVATION_INTERVAL / (double)Callback.INITIAL_ACTIVATION_INTERVAL_DEFAULT));
 
-        TimeControl.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_TIME_CONTROL.get();
-        CreakingPower.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_CREAKING.get();
-        WindCharge.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_WIND_CHARGE.get();
-        AstralProjection.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_ASTRAL_PROJECTION.get();
-        SuperPunch.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_SUPER_PUNCH.get();
-        Mimicry.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_MIMICRY.get();
-        Teleportation.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_TELEPORTATION.get();
-        Listening.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_LISTENING.get();
-        ShadowPlay.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_SHADOW_PLAY.get();
-        Flight.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_FLIGHT.get();
-        PlayerDisguise.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_PLAYER_DISGUISE.get();
-        AnimalDisguise.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_ANIMAL_DISGUISE.get();
-        TripleJump.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_TRIPLE_JUMP.get();
-        Invisibility.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_INVISIBILITY.get();
-        Superspeed.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_SUPERSPEED.get();
-        Necromancy.COOLDOWN_MILLIS = 1000 * WildLifeConfig.get().SUPERPOWER_COOLDOWN_NECROMANCY.get();
-
-        TimeControl.TARGET_TICK_RATE = Math.max(1, WildLifeConfig.get().WILDCARD_SUPERPOWERS_TIME_DILATION_TICK_RATE.get());
-        ShadowPlay.BLIND_TIME = 20 * WildLifeConfig.get().WILDCARD_SUPERPOWERS_SHADOW_PLAY_BLIND_TIME.get();
+        SuperpowerEvents.reloadSettings();
         TriviaHandler.guiType = WildLifeConfig.get().WILDCARD_TRIVIA_GUI_TYPE.get();
 
         Snails.loadConfig();
@@ -300,135 +253,47 @@ public class WildLife extends Season {
 
     @Override
     public void onPlayerDeath(ServerPlayer player, DamageSource source) {
-        Necromancy.onPlayerDeath(player);
-        if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.CREAKING)) {
-            if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof CreakingPower creakingPower) {
-                creakingPower.deactivate();
-                reloadPlayerTeam(player);
-            }
-        }
-
+        if (SuperpowerEvents.beforePlayerDeath(player)) reloadPlayerTeam(player);
         super.onPlayerDeath(player, source);
-
         WildLifeTriviaHandler.removeCursesOnDeath(player);
-
-        Superpower power = SuperpowersWildcard.getSuperpowerInstance(player);
-        if (power instanceof Bloodlust bloodlust) {
-            bloodlust.onDeath();
-        } else if (power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink && !((IPlayer)player).ls$isDead()) {
-            // Preserve a living holder's bond across ordinary deaths.
-        } else if (power != null) {
-            power.deactivate();
-        }
+        SuperpowerEvents.afterPlayerDeath(player);
     }
 
     @Override
     public void onPlayerDisconnect(ServerPlayer player) {
         super.onPlayerDisconnect(player);
-
-        Superpower power = SuperpowersWildcard.getSuperpowerInstance(player);
-        if (power != null && !(power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink)) {
-            power.deactivate();
-        }
+        SuperpowerEvents.onPlayerDisconnect(player);
     }
 
     @Override
     public String getTeamForPlayer(ServerPlayer player) {
         String team = super.getTeamForPlayer(player);
-
-        if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.CREAKING)) {
-            return "creaking_"+player.getScoreboardName();
-        }
-        if (Necromancy.isRessurectedPlayer(player) && !player.isSpectator()) {
-            return "zombie";
-        }
-
-        return team;
+        String powerTeam = SuperpowerEvents.team(player);
+        return powerTeam == null ? team : powerTeam;
     }
 
     @Override
     public void onPlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         super.onPlayerDamage(player, source, amount);
         if (LifeSeries.isClientOrDisabled()) return;
-        net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.retaliate(player, source, amount);
-        if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerDamaged(source);
-        if (amount > 0 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof SpiritBlossom blossom) {
-            blossom.onDamage();
-        }
-        if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.PLAYER_DISGUISE)) {
-            if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof PlayerDisguise power) {
-                power.onTakeDamage();
-            }
-        }
-        if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.ANIMAL_DISGUISE)) {
-            if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof AnimalDisguise power) {
-                power.onTakeDamage();
-            }
-        }
-        if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.INVISIBILITY)) {
-            if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Invisibility power) {
-                power.onTakeDamage();
-            }
-        }
-        Entity sourceEntity = source.getEntity();
-        if (sourceEntity != null && SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPER_PUNCH)) {
-            //? if <= 1.21 {
-            /*sourceEntity.hurt(player.damageSources().thorns(player), (float) (double) SuperPunch.THORNS_DAMAGE.get());
-             *///?} else {
-            sourceEntity.hurtServer(((IPlayer) player).ls$getServerLevel(), player.damageSources().thorns(player), (float) (double) SuperPunch.THORNS_DAMAGE.get());
-            //?}
-        }
+        SuperpowerEvents.onPlayerDamage(player, source, amount);
     }
 
     @Override
     public EventResult onPrePlayerDamage(ServerPlayer player, DamageSource source, float amount) {
         EventResult original = super.onPrePlayerDamage(player, source, amount);
-        if(source.getEntity() instanceof ServerPlayer attacker && net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.linked(player,attacker)) return EventResult.DENY;
-        // Slime landing cancellation is handled at LivingEntity damage entry.
-        if (source.is(DamageTypes.FALL) ||source.is(DamageTypes.STALAGMITE) || source.is(DamageTypes.FLY_INTO_WALL)) {
-            if (SuperpowersWildcard.hasActivePower(player, Superpowers.FLIGHT)) {
-                if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Flight power) {
-                    if (power.isLaunchedUp) {
-                        if (!source.is(DamageTypes.FLY_INTO_WALL)) power.isLaunchedUp = false;
-                        return EventResult.DENY;
-                    }
-                }
-            }
-            if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.TRIPLE_JUMP)) {
-                if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof TripleJump power) {
-                    if (power.isInAir) {
-                        power.isInAir = false;
-                        return EventResult.DENY;
-                    }
-                }
-            }
-            if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPER_PUNCH) && player.isPassenger()) {
-                if (player.getVehicle() instanceof ServerPlayer) {
-                    return EventResult.DENY;
-                }
-            }
-        }
-        return original;
+        return SuperpowerEvents.deniesDamage(player, source) ? EventResult.DENY : original;
     }
 
     @Override
     public void onRightClickEntity(ServerPlayer player, Level level, InteractionHand hand, Entity entity, EntityHitResult hitResult) {
-        if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPER_PUNCH)) {
-            if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof SuperPunch power) {
-                power.tryRideEntity(entity);
-            }
-        }
+        SuperpowerEvents.onRightClickEntity(player, entity);
     }
 
     @Override
     public void onAttackEntity(ServerPlayer player, Level level, Entity entity) {
         super.onAttackEntity(player, level, entity);
-        if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof DungeonMaster master) master.onOwnerAttack(entity);
-        if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.INVISIBILITY)) {
-            if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Invisibility power) {
-                power.onAttack();
-            }
-        }
+        SuperpowerEvents.onAttackEntity(player, entity);
     }
 
     @Override

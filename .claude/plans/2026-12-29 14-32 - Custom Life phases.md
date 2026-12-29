@@ -91,9 +91,9 @@ Rules: "Trivia, abilities and shared visits". Technical defaults: "Trivia Bot, s
 
 Branch `feature/cl-4c4`. Depends on 4C-1. Decisions: Q4, Q18.
 
-- ⬛ Wild Life Superpowers are a selectable Custom Life twist. While it is active, players gain superpowers through its existing grant path.
-- ⬛ While it is not active, superpowers can be earned the same way as abilities, as Trial and Owned grants.
-- ⬛ Time Control temporarily overrides Time Dilation without stacking, then restores the current baseline. A second use restarts the duration and spends the cooldown.
+- ✅ Wild Life Superpowers are a selectable Custom Life twist. While it is active, players gain superpowers through its existing grant path.
+- ✅ While it is not active, superpowers can be earned the same way as abilities, as Trial and Owned grants.
+- ✅ Time Control temporarily overrides Time Dilation without stacking, then restores the current baseline. A second use restarts the duration and spends the cooldown.
 
 Rules: "Timing, rotation and world settings" in the roadmap. Reuse: the Wild Life superpower managers and the tick-rate arbiter.
 

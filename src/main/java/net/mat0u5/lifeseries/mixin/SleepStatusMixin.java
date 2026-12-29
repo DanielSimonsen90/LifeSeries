@@ -4,6 +4,7 @@ import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -22,7 +23,7 @@ public abstract class SleepStatusMixin {
     @Inject(method = "areEnoughDeepSleeping", at = @At("RETURN"), cancellable = true)
     public void canResetTime(int percentage, List<ServerPlayer> players, CallbackInfoReturnable<Boolean> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
-        if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+        if (SuperpowerEvents.runsInCurrentSeason()) {
             for (ServerPlayer player : players) {
                 if (!player.isSleepingLongEnough()) return;
                 if (SuperpowersWildcard.hasActivePower(player, Superpowers.TIME_CONTROL)) {
@@ -39,7 +40,7 @@ public abstract class SleepStatusMixin {
     @Inject(method = "areEnoughSleeping", at = @At("RETURN"), cancellable = true)
     public void canSkipNight(int percentage, CallbackInfoReturnable<Boolean> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
-        if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) return;
+        if (!SuperpowerEvents.runsInCurrentSeason()) return;
         for (ServerPlayer player : PlayerUtils.getAllPlayers()) {
             if (!player.isSleeping()) return;
             if (SuperpowersWildcard.hasActivePower(player, Superpowers.TIME_CONTROL)) {

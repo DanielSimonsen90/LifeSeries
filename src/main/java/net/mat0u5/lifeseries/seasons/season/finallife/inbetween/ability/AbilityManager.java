@@ -119,7 +119,7 @@ public class AbilityManager {
 		ParryAbility.tickDiscombobulated();
 	}
 
-	private static void checkDisabledAbilities() {
+	public static void checkDisabledAbilities() {
 		for (Abilities ability : Abilities.values()) {
 			boolean disabled = !ability.isEnabled();
 			boolean storedDisabled = disabledAbilities.contains(ability);
@@ -279,7 +279,7 @@ public class AbilityManager {
 			if (!held.grant().owned() && abilityInstance.grant().owned()) ownTrial(player, held);
 			return;
 		}
-		if (equipCapReached(player)) abilityInstance.grant().equip(false);
+		if (!hasRoomFor(player, abilityInstance.ability())) abilityInstance.grant().equip(false);
 		abilityInstance.reloadHeartsChange();
 
 		UUID owner = getOwner(player);
@@ -400,7 +400,7 @@ public class AbilityManager {
 		Ability ability = getStoredAbility(player, kind);
 		if (ability == null || !isSupported(kind)) return false;
 		else if (ability.grant().equipped() == equipped) return true;
-		else if (equipped && equipCapReached(player)) return false;
+		else if (equipped && !hasRoomFor(player, kind)) return false;
 
 		boolean wasEquipped = isEquipped(ability);
 		ability.grant().equip(equipped);
@@ -414,6 +414,24 @@ public class AbilityManager {
 		saveStoredAbilities();
 		sendUpdatePacket(player);
 		return true;
+	}
+
+	// One superpower at a time, counting disabled ones since they act again once re-enabled
+	private static boolean hasRoomFor(ServerPlayer player, Abilities ability) {
+		if (equipCapReached(player)) return false;
+		else if (ability.superpower() == null) return true;
+		return grants
+				.forOwner(getOwner(player))
+				.stream()
+				.noneMatch(held -> held.grant().equipped() && held.ability().superpower() != null);
+	}
+
+	/** Saves and shares the cooldown of the earned superpower the player just used. */
+	public static void onSuperpowerUsed(ServerPlayer player) {
+		getActiveAbilities(player)
+				.stream()
+				.filter(ability -> ability.ability().superpower() != null)
+				.forEach(AbilityManager::saveCooldowns);
 	}
 
 	private static boolean equipCapReached(ServerPlayer player) {

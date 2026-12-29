@@ -51,6 +51,10 @@ public final class WorldTickRate {
         if (control != null) control.temporarilySet(rate, rampTicks, duration, onReturn);
     }
 
+    public static void endTemporarySpeed() {
+        if (owner == server && arbiter != null) arbiter.endOverrides();
+    }
+
     public static boolean hasTemporarySpeed() {
         return owner == server && arbiter != null && arbiter.hasTemporarySpeed();
     }

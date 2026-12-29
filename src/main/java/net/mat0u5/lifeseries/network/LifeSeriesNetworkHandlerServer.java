@@ -42,6 +42,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Hunger;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.SizeShifting;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.TimeDilation;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.AnimalDisguise;
@@ -200,18 +201,21 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             }
         });
         SimplePackets.DUNGEON_SELECT.setServerReceive((player, payload) -> {
-            if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) return;
+            if (!SuperpowerEvents.acceptsKeys()) return;
             if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master) master.summon(payload.value());
         });
         SimplePackets.DUNGEON_DISMISS.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.WILD_LIFE) && SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master) master.dismiss();
+            if (SuperpowerEvents.acceptsKeys() && SuperpowersWildcard.getSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster master) master.dismiss();
         });
         SimplePackets.SUPERPOWER_KEY.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+            if (SuperpowerEvents.acceptsKeys()) {
                 var power = SuperpowersWildcard.getSuperpowerInstance(player);
                 var result = SuperpowersWildcard.pressedSuperpowerKey(player);
                 if (power instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster) {
                     LifeSeries.LOGGER.info("[Dungeon Master] Key from {}: {}", player.getScoreboardName(), result);
+                }
+                if (result == Superpower.KeyPressResult.ACTIVATED || result == Superpower.KeyPressResult.DEACTIVATED) {
+                    AbilityManager.onSuperpowerUsed(player);
                 }
             }
         });
@@ -293,7 +297,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             LimitedLife.actionbarTime.put(player.getUUID(), payload.value());
         });
         SimplePackets.TRIPLE_JUMP.setServerReceive((player, payload) -> {
-            if (LifeSeries.isSeason(Seasons.WILD_LIFE) && SuperpowersWildcard.hasActivatedPower(player, Superpowers.TRIPLE_JUMP)) {
+            if (SuperpowerEvents.acceptsKeys() && SuperpowersWildcard.hasActivatedPower(player, Superpowers.TRIPLE_JUMP)) {
                 Superpower power = SuperpowersWildcard.getSuperpowerInstance(player);
                 if (power instanceof TripleJump tripleJump) {
                     tripleJump.isInAir = true;
