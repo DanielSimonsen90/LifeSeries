@@ -9,6 +9,8 @@ import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
 import net.mat0u5.matlib.utils.player.PermissionManager;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
@@ -28,6 +30,8 @@ public final class CustomLifeProfileCommand extends CustomCommand {
     @Override public Component getBannedText() { return Component.literal("Custom Life profiles are unavailable"); }
 
     @Override public List<String> getAdminCommands() { return List.of("custom-life"); }
+
+    @Override public List<String> getNonAdminCommands() { return List.of("custom-vote"); }
 
     @Override
     public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -55,8 +59,35 @@ public final class CustomLifeProfileCommand extends CustomCommand {
                                 })))))
                 .then(literal("objective")
                         .then(literal("boogeyman").executes(context -> choose(context.getSource(), "boogeyman")))
-                        .then(literal("secret_society").executes(context -> choose(context.getSource(), "secret_society")))));
+                        .then(literal("secret_society").executes(context -> choose(context.getSource(), "secret_society"))))
+                .then(literal("vote")
+                        .then(literal("nice").executes(context -> startVote(context.getSource(), true)))
+                        .then(literal("naughty").executes(context -> startVote(context.getSource(), false)))));
+        dispatcher.register(literal("custom-vote")
+                .executes(context -> vote(context.getSource(), null))
+                .then(argument("player", EntityArgument.player()).executes(context ->
+                        vote(context.getSource(), EntityArgument.getPlayer(context, "player").getScoreboardName()))));
 
+    }
+
+    private int startVote(CommandSourceStack source, boolean nice) {
+        return execute(source, (executor, profiles) -> {
+            if (!(LifeSeries.currentSeason instanceof CustomLife custom)) throw new IllegalStateException("Select Custom Life before starting a vote");
+            custom.startVote(nice);
+            return "Vote started";
+        });
+    }
+
+    private int vote(CommandSourceStack source, String target) {
+        if (checkBanned(source) || source.getPlayer() == null || !(LifeSeries.currentSeason instanceof CustomLife custom)) return 0;
+        boolean accepted = target == null ? custom.openVote(source.getPlayer())
+                : custom.submitVote(source.getPlayer(), PlayerUtils.getPlayer(target));
+        if (!accepted) {
+            source.sendFailure(Component.literal("You cannot cast that vote right now"));
+            return 0;
+        }
+        if (target != null) source.sendSuccess(() -> Component.literal("Vote submitted"), false);
+        return 1;
     }
 
     private int choose(CommandSourceStack source, String objective) {

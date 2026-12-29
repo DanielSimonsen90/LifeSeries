@@ -1,6 +1,6 @@
 # Custom Life runtime verification
 
-Custom Life supports Count-Based Lives or Time-Based Lives. Time Dilation, Size Shifting, Simple Traders, Snails and Sponsor Games can run as persistent or rotating twists. Either lives system can enable Boogeyman and Secret Society. The executor can save profiles with future bindings while using a legacy preset. Custom Life validates those bindings before starting a session.
+Custom Life supports Count-Based Lives or Time-Based Lives and the optional runtime bindings below. The profile validator checks required providers and rotation eligibility before changing the active session.
 
 ## Count-Based Lives
 
@@ -8,7 +8,7 @@ Use `setting.count_based_lives.default_lives` for a fixed starting value. To rol
 
 ## Time-Based Lives
 
-Set `ownership.time_based_lives=PERSISTENT` in place of Count-Based Lives. The starting balance, death penalty and qualifying kill reward are in seconds. Override them with `setting.time_based_lives.time_default`, `setting.time_based_lives.time_death` and `setting.time_based_lives.time_kill`. Time scores are stored separately from count scores. Change the lives system between sessions, and set `setting.time_based_lives.tick_offline_players=true` to charge offline players during active play.
+Set `ownership.time_based_lives=PERSISTENT` in place of Count-Based Lives. The starting balance, death penalty and qualifying kill reward are in seconds. Override them with `setting.time_based_lives.time_default`, `setting.time_based_lives.time_death` and `setting.time_based_lives.time_kill`. Time scores are stored separately from count scores. To allow `/givelife`, enable the command and set the recipient cap in seconds. A gift transfers the configured ordinary death deduction. Change the lives system between sessions, and set `setting.time_based_lives.tick_offline_players=true` to charge offline players during active play.
 
 ## Objectives
 
@@ -48,16 +48,25 @@ Sponsor Games uses the Wild Life reward pool and settings. Time-Based Lives uses
 
 Set `ownership.callback=PERSISTENT` in a profile with rotation enabled and at least one rotating twist. Callback starts with one rotating mechanic, shortens the interval as the session progresses, and expands the finale up to the profile's concurrent cap. It holds the current selection in the brief lead-in to the finale and releases rotating mechanics at the cutoff. Persistent mechanics stay active. The default cutoff is 75% of the session. Set `setting.callback.turn_off_percent` to change it. Infinite sessions use the legacy two-hour reference duration.
 
-## Open runtime work
+## Final Life progression
 
-| Area | Work to verify |
-| --- | --- |
-| Lives and progression | Bind Final Life progression. Compare Custom Life death penalties, kill rewards and gifts against their preset equivalents. |
-| Social mechanics | Bind Nice/Naughty voting. Verify Boogeyman and Society assignments and consequences with players, including reward and penalty application for online players. |
-| Wildcards and extras | Bind Hunger and Mob Swap. Verify their resource cleanup and preset behavior. |
-| World progression | Bind Winter Progression and Red Winter. Check pause, reload and preset behavior. |
+Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. Earned abilities, in-between visits and Trivia are part of [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
 
-The abilities and Trivia work belongs to [Phase 4C](CUSTOM_LIFE_REFACTOR.md#phase-4-build-custom-life).
+## Nice/Naughty voting
+
+Set `ownership.nice_naughty_voting=PERSISTENT`. Use `/custom-life vote nice` or `/custom-life vote naughty` to open a ballot while the session is running. Players can use `/custom-vote` for the ballot or `/custom-vote <player>` to submit directly. The ballot uses the Nice Life duration, member limits and red-player eligibility for the Naughty List. Voting follows active session time, and open ballots and membership are saved on reload or restart.
+
+Naughty List members become valid attack targets, periodically glow, and leave the list when they die or a later Naughty vote replaces the list. Nice List members are protected from justified attacks during their reward vote. A majority of eligible Nice List members can award a nonmember one life or, with Time-Based Lives, the existing gift amount. Executors start these votes independently of Trivia.
+
+## Hunger and Mob Swap
+
+Set `ownership.hunger` or `ownership.mob_swap` to `PERSISTENT` or `ROTATING`. Hunger uses Wild Life's food rules and exclusions. Its food results are stable until the configured shuffle interval, and its own hunger status and food overrides end when the twist pauses or deactivates. Effects already received from eating follow normal Minecraft behavior.
+
+Mob Swap uses the Wild Life mob pool, spawn settings and increasing danger. Spawn waves advance during active play, with a temporary creature cap and a faster natural spawn phase before transformation. Named mobs, player fixtures such as snails, and traders and their escorts are excluded from transformation. Custom Life tags the replacement mobs with the owning activation. Ending or disabling the twist clears those replacements when loaded, including entities that return from unloaded chunks. Ownership changes preserve the active wave.
+
+## Winter Progression and Red Winter
+
+Set `ownership.winter_progression=PERSISTENT` to add overworld snow accumulation using Nice Life's layer cadence and placement rules. Set `ownership.red_winter=PERSISTENT` alongside Winter Progression for heavier snowfall and the Red Winter colors when every eligible surviving online player is red. Pausing or ending releases the weather and sky overrides. Snow and ice already placed remain in the world.
 
 ## Mixed profile
 
@@ -89,7 +98,7 @@ In a disposable checkout, copy [CustomLifeRuntimeProbe.java](verification/Custom
 
 Copy [CustomLifeObjectiveTimeProbe.java](verification/CustomLifeObjectiveTimeProbe.java) into the same events directory in a disposable checkout. Call `CustomLifeObjectiveTimeProbe.start(server);` at the end of `Events.onServerStart` after session restoration. Use a fresh loopback Fabric world with `currentSeries=customlife` and run the server three times against that world. The expected markers are `CUSTOM_LIFE_OBJECTIVES_STARTED`, `CUSTOM_LIFE_TIME_STARTED`, `CUSTOM_LIFE_TIME_RECOVERED` and `CUSTOM_LIFE_LIMITED_LIFE_PRESET_PASS`.
 
-The probe checks Executor Choice with Count-Based Lives, Combined with Time-Based Lives, scheduled Society activation, restart and reload, score isolation, offline ticking, and the difference between manual and queued pauses. The final run checks the time-score penalty for an offline Boogeyman and Limited Life's existing scoreboard and offline cadence. Player assignments and gameplay consequences need a multiplayer check.
+The probe checks Executor Choice with Count-Based Lives, Combined with Time-Based Lives, scheduled Society activation, restart and reload, score isolation, offline ticking, and the difference between manual and queued pauses. The final run checks the time-score penalty for an offline Boogeyman and Limited Life's existing scoreboard and offline cadence. The online probe below covers the actual joins, assignments and gameplay consequences.
 
 
 ## Simple Traders probe
@@ -114,3 +123,7 @@ In a separate fresh world, use [CustomLifeCallbackProbe.java](verification/Custo
 ## Soulmate Bond probe
 
 [CustomLifeSoulmatesProbe.java](verification/CustomLifeSoulmatesProbe.java) uses three server-side player fixtures in a fresh Fabric 26.4 world. Add its startup hook after session restoration. The expected marker is `CUSTOM_LIFE_SOULMATES_PASS`. It checks pairing, health sharing, the partner PvP rule, reload, and one Boogeyman credit for a kill that causes a linked death.
+
+## Online runtime probe
+
+Copy [CustomLifeOnlineObjectivesProbe.java](verification/CustomLifeOnlineObjectivesProbe.java) into the events package and call its `start(server)` after session restoration. Use a fresh loopback Fabric 26.4 world with `currentSeries=customlife`, `online-mode=false`, `white-list=false` and `network-compression-threshold=-1`. It connects headless clients over the Minecraft network protocol and checks randomized count starts, timed objective assignments and death rewards, Final Life tiers, Winter, voting and wildcard interactions. Look for `CUSTOM_LIFE_ONLINE_OBJECTIVES_PASS` and `CUSTOM_LIFE_RUNTIME_PRESETS_PASS`. The second marker covers the Limited Life gift, Final Life tiers, Nice Life voting and Red Winter, and Wild Life Hunger and Mob Swap adapters. Client rendering is part of playtesting.

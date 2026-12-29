@@ -25,6 +25,13 @@ public final class CustomLifeProfileConfig {
             Map.entry("count_based_lives", new TwistDefinition("count_based_lives", Set.of(), Set.of("time_based_lives"))),
             Map.entry("time_based_lives", new TwistDefinition("time_based_lives", Set.of(), Set.of("count_based_lives"))),
             Map.entry("size_shifting", new TwistDefinition("size_shifting", Set.of(), Set.of())),
+            Map.entry("final_life_progression", new TwistDefinition(
+                    "final_life_progression", Set.of("count_based_lives"), Set.of("time_based_lives"))),
+            Map.entry("nice_naughty_voting", new TwistDefinition("nice_naughty_voting", Set.of(), Set.of())),
+            Map.entry("mob_swap", new TwistDefinition("mob_swap", Set.of(), Set.of())),
+            Map.entry("hunger", new TwistDefinition("hunger", Set.of(), Set.of())),
+            Map.entry("winter_progression", new TwistDefinition("winter_progression", Set.of(), Set.of())),
+            Map.entry("red_winter", new TwistDefinition("red_winter", Set.of("winter_progression"), Set.of())),
             Map.entry("soulmate_bond", new TwistDefinition("soulmate_bond", Set.of(), Set.of())),
             Map.entry("callback", new TwistDefinition("callback", Set.of(), Set.of())),
             Map.entry("snails", new TwistDefinition("snails", Set.of(), Set.of())),

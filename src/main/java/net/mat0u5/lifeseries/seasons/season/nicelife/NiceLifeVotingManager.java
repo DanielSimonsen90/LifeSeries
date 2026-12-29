@@ -135,9 +135,13 @@ public class NiceLifeVotingManager {
         votesByCount.put(votedFor.getUUID(), votesByCount.get(votedFor.getUUID())+1);
         votesByPerson.put(player.getUUID(), votedFor.getUUID());
 
+        sendVoteCounts(votesByCount);
+    }
+
+    public static void sendVoteCounts(Map<UUID, Integer> counts) {
         List<String> liveVoting = new ArrayList<>();
         if (PUBLIC_VOTING.get()) {
-            for (Map.Entry<UUID, Integer> entry : votesByCount.entrySet()) {
+            for (Map.Entry<UUID, Integer> entry : counts.entrySet()) {
                 ServerPlayer playerVoted = PlayerUtils.getPlayer(entry.getKey());
                 if (playerVoted == null) continue;
                 Integer votes = entry.getValue();
@@ -149,8 +153,12 @@ public class NiceLifeVotingManager {
     }
 
     public static List<UUID> getMostVotedForPlayers(int count) {
+        return getMostVotedForPlayers(votesByCount, count);
+    }
+
+    public static List<UUID> getMostVotedForPlayers(Map<UUID, Integer> votes, int count) {
         Map<Integer, List<UUID>> voteGroups = new HashMap<>();
-        for (Map.Entry<UUID, Integer> entry : votesByCount.entrySet()) {
+        for (Map.Entry<UUID, Integer> entry : votes.entrySet()) {
             voteGroups.computeIfAbsent(entry.getValue(), k -> new ArrayList<>()).add(entry.getKey());
         }
 

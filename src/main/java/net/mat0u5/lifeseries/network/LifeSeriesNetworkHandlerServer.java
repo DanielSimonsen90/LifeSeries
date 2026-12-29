@@ -28,10 +28,12 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.window.InBetween
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLife;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeVotingManager;
 import net.mat0u5.lifeseries.seasons.season.secretlife.TaskManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLife;
+import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.subin.SubInManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
@@ -295,7 +297,11 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             }
         });
         SimplePackets.SUBMIT_VOTE.setServerReceive((player, payload) -> {
-            NiceLifeVotingManager.handleVote(player, payload.value());
+            if (currentSeason instanceof CustomLife custom) {
+                custom.submitVote(player, PlayerUtils.getPlayer(payload.value()));
+            } else {
+                NiceLifeVotingManager.handleVote(player, payload.value());
+            }
         });
 
         SimplePackets.SET_LIVES.setServerReceive((player, payload) -> {
@@ -612,9 +618,15 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
 
         SimplePackets.ANIMAL_DISGUISE_ARMOR.sendToClient(AnimalDisguise.SHOW_ARMOR.get(), players);
         SimplePackets.ANIMAL_DISGUISE_HANDS.sendToClient(AnimalDisguise.SHOW_HANDS.get(), players);
-        SimplePackets.HUNGER_NON_EDIBLE.sendToClient(Hunger.nonEdibleStr, players);
+        if (currentSeason instanceof CustomLife custom) {
+            SimplePackets.HUNGER_NON_EDIBLE.sendToClient(WildLifeConfig.get().WILDCARD_HUNGER_NON_EDIBLE_ITEMS.get(), players);
+            SimplePackets.ACTIVE_WILDCARDS.sendToClient(custom.hungerActive() ? List.of(Wildcards.HUNGER.getStringName()) : List.of(), players);
+        } else {
+            SimplePackets.HUNGER_NON_EDIBLE.sendToClient(Hunger.nonEdibleStr, players);
+        }
         SimplePackets.SNOWY_NETHER.sendToClient(NiceLife.SNOWY_NETHER.get(), players);
         SimplePackets.NICELIFE_DISABLE_SNOW.sendToClient(NiceLife.DISABLE_SNOW, players);
+        SimplePackets.CUSTOM_LIFE_WINTER.sendToClient(currentSeason instanceof CustomLife custom && custom.winterActive(), players);
         SimplePackets.SERVER_MINIMAL_ARMOR.sendToClient(!Season.DISABLE_MINIMAL_ARMOR_PACK.get(), players);
         SimplePackets.SOUND_BEHAVIORS.sendToClient(ModifiableSoundManager.getSoundBehaviorEntries(), players);
 

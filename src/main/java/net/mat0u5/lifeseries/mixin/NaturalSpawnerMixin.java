@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.mixin;
 
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
@@ -23,6 +24,9 @@ public class NaturalSpawnerMixin {
     @Inject(method = "isRightDistanceToPlayerAndSpawnPoint", at = @At("HEAD"), cancellable = true)
     private static void isAcceptableSpawnPosition(ServerLevel level, ChunkAccess chunk, BlockPos.MutableBlockPos pos, double squaredDistance, CallbackInfoReturnable<Boolean> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
+        if (currentSeason instanceof CustomLife custom && custom.mobSwapFastSpawning()) {
+            cir.setReturnValue(squaredDistance >= 4 && MobSwap.isFastSpawnPosition(level, chunk, pos));
+        }
         if (currentSeason instanceof WildLife) {
             if (WildcardManager.isActiveWildcard(Wildcards.MOB_SWAP)) {
                 MobSwap.isAcceptableSpawnPosition(level, chunk, pos, squaredDistance, cir);

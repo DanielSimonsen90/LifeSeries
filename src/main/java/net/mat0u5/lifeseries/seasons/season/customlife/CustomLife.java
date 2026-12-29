@@ -27,6 +27,9 @@ import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.item.Item;
 
 import java.io.IOException;
 import java.util.Map;
@@ -51,12 +54,26 @@ public final class CustomLife extends Season {
     CustomLifeSnails snailBinding;
     CustomLifeCallback callback;
     CustomLifeSoulmates soulmateBinding;
+    CustomLifeFinalProgression finalProgression;
+    CustomLifeHunger hunger;
+    CustomLifeVoting voting;
+    CustomLifeMobSwap mobSwap;
+    CustomLifeWinter winter;
+    CustomLifeRedWinter redWinter;
     private CustomSecretTasks secretTasks;
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
 
     @Override public SeasonConfig createConfig() {
         return new SeasonConfig(Seasons.CUSTOM_LIFE) {};
+    }
+
+    @Override public LivesManager createLivesManager() {
+        return new LivesManager() {
+            @Override public String getTeamForLives(Integer lives) {
+                return finalProgression == null ? super.getTeamForLives(lives) : finalProgression.teamForLives(lives);
+            }
+        };
     }
 
     private CustomLifeProfile readProfile(MinecraftServer server) throws IOException {
@@ -83,9 +100,11 @@ public final class CustomLife extends Season {
             throw new IllegalArgumentException("Choose exactly one persistent lives system");
         }
         candidate.selection().ownership().forEach((id, mode) -> {
-            boolean objective = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id)
-                    || CustomSecretTasks.ID.equals(id) || CustomLifeSoulmates.ID.equals(id);
-            if (objective && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
+            boolean persistentOnly = CustomLifeObjectives.BOOGEYMAN.equals(id) || CustomLifeObjectives.SOCIETY.equals(id)
+                    || CustomSecretTasks.ID.equals(id) || CustomLifeSoulmates.ID.equals(id)
+                    || CustomLifeFinalProgression.ID.equals(id) || CustomLifeWinter.ID.equals(id)
+                    || CustomLifeRedWinter.ID.equals(id) || CustomLifeVoting.ID.equals(id);
+            if (persistentOnly && mode != TwistOwnership.DISABLED && mode != TwistOwnership.PERSISTENT) {
                 throw new IllegalArgumentException(id + " requires persistent ownership");
             }
             if (mode != TwistOwnership.DISABLED && CustomLifeSizeShifting.ID.equals(id)
@@ -96,11 +115,11 @@ public final class CustomLife extends Season {
                     && !SponsorGames.supportsCustomBinding()) {
                 throw new IllegalArgumentException("Sponsor Games requires Minecraft 1.20.5 or newer");
             }
-            if (mode != TwistOwnership.DISABLED && !objective
+            if (mode != TwistOwnership.DISABLED && !persistentOnly
                     && !COUNT_LIVES.equals(id) && !TIME_LIVES.equals(id) && !TIME_DILATION.equals(id)
                     && !CustomLifeTraders.ID.equals(id) && !CustomLifeSizeShifting.ID.equals(id)
                     && !SponsorGames.CUSTOM_ID.equals(id) && !CustomLifeSnails.ID.equals(id)
-                    && !CallbackRotation.ID.equals(id)) {
+                    && !CallbackRotation.ID.equals(id) && !CustomLifeHunger.ID.equals(id) && !CustomLifeMobSwap.ID.equals(id)) {
                 throw new IllegalArgumentException("No Custom Life runtime binding for " + id);
             }
         });
@@ -129,6 +148,12 @@ public final class CustomLife extends Season {
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeSnails.ID), () -> new CustomLifeSnails(this));
         runtime.register(CustomLifeProfileConfig.definition(CallbackRotation.ID), () -> new CustomLifeCallback(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeSoulmates.ID), () -> new CustomLifeSoulmates(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeFinalProgression.ID), () -> new CustomLifeFinalProgression(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeVoting.ID), () -> new CustomLifeVoting(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeMobSwap.ID), () -> new CustomLifeMobSwap(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeHunger.ID), () -> new CustomLifeHunger(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeWinter.ID), () -> new CustomLifeWinter(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeRedWinter.ID), () -> new CustomLifeRedWinter(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.BOOGEYMAN),
                 () -> CustomLifeObjectives.boogeyman(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
@@ -166,7 +191,9 @@ public final class CustomLife extends Season {
         if (desired == null) return null;
         return usesTime(desired)
                 ? number(desired, TIME_LIVES, "time_default", LimitedLifeConfig.get().TIME_DEFAULT.get())
-                : number(desired, COUNT_LIVES, "default_lives", LifeSeries.seasonConfig.DEFAULT_LIVES.get());
+                : number(desired, COUNT_LIVES, "default_lives",
+                        desired.selection().persistent().contains(CustomLifeFinalProgression.ID)
+                                ? CustomLifeFinalProgression.STARTING_LIVES : LifeSeries.seasonConfig.DEFAULT_LIVES.get());
     }
 
     @Override public void assignDefaultLives(ServerPlayer player) {
@@ -334,11 +361,15 @@ public final class CustomLife extends Season {
     }
 
     @Override public boolean isAllowedToAttack(ServerPlayer attacker, ServerPlayer victim, boolean allowSelfDefense) {
+        Boolean rule = voting == null ? null : voting.attackRule(victim);
+        if (rule != null) return rule;
         return secretTasks != null && LifeSeries.currentSession.statusStarted() && secretTasks.isInfected(attacker)
                 || super.isAllowedToAttack(attacker, victim, allowSelfDefense);
     }
 
     @Override public void onPlayerDisconnect(ServerPlayer player) {
+        if (hunger != null) hunger.release(player);
+        if (voting != null) voting.releaseGlow(player);
         super.onPlayerDisconnect(player);
         if (snailBinding != null) snailBinding.onDisconnect(player);
     }
@@ -378,6 +409,53 @@ public final class CustomLife extends Season {
     @Override public void onPlayerDeath(ServerPlayer player, DamageSource source) {
         super.onPlayerDeath(player, source);
         if (soulmateBinding != null) soulmateBinding.death(player, source);
+        if (voting != null) voting.death(player);
+    }
+
+    @Override public String getTeamForPlayer(ServerPlayer player) {
+        String special = voting == null ? null : voting.team(player);
+        return special == null ? super.getTeamForPlayer(player) : special;
+    }
+
+    public void startVote(boolean nice) {
+        if (voting == null) throw new IllegalStateException("Nice/Naughty voting is not active");
+        voting.start(nice);
+    }
+
+    public boolean openVote(ServerPlayer player) {
+        return voting != null && voting.open(player);
+    }
+
+    public boolean submitVote(ServerPlayer player, ServerPlayer target) {
+        return voting != null && voting.submit(player, target);
+    }
+
+    public int mobSwapAnimalCapacity() {
+        return mobSwap == null ? -1 : mobSwap.animalCapacity();
+    }
+
+    public boolean mobSwapFastSpawning() {
+        return mobSwap != null && mobSwap.fastSpawning();
+    }
+
+    public boolean hungerActive() {
+        return hunger != null && hunger.active();
+    }
+
+    public Integer hungerVersion(Item item) {
+        return hunger != null && hunger.canChange(item) ? hunger.foodVersion() : null;
+    }
+
+    public boolean winterActive() {
+        return winter != null && winter.active();
+    }
+
+    boolean redWinterActive() {
+        return redWinter != null && redWinter.active();
+    }
+
+    public void tickWinterChunk(ServerLevel level, ChunkPos chunk, int randomTicks) {
+        if (winter != null) winter.tickChunk(level, chunk, randomTicks);
     }
 
     public CustomSecretTasks secretTasks() {

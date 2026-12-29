@@ -412,14 +412,18 @@ public class NiceLife extends Season {
     }
 
     public void customPrecipitation(ServerLevel level, BlockPos pos) {
+        applyPrecipitation(level, pos, currentMaxSnowLayers, LIGHT_MELTS_SNOW.get());
+    }
+
+    public static void applyPrecipitation(ServerLevel level, BlockPos pos, int currentMaxSnowLayers, boolean lightMeltsSnow) {
         BlockPos topPos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
         BlockPos belowPos = topPos.below();
         Biome biome = level.getBiome(topPos).value();
-        if (shouldFreeze(level, belowPos)) {
+        if (shouldFreeze(level, belowPos, lightMeltsSnow)) {
             level.setBlockAndUpdate(belowPos, Blocks.ICE.defaultBlockState());
         }
 
-        if (shouldSnow(level, topPos)) {
+        if (shouldSnow(level, topPos, lightMeltsSnow)) {
             BlockState state = level.getBlockState(topPos);
             if (currentMaxSnowLayers > 0) {
                 if (state.is(Blocks.SNOW)) {
@@ -465,8 +469,8 @@ public class NiceLife extends Season {
         }
     }
 
-    private boolean shouldFreeze(ServerLevel level, BlockPos blockPos) {
-        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !LIGHT_MELTS_SNOW.get();
+    private static boolean shouldFreeze(ServerLevel level, BlockPos blockPos, boolean lightMeltsSnow) {
+        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !lightMeltsSnow;
         int minY = level.getMinY();
         int maxY = level.getMaxY();
         if (blockPos.getY() >= minY && blockPos.getY() < maxY && darkEnough) {
@@ -532,8 +536,8 @@ public class NiceLife extends Season {
     );
 
     public static final BlockState snowLayer = Blocks.SNOW.defaultBlockState();
-    private boolean shouldSnow(ServerLevel level, BlockPos blockPos) {
-        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !LIGHT_MELTS_SNOW.get();
+    private static boolean shouldSnow(ServerLevel level, BlockPos blockPos, boolean lightMeltsSnow) {
+        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !lightMeltsSnow;
         int minY = level.getMinY();
         int maxY = level.getMaxY();
         if (blockPos.getY() >= minY && blockPos.getY() < maxY && darkEnough) {
