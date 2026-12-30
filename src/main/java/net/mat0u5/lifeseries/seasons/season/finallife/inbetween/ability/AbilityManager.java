@@ -527,6 +527,12 @@ public class AbilityManager {
 		return stored != null && isEquipped(stored) ? stored : null;
 	}
 
+	/** Whether the player keeps this ability, which a trial alone does not count as. */
+	public static boolean ownsAbility(ServerPlayer player, Abilities ability) {
+		Ability stored = getStoredAbility(player, ability);
+		return stored != null && stored.grant().owned();
+	}
+
 	public static boolean hasStoredAbility(ServerPlayer player, Abilities ability) {
 		return getStoredAbility(player, ability) != null;
 	}

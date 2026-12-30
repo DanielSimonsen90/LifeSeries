@@ -32,6 +32,8 @@ public final class CustomLifeTriviaBots {
     private final Set<TriviaBot> leftover = new HashSet<>();
     private int trialPercent;
     private boolean sessionEnded;
+    /** Counts deactivations, so that a trial queued before one is dropped. */
+    private int activation;
 
     /** The running season's bots, or null outside Custom Life. */
     public static CustomLifeTriviaBots current() {
@@ -106,6 +108,7 @@ public final class CustomLifeTriviaBots {
     void cancelAll() {
         Set.copyOf(bots.keySet()).forEach(this::cancel);
         finished.clear();
+        activation++;
     }
 
     void sessionStarted(int chance) {
@@ -150,9 +153,11 @@ public final class CustomLifeTriviaBots {
         if (!owns(bot) || trialPercent <= 0) return;
         UUID player = bot.serverData.getBoundPlayerUUID();
         int chance = trialPercent;
+        int queuedIn = activation;
         TaskScheduler.scheduleTask(TRIAL_DELAY_TICKS, () -> {
             ServerPlayer online = PlayerUtils.getPlayer(player);
-            if (online == null || !(LifeSeries.currentSeason instanceof CustomLife custom)) return;
+            if (queuedIn != activation || online == null) return;
+            else if (!(LifeSeries.currentSeason instanceof CustomLife custom)) return;
             else if (!custom.offersTrials(TrialSource.TRIVIA_BOT)) return;
             AbilityManager.rollTrial(online, TrialSource.TRIVIA_BOT, chance);
         });

@@ -998,8 +998,9 @@ public final class CustomLife extends Season implements InBetweenSeason {
         if (!visits.rewards().has(player.getUUID())) return;
         closeVisit(player.getUUID());
         visits.rewards().deliver(player.getUUID(), reward -> {
-            AbilityManager.addAbility(player, Abilities.valueOf(reward), true);
-            return AbilityManager.saveStoredAbilities();
+            Abilities ability = Abilities.valueOf(reward);
+            AbilityManager.addAbility(player, ability, true);
+            return AbilityManager.ownsAbility(player, ability) && AbilityManager.saveStoredAbilities();
         });
     }
 

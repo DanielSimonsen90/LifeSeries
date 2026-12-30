@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.events;
 import com.mojang.authlib.GameProfile;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
+import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.NiceLifeTriviaHandler;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaEncounter;
@@ -19,6 +20,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.T
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfileStore;
 import net.mat0u5.lifeseries.seasons.twist.EncounterQueue;
+import net.mat0u5.lifeseries.seasons.twist.PendingRewards;
 import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistSelection;
@@ -196,6 +198,7 @@ final class CustomLifeTriviaProbe {
         planNightReveal(server);
         planSessionEnd(server);
         planLatePenalty(server);
+        planInterruptedRewards(server);
         then(10, () -> {
             command(server, "time set 1000");
             check(LifeSeries.currentSession.sessionStart(), "session restarts");
@@ -339,6 +342,39 @@ final class CustomLifeTriviaProbe {
         then(260, () -> {
             checkNotCursed("TrivOne");
             despawn("TrivOne");
+        });
+    }
+
+    /** A trial queued before a disable is dropped, and a reward that cannot be granted stays pending. */
+    private static void planInterruptedRewards(MinecraftServer server) {
+        then(10, () -> {
+            command(server, "time set 1000");
+            AbilityManager.clearAbilities(player(server, "TrivOne"));
+            check(LifeSeries.currentSession.sessionStart(), "session starts for the interrupted rewards");
+        });
+        then(20, () -> {
+            visits().values().forEach(Queue::clear);
+            queue().add(id("TrivOne"), TriviaEncounter.SCHEDULED);
+        });
+        then(30, () -> answerCorrectly(server, "TrivOne"));
+        then(5, () -> apply(server, new Setup().trivia(false)));
+        then(20, () -> apply(server, new Setup()));
+        then(240, () -> {
+            check(held("TrivOne") == 0, "trial queued before a disable is dropped");
+            var player = player(server, "TrivOne");
+            var rewards = (PendingRewards) read(read(custom(), "visits"), "rewards");
+            check(rewards.add(List.of(player.getUUID()), Abilities.SPEED.name()), "reward is recorded");
+            var enabled = FinalLifeConfig.get().ABILITY_SPEED_ENABLED;
+            enabled.set(false);
+            custom().deliverPendingReward(player);
+            check(rewards.has(player.getUUID()), "reward for a disabled ability stays pending");
+            enabled.set(true);
+            custom().deliverPendingReward(player);
+            check(!rewards.has(player.getUUID()) && AbilityManager.ownsAbility(player, Abilities.SPEED),
+                    "pending reward is granted once the ability is back");
+            AbilityManager.clearAbilities(player);
+            despawn("TrivOne");
+            LifeSeries.currentSession.sessionEnd();
         });
     }
 

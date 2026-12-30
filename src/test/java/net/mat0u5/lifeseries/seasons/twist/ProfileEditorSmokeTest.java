@@ -125,7 +125,7 @@ public final class ProfileEditorSmokeTest {
             profiles.apply(() -> true, 0, draft, (previous, next) -> transition);
             check(steps.equals(List.of("rollback", "commit")), "a saved profile commits");
         } finally {
-            Files.deleteIfExists(obstacle);
+            if (Files.isDirectory(path)) Files.deleteIfExists(obstacle);
             Files.deleteIfExists(path);
             Files.deleteIfExists(directory);
         }
