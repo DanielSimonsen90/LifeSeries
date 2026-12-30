@@ -32,7 +32,7 @@ public class AbilityCommands extends CustomCommand {
 
 	@Override
 	public Component getBannedText() {
-		return Component.nullToEmpty("This command is only available in Final Life, or in Custom Life with Earned Abilities.");
+		return Component.nullToEmpty("This command requires the earned abilities twist.");
 	}
 
 	@Override

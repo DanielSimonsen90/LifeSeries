@@ -51,7 +51,8 @@ public abstract class CustomCommand extends Command {
 		if (checkBanned(source)) return true;
 		else if (Arrays.stream(twists).anyMatch(LifeSeries.currentSeason::hasTwist)) return false;
 
-		sendCommandFailure(source, Component.literal("This command requires the " + String.join(" or ", twists) + " twist to be enabled."));
+		String names = String.join(" or ", twists).replace('_', ' ');
+		sendCommandFailure(source, Component.literal("This command requires the " + names + " twist to be enabled."));
 		return true;
 	}
 
