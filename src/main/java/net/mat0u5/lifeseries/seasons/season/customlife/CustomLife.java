@@ -32,6 +32,7 @@ import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeBoogeymanManager;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeSecretSociety;
+import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
 import net.mat0u5.matlib.events.EventResult;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
@@ -168,7 +169,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
     }
 
     @Override public SeasonConfig createConfig() {
-        return new SeasonConfig(Seasons.CUSTOM_LIFE) {};
+        return new CustomLifeConfig();
     }
 
     @Override public LivesManager createLivesManager() {
@@ -374,6 +375,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         visits.load();
         InBetweenTriviaHandler.initializeItemSpawners();
         InBetweenTriviaManager.initialize();
+        NiceLifeTriviaManager.initialize();
         if (server != null) initializeProfile(server);
     }
 

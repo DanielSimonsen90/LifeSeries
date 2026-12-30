@@ -70,6 +70,7 @@ import net.mat0u5.matlib.utils.other.ActionText;
 import net.mat0u5.matlib.utils.other.TextUtils;
 import net.mat0u5.matlib.utils.other.VersionCompatibility;
 import net.mat0u5.matlib.utils.player.PermissionManager;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeEditor;
 import net.mat0u5.matlib.utils.player.ScoreboardUtils;
 import net.minecraft.network.FriendlyByteBuf;
@@ -463,7 +464,9 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
                     }catch(Exception e) {}
                 }
                 TriviaQuestionManager manager = null;
-                if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+                boolean custom = LifeSeries.isSeason(Seasons.CUSTOM_LIFE);
+
+                if (LifeSeries.isSeason(Seasons.WILD_LIFE) || custom && type.contains(":")) {
                     String[] source = type.split(":", 2);
                     String difficulty = source[0].toLowerCase(Locale.ROOT);
                     if (!List.of("easy", "normal", "hard").contains(difficulty)) return;
@@ -483,7 +486,10 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
                     if (!type.equalsIgnoreCase("normal")) return;
                     manager = NiceLifeTriviaManager.triviaQuestions;
                 }
-                else if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+                else if (custom && type.equals(CustomLifeConfig.NIGHTTIME_TRIVIA)) {
+                    manager = NiceLifeTriviaManager.triviaQuestions;
+                }
+                else if (LifeSeries.isSeason(Seasons.FINAL_LIFE) || custom && type.equals(CustomLifeConfig.IN_BETWEEN_TRIVIA)) {
                     manager = InBetweenTriviaManager.triviaQuestions;
                 }
                 if (manager == null) return;
