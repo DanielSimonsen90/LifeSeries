@@ -11,7 +11,7 @@ import java.util.function.Predicate;
 
 /** One In-Between visit that both soulmates have to finish together. */
 public final class LinkedVisit {
-    private final UUID id = UUID.randomUUID();
+    private UUID id = UUID.randomUUID();
     private final List<UUID> participants;
     private final Map<UUID, Integer> answers = new HashMap<>();
     private final Set<UUID> departed = new HashSet<>();
@@ -25,6 +25,13 @@ public final class LinkedVisit {
     /** Tells this visit apart from a later one between the same soulmates. */
     public UUID id() {
         return id;
+    }
+
+    /** Gives a visit that was saved without an id one of its own. Returns whether it was missing. */
+    public boolean assignMissingId() {
+        if (id != null) return false;
+        id = UUID.randomUUID();
+        return true;
     }
 
     public UUID owner() {

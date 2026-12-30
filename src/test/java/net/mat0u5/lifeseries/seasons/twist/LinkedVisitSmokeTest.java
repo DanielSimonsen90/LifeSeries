@@ -18,6 +18,7 @@ public final class LinkedVisitSmokeTest {
         verifyOutsiderIsIgnored();
         verifyDeparture();
         verifyVisitsAreToldApart();
+        verifyMissingIdIsAssignedOnce();
         System.out.println("Linked visit smoke test passed");
     }
 
@@ -77,6 +78,26 @@ public final class LinkedVisitSmokeTest {
         var later = new LinkedVisit(OWNER, PARTNER);
 
         check(!first.id().equals(later.id()), "a later visit of the same soulmates is another visit");
+    }
+
+    private static void verifyMissingIdIsAssignedOnce() {
+        var visit = new LinkedVisit(OWNER, PARTNER);
+        clearId(visit);
+
+        check(visit.assignMissingId() && visit.id() != null, "a visit without an id gets one");
+        var assigned = visit.id();
+        check(!visit.assignMissingId() && visit.id().equals(assigned), "an id is kept once assigned");
+    }
+
+    /** Leaves the visit as Gson loads one that was saved without an id. */
+    private static void clearId(LinkedVisit visit) {
+        try {
+            var field = LinkedVisit.class.getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(visit, null);
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     private static void check(boolean passed, String label) {

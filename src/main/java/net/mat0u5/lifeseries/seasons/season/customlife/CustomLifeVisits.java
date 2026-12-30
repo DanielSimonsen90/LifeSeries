@@ -106,6 +106,10 @@ public final class CustomLifeVisits {
         try {
             Map<UUID, Entry> saved = GSON.fromJson(Files.readString(file), new TypeToken<Map<UUID, Entry>>() {}.getType());
             if (saved != null) visits.putAll(saved);
+
+            boolean assigned = false;
+            for (Entry entry : visits.values()) assigned |= entry.visit.assignMissingId();
+            if (assigned) save();
         } catch (IOException | JsonParseException failure) {
             LifeSeries.LOGGER.error("Could not read the Custom Life visits from {}, moving them to {}.broken", file, FILE_NAME, failure);
             setAside(file);
