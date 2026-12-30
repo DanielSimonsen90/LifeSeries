@@ -314,7 +314,9 @@ final class CustomLifeEditorProbe {
         var nighttimeOff = CustomLifeProfileCodec.settingKey("trivia_bot", "nighttime");
         var disabled = CustomLifeProfileCodec.flag(false);
 
-        then(20, () -> request(ADMIN, apply(revision(), base())));
+        var enabled = CustomLifeProfileCodec.flag(true);
+
+        then(20, () -> request(ADMIN, apply(revision(), base().put(nighttimeOff, enabled))));
         then(10, () -> {
             check(review().applied(), "strategy base: " + review().lines());
             request(ADMIN, preview(revision(), base().put(nighttimeOff, disabled)));

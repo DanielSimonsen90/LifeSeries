@@ -107,10 +107,10 @@ The player commands for superpowers (`/superpower guide`, `reunion` and `lasthea
 
 ## Trivia Bot
 
-Set `ownership.trivia_bot=PERSISTENT` or `ROTATING` with either lives system. It has three strategies, all on by default. Turn one off with `setting.trivia_bot.scheduled=false`, `setting.trivia_bot.nighttime=false` or `setting.trivia_bot.in_between=false`. The third is described under [In-Between Trivia](#in-between-trivia).
+Set `ownership.trivia_bot=PERSISTENT` or `ROTATING` with either lives system. It has three strategies. Scheduled and In-Between visits are on by default, and are turned off with `setting.trivia_bot.scheduled=false` or `setting.trivia_bot.in_between=false`. Nighttime visits are off by default, and are turned on with `setting.trivia_bot.nighttime=true`. The third is described under [In-Between Trivia](#in-between-trivia).
 
 - **Scheduled** visits follow Wild Life: the same questions, rewards, curses and number of bots per player, spread over the session. A player never gets more than the configured number, also when the schedule is replanned because someone joins. None arrive in the last five minutes, and infinite sessions use a two-hour window.
-- **Nighttime** visits follow Nice Life: a bot comes to each sleeping player once enough players are in bed around midnight, with Nice Life's questions, items and snowmen. While this strategy is enabled and the session is running, sleeping does not skip the night. The night ends when the visits are over. A visit that has not happened by morning is dropped. Offline players are not waited for, and there is no Nice or Naughty vote.
+- **Nighttime** visits follow Nice Life: a bot comes to each sleeping player once enough players are in bed around midnight, with Nice Life's questions, items and snowmen. While this strategy is enabled and the session is running, the clock stops at midnight until enough players are in bed, and sleeping does not skip the night. The night ends when the visits are over. A visit is dropped if the time is moved past midnight before it happens. Offline and In-Between players are not waited for, and there is no Nice or Naughty vote.
 
 A player has one encounter at a time. A second one waits its turn and keeps its strategy. An offline player's encounter waits for them, and a dead player's is cancelled.
 

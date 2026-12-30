@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
@@ -172,8 +173,12 @@ public final class SponsorGames extends Wildcard {
         sessionTicks++;
         rememberHazards();
         if(config==null || --nextDrop>0) return;
+        List<ServerPlayer> living=PlayerUtils.getAllPlayers().stream().filter(SponsorGames::eligible).toList();
+        List<ServerPlayer> present=living.stream().filter(p -> !InBetweenManager.isInInBetween(p)).toList();
+        // A due drop is held, not skipped, while every living player is in the In-Between.
+        if(present.isEmpty() && !living.isEmpty()) return;
         schedule();
-        List<ServerPlayer> players=PlayerUtils.getAllPlayers().stream().filter(SponsorGames::eligible)
+        List<ServerPlayer> players=present.stream()
             .filter(p -> sessionTicks>=recipientReadyAt.getOrDefault(p.getUUID(),0L)).toList();
         if(players.isEmpty()) return;
         ServerPlayer p=players.get(random.nextInt(players.size()));

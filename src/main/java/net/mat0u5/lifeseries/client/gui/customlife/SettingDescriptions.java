@@ -37,7 +37,7 @@ final class SettingDescriptions {
                     "Bots visit at random times during the session."),
             Map.entry(
                     "trivia_bot.nighttime",
-                    "Bots visit sleeping players at midnight."),
+                    "Night stops at midnight until bots have visited."),
             Map.entry(
                     "trivia_bot.in_between",
                     "A bot blocks the In-Between exit on a third death."),

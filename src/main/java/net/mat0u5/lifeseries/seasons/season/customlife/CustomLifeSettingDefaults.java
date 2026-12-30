@@ -20,8 +20,8 @@ final class CustomLifeSettingDefaults {
             case "time_based_lives.time_death_boogeyman" -> whole(time.TIME_DEATH_BOOGEYMAN.get());
             case "time_based_lives.time_kill_boogeyman" -> whole(time.TIME_KILL_BOOGEYMAN.get());
             case "time_based_lives.tick_offline_players", "in_between.end_credits" -> CustomLifeProfileCodec.flag(false);
+            case "trivia_bot.nighttime" -> CustomLifeProfileCodec.flag(false);
             case "trivia_bot.scheduled",
-                 "trivia_bot.nighttime",
                  "trivia_bot.in_between",
                  "soulmate_bond.share_lives",
                  "soulmate_bond.allow_partner_pvp" -> CustomLifeProfileCodec.flag(true);

@@ -14,6 +14,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityM
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.EncounterQueue;
 import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.seasons.twist.TriviaSchedule;
@@ -61,6 +62,13 @@ final class CustomLifeTrivia implements Twist {
 
     CustomLifeTrivia(CustomLife season) {
         this.season = season;
+    }
+
+    /** Whether the profile turns the strategy on. Nighttime is opt-in, the others are opt-out. */
+    static boolean strategyEnabled(CustomLifeProfile profile, String strategy) {
+        var settings = profile.settings().getOrDefault(ID, Map.of());
+        if (settings.get(strategy) instanceof CustomLifeProfile.Flag flag) return flag.value();
+        return !CustomLifeConfig.NIGHTTIME_TRIVIA.equals(strategy);
     }
 
     @Override public String id() {
@@ -118,10 +126,15 @@ final class CustomLifeTrivia implements Twist {
                 || season.triviaBots.resolved(player);
     }
 
-    /** Offline players are not waited for. An empty server is one that has not been joined since a restart. */
+    /** Offline and In-Between players are not waited for. An empty server is one that has not been joined since a restart. */
     private boolean nightVisitsOver() {
         return !PlayerUtils.getAllPlayers().isEmpty()
-                && !queue.contains(TriviaEncounter.NIGHTTIME, player -> PlayerUtils.getPlayer(player) != null);
+                && !queue.contains(TriviaEncounter.NIGHTTIME, this::canBeVisited);
+    }
+
+    private boolean canBeVisited(UUID id) {
+        ServerPlayer player = PlayerUtils.getPlayer(id);
+        return player != null && !InBetweenManager.isInInBetween(player);
     }
 
     private void cancelDisabled(boolean scheduled, boolean nighttime) {
@@ -129,7 +142,9 @@ final class CustomLifeTrivia implements Twist {
                 .remove(strategy -> strategy == TriviaEncounter.SCHEDULED ? !scheduled : !nighttime)
                 .forEach(this::abandon);
         if (!scheduled) visits.clear();
-        if (!nighttime) nightRunning = false;
+        if (nighttime) return;
+        nightRunning = false;
+        visitedTonight = false;
     }
 
     private void releaseArriving(UUID id) {

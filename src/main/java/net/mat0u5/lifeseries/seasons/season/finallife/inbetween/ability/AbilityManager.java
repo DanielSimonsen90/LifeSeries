@@ -30,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class AbilityManager {
 	private static final AbilityGrants grants = new AbilityGrants();
@@ -111,6 +112,7 @@ public class AbilityManager {
 	public static void tick() {
 		checkDisabledAbilities();
 		PlayerUtils.getAllPlayers().forEach(SummonAbility::setToSpectatorIfWaitingSummon);
+		PlayerUtils.getAllPlayers().forEach(AbilityManager::syncTemporaryEffects);
 		for (ServerPlayer player : PlayerUtils.getAllFunctioningPlayers()) {
 			getActiveAbilities(player).forEach(Ability::tick);
 		}
@@ -192,7 +194,9 @@ public class AbilityManager {
 		PlayerReference ref = PlayerReference.of(player);
 		TaskScheduler.scheduleTask(1, () -> {
 			ServerPlayer joined = ref.get();
-			if (joined != null) getActiveAbilities(joined).forEach(Ability::onStart);
+			if (joined == null) return;
+			getActiveAbilities(joined).forEach(Ability::onStart);
+			syncTemporaryEffects(joined);
 		});
 	}
 
@@ -292,15 +296,19 @@ public class AbilityManager {
 		sendUpdatePacket(player);
 
 		Abilities ability = abilityInstance.ability();
+		TrialSource lentBy = abilityInstance.grant().owned()
+				? null
+				: abilityInstance.grant().trials().stream().findFirst().orElse(null);
+
 		if (delayedMessage) {
 			PlayerReference ref = PlayerReference.of(player);
 			TaskScheduler.schedulePriorityTask(100, () -> {
 				ServerPlayer target = ref.get();
-				if (target != null) addAbilityMessage(target, ability);
+				if (target != null) addAbilityMessage(target, ability, lentBy);
 			});
 		}
 		else {
-			addAbilityMessage(player, ability);
+			addAbilityMessage(player, ability, lentBy);
 		}
 	}
 
@@ -456,6 +464,7 @@ public class AbilityManager {
 
 	public static void refreshPlayers() {
 		PlayerUtils.getAllPlayers().forEach(AbilityManager::resetPlayerMaxHealth);
+		PlayerUtils.getAllPlayers().forEach(AbilityManager::syncTemporaryEffects);
 		sendUpdatePacket(PlayerUtils.getAllPlayers());
 		Events.updatePlayerListsNextTick = true;
 	}
@@ -481,8 +490,18 @@ public class AbilityManager {
 		removeAbilityMessage(player);
 	}
 
-	private static void addAbilityMessage(ServerPlayer player, Abilities ability) {
-		SimplePackets.ABILITY_GAIN_MESSAGE.sendToClient(ability.name(), player);
+	private static void syncTemporaryEffects(ServerPlayer player) {
+		Set<Abilities> lent = getActiveAbilities(player)
+				.stream()
+				.filter(ability -> !ability.grant().owned())
+				.map(Ability::ability)
+				.collect(Collectors.toSet());
+		TemporaryAbilityEffects.sync(player, lent);
+	}
+
+	private static void addAbilityMessage(ServerPlayer player, Abilities ability, @Nullable TrialSource lentBy) {
+		String message = lentBy == null ? ability.name() : ability.name() + ";" + lentBy.name();
+		SimplePackets.ABILITY_GAIN_MESSAGE.sendToClient(message, player);
 		ModifiableSound.FINALLIFE_ABILITY_GAIN.play(player);
 	}
 

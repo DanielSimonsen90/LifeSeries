@@ -240,12 +240,8 @@ public final class CustomLifeEditor {
     }
 
     private static boolean turnsOff(CustomLifeProfile previous, CustomLifeProfile next, String strategy) {
-        return triviaStrategy(previous, strategy) && !triviaStrategy(next, strategy);
-    }
-
-    private static boolean triviaStrategy(CustomLifeProfile profile, String strategy) {
-        var settings = profile.settings().getOrDefault(CustomLifeTrivia.ID, Map.of());
-        return !(settings.get(strategy) instanceof CustomLifeProfile.Flag flag) || flag.value();
+        return CustomLifeTrivia.strategyEnabled(previous, strategy)
+                && !CustomLifeTrivia.strategyEnabled(next, strategy);
     }
 
     private static void perform(

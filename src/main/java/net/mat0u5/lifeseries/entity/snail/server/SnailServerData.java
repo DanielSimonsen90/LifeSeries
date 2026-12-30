@@ -6,6 +6,7 @@ import net.mat0u5.lifeseries.entity.PlayerBoundEntity;
 import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.FinalLifeBoogeymanManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.PreBuiltSnailSkins;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
@@ -82,6 +83,7 @@ public class SnailServerData implements PlayerBoundEntity {
         if (player == null) return false;
         if (player.isCreative()) return false;
         if (!player.isAlive()) return false;
+        if (InBetweenManager.isInInBetween(player)) return false;
         if (getPlayerPos() == null) return false;
         if (PlayerJoinTracker.isCurrentlyJoining(player.getUUID())) return false;
         if (player.isSpectator() && !SuperpowersWildcard.hasActivatedPower(player, Superpowers.ASTRAL_PROJECTION)) return false;
@@ -128,7 +130,7 @@ public class SnailServerData implements PlayerBoundEntity {
         }
         else if (Snail.KILL_ANY_PLAYER.get()) {
             for (ServerPlayer player : PlayerUtils.getAllFunctioningPlayers()) {
-                if (player == null || player.isSpectator() || player.isCreative()) continue;
+                if (player == null || player.isSpectator() || player.isCreative() || InBetweenManager.isInInBetween(player)) continue;
                 if (snail.getBoundingBox().inflate(0.05).intersects(player.getBoundingBox())) {
                     killBoundEntity(player);
                 }
@@ -136,7 +138,7 @@ public class SnailServerData implements PlayerBoundEntity {
         }
 
         if (boundPlayer != null && boundEntity != null) {
-            if (Snail.SHOULD_DROWN_PLAYER.get() && !snail.isFromTrivia()) {
+            if (Snail.SHOULD_DROWN_PLAYER.get() && !snail.isFromTrivia() && !InBetweenManager.isInInBetween(boundPlayer)) {
                 int currentAir = snail.getAirSupply();
                 if (boundEntity.hasEffect(MobEffects.WATER_BREATHING)) {
                     currentAir = snail.getMaxAirSupply();

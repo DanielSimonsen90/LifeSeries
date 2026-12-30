@@ -40,7 +40,11 @@ import net.minecraft.world.phys.Vec3;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 //? if <= 26.3 {
 /*import static com.mojang.brigadier.arguments.StringArgumentType.getString;
@@ -49,6 +53,7 @@ import static net.minecraft.commands.arguments.StringArgument.getString;
 //?}
 
 public class WildLifeCommands extends CustomCommand {
+    private static final String SUPPRESS_ANIMATION_SUFFIX = " suppress";
 
     @Override
     public boolean isAllowed() {
@@ -622,7 +627,7 @@ public class WildLifeCommands extends CustomCommand {
                 .toList());
     }
 
-    private int setCustomLifeWildcard(CommandSourceStack source, String wildcardName, TwistOwnership mode) {
+    private int setCustomLifeWildcard(CommandSourceStack source, String wildcardName, TwistOwnership mode, boolean suppressed) {
         boolean activating = mode == TwistOwnership.PERSISTENT;
         boolean all = wildcardName.equals("*");
         List<Wildcards> targets = new ArrayList<>(activating
@@ -639,14 +644,23 @@ public class WildLifeCommands extends CustomCommand {
             return -1;
         }
 
+        if (!activating) return saveCustomLifeWildcards(source, wildcardName, targets, mode) ? 1 : -1;
+
+        runActivation(suppressed, all, () -> saveCustomLifeWildcards(source, wildcardName, targets, mode));
+        return 1;
+    }
+
+    private boolean saveCustomLifeWildcards(CommandSourceStack source, String wildcardName, List<Wildcards> targets, TwistOwnership mode) {
+        boolean all = wildcardName.equals("*");
+
         try {
             CustomLifeWildcards.setOwnership(() -> PermissionManager.isAdmin(source), targets, mode);
         } catch (IOException | IllegalArgumentException | IllegalStateException failure) {
             sendCommandFailure(source, Component.literal("Custom Life: " + failure.getMessage()));
-            return -1;
+            return false;
         }
 
-        if (activating) {
+        if (mode == TwistOwnership.PERSISTENT) {
             sendCommandFeedback(source, all
                     ? ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL.get()
                     : ModifiableText.WILDLIFE_WILDCARD_ACTIVATE.get(wildcardName));
@@ -656,7 +670,7 @@ public class WildLifeCommands extends CustomCommand {
                     ? ModifiableText.WILDLIFE_WILDCARD_DEACTIVATE_ALL.get()
                     : ModifiableText.WILDLIFE_WILDCARD_DEACTIVATE.get(wildcardName));
         }
-        return 1;
+        return true;
     }
 
     public List<String> suggestionsDeactivateWildcard() {
@@ -911,7 +925,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int deactivateWildcard(CommandSourceStack source, String wildcardName) {
-        if (usesCustomLifeWildcards()) return setCustomLifeWildcard(source, wildcardName, TwistOwnership.DISABLED);
+        if (usesCustomLifeWildcards()) return setCustomLifeWildcard(source, wildcardName, TwistOwnership.DISABLED, false);
         if (checkBanned(source)) return -1;
         if (wildcardName.equalsIgnoreCase("*")) {
             WildcardManager.onSessionEnd();
@@ -937,29 +951,27 @@ public class WildLifeCommands extends CustomCommand {
         return 1;
     }
 
-    public int activateWildcard(CommandSourceStack source, String wildcardName) {
-        if (usesCustomLifeWildcards()) return setCustomLifeWildcard(source, wildcardName, TwistOwnership.PERSISTENT);
+    public int activateWildcard(CommandSourceStack source, String input) {
+        boolean suppressed = input.toLowerCase(Locale.ROOT).endsWith(SUPPRESS_ANIMATION_SUFFIX);
+        String wildcardName = suppressed
+                ? input.substring(0, input.length() - SUPPRESS_ANIMATION_SUFFIX.length()).trim()
+                : input;
+
+        if (usesCustomLifeWildcards()) return setCustomLifeWildcard(source, wildcardName, TwistOwnership.PERSISTENT, suppressed);
         if (checkBanned(source)) return -1;
-        int delay = WildcardManager.INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
         if (wildcardName.equalsIgnoreCase("*")) {
-            List<Wildcards> inactiveWildcards = Wildcards.getInactiveWildcards();
-            for (Wildcards wildcard : inactiveWildcards) {
+            Map<Wildcards, Wildcard> targets = new EnumMap<>(Wildcards.class);
+            for (Wildcards wildcard : Wildcards.getInactiveWildcards()) {
                 if (wildcard == Wildcards.CALLBACK) continue;
                 Wildcard wildcardInstance = wildcard.getInstance();
-                if (wildcardInstance == null) continue;
-                WildcardManager.activeWildcards.put(wildcard, wildcardInstance);
+                if (wildcardInstance != null) targets.put(wildcard, wildcardInstance);
             }
 
-            if (!WildcardManager.INSTANTLY_ACTIVATE_WILDCARDS.get()) WildcardManager.showDots();
-            TaskScheduler.scheduleTask(delay, () -> {
-                for (Wildcard wildcard : WildcardManager.activeWildcards.values()) {
-                    if (wildcard.active) continue;
-                    wildcard.activate();
-                }
-                WildcardManager.showRainbowCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL_TITLE.getString());
+            runActivation(suppressed, true, () -> {
+                targets.forEach(WildcardManager.activeWildcards::putIfAbsent);
+                WildcardManager.activatePendingWildcards();
+                return true;
             });
-            LifeSeriesNetworkHandlerServer.sendUpdatePackets();
-
             sendCommandFeedback(source, ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL.get());
             return 1;
         }
@@ -977,16 +989,27 @@ public class WildLifeCommands extends CustomCommand {
             sendCommandFailure(source, ModifiableText.WILDLIFE_WILDCARD_IMPLEMENT_ERROR.get());
             return -1;
         }
-        if (WildcardManager.INSTANTLY_ACTIVATE_WILDCARDS.get()) {
-            WildcardManager.activeWildcards.put(wildcard, actualWildcard);
-        }
-        else {
-            TaskScheduler.scheduleTask(delay-1, () -> WildcardManager.activeWildcards.put(wildcard, actualWildcard));
-        }
-        WildcardManager.activateWildcards();
 
+        runActivation(suppressed, false, () -> {
+            WildcardManager.activeWildcards.putIfAbsent(wildcard, actualWildcard);
+            WildcardManager.activatePendingWildcards();
+            return true;
+        });
         sendCommandFeedback(source, ModifiableText.WILDLIFE_WILDCARD_ACTIVATE.get(wildcardName));
         return 1;
+    }
+
+    private static void runActivation(boolean suppressed, boolean all, BooleanSupplier activate) {
+        if (suppressed) {
+            activate.getAsBoolean();
+            LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+            return;
+        }
+
+        WildcardManager.playCommandActivation(activate, () -> {
+            if (all) WildcardManager.showRainbowCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL_TITLE.getString());
+            else WildcardManager.showCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_CRYPT_TITLE.get());
+        });
     }
 
     public int listWildcards(CommandSourceStack source) {

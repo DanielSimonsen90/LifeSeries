@@ -11,6 +11,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Ability;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
+import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.mat0u5.matlib.client.render.RenderUtils;
 import net.minecraft.ChatFormatting;
@@ -84,37 +85,40 @@ public class AbilitiesClient {
 		healthVisionHealths = healths;
 	}
 
-	public static void onAbilityGainMessagePacket(String abilityStr) {
+	public static void onAbilityGainMessagePacket(String message) {
 		try {
-			Abilities ability = Abilities.valueOf(abilityStr);
-			onAbilityGain(ability);
+			String[] split = message.split(";", 2);
+			Abilities ability = Abilities.valueOf(split[0]);
+			TrialSource lentBy = split.length > 1 ? TrialSource.valueOf(split[1]) : null;
+			onAbilityGain(ability, lentBy);
 		}catch(Exception ignored) {}
 	}
 
-	public static void onAbilityGain(Abilities ability) {
-		sendAbilityInfoText(ability);
+	public static void onAbilityGain(Abilities ability, @Nullable TrialSource lentBy) {
+		sendAbilityInfoText(ability, lentBy);
 	}
 
-	public static void sendAbilityInfoText(Abilities ability) {
+	public static void sendAbilityInfoText(Abilities ability, @Nullable TrialSource lentBy) {
 		Minecraft client = Minecraft.getInstance();
 		var player = client.player;
 		if (player == null) return;
 
 		MutableComponent infoText = Component.empty();
 		boolean showMoreDetailsText = true;
+		String gained = lentBy == null ? "§7You have gained " : "§7You have temporarily gained ";
 		if (ability == Abilities.RESISTANCE || ability == Abilities.FIRE_RESISTANCE || ability == Abilities.KNOCKBACK_RESISTANCE || ability == Abilities.PROJECTILE_PROTECTION || ability == Abilities.BLAST_RESISTANCE) {
-			infoText.append("§7You have gained ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
+			infoText.append(gained).append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
 		}
 		else if (ability == Abilities.GRAPPLING_CROSSBOW) {
-			infoText.append("§7You have gained the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
+			infoText.append(gained).append("the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
 		}
 		//? if > 1.20.3 {
 		else if (ability == Abilities.SMALLER) {
-			infoText.append("§7You are now ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
+			infoText.append(lentBy == null ? "§7You are now " : "§7You are temporarily ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
 		}
 		//?}
 		else if (ability == Abilities.DASH || ability == Abilities.THROW_SWORDS || ability == Abilities.THROW_AXES) {
-			infoText.append("§7You have gained the ability to ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
+			infoText.append(gained).append("the ability to ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append("§7!");
 		}
 		else if (ability == Abilities.SUMMON) {
 			showMoreDetailsText = false;
@@ -125,33 +129,34 @@ public class AbilitiesClient {
 		}
 		else if (ability == Abilities.SMOKE_SCREEN) {
 			showMoreDetailsText = false;
-			infoText.append("§7You have gained the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
+			infoText.append(gained).append("the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
 					.append(getTriggerKeyName(ability).copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)).append("§7 to throw one.");
 		}
 		else if (ability == Abilities.THROW_END_CRYSTALS) {
 			showMoreDetailsText = false;
-			infoText.append("§7You have gained the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
+			infoText.append(gained).append("the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
 					.append(getTriggerKeyName(ability).copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)).append("§7 to hold one, and again to throw it.");
 		}
 		else if (ability == Abilities.PARRY) {
 			showMoreDetailsText = false;
-			infoText.append("§7You have gained the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
+			infoText.append(gained).append("the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
 					.append(getTriggerKeyName(ability).copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)).append("§7 whilst holding a weapon to activate it.");
 		}
 		else if (ability == Abilities.SUMMON_VEXES) {
 			showMoreDetailsText = false;
-			infoText.append("§7You have gained the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
+			infoText.append(gained).append("the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
 					.append(getTriggerKeyName(ability).copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)).append("§7 to summon them.");
 		}
 		else if (ability.additionalDescription().contains("{}")) {
 			showMoreDetailsText = false;
-			infoText.append("§7You have gained the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
+			infoText.append(gained).append("the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability! Press ")
 					.append(getTriggerKeyName(ability).copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)).append("§7 to activate it.");
 		}
 		else {
-			infoText.append("§7You have gained the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability!");
+			infoText.append(gained).append("the ").append(smallCaps(ability.title()).withStyle(ability.choiceStyle())).append(" §7ability!");
 		}
 
+		if (lentBy != null) infoText.append(" §7It lasts until your next " + lentBy.trigger() + ".");
 		if (showMoreDetailsText) infoText.append(" §7Press ").append(ClientKeybinds.openAbilityScreen.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)).append("§7 for more details.");
 
 		//? if <= 1.21.11 {

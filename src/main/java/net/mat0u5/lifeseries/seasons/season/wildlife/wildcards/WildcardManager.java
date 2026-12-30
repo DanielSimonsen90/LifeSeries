@@ -32,6 +32,7 @@ import net.minecraft.world.effect.MobEffects;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
 import static net.mat0u5.lifeseries.LifeSeries.currentSession;
@@ -43,6 +44,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpow
 public class WildcardManager {
     public static final Map<Wildcards, Wildcard> activeWildcards = new ConcurrentHashMap<>();
     public static final Random rnd = new Random();
+    private static final int ACTIVATION_TICKS = 90;
     public static final ConfigRef<Double> ACTIVATE_WILDCARD_MINUTE = ConfigRef.of(() -> WildLifeConfig.get().ACTIVATE_WILDCARD_MINUTE);
     public static final ConfigRef<Boolean> INSTANTLY_ACTIVATE_WILDCARDS = ConfigRef.of(() -> WildLifeConfig.get().INSTANTLY_ACTIVATE_WILDCARDS);
 
@@ -115,23 +117,44 @@ public class WildcardManager {
             if (activeWildcards.isEmpty()) {
                 chooseRandomWildcard();
             }
-            for (Wildcard wildcard : activeWildcards.values()) {
-                if (wildcard.active) continue;
-                wildcard.activate();
-            }
+            activatePendingWildcards();
         }, () -> true);
     }
 
-    public static void playActivation(Runnable activate, java.util.function.BooleanSupplier valid) {
-        int delay = INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
-        if (!INSTANTLY_ACTIVATE_WILDCARDS.get()) showDots();
-        scheduleForSession(delay, () -> {
-            if (!valid.getAsBoolean()) return;
+    public static void activatePendingWildcards() {
+        for (Wildcard wildcard : activeWildcards.values()) {
+            if (wildcard.active) continue;
+            wildcard.activate();
+        }
+    }
+
+    public static void playActivation(Runnable activate, BooleanSupplier valid) {
+        boolean instantly = INSTANTLY_ACTIVATE_WILDCARDS.get();
+        if (!instantly) showDots();
+        scheduleActivation(instantly ? 0 : ACTIVATION_TICKS, () -> {
             activate.run();
             showCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_CRYPT_TITLE.get());
+        }, valid);
+    }
+
+    /**
+     * Plays the full animation before activating, even when wildcards are configured to activate instantly.
+     *
+     * @param activate returns whether anything was activated, which decides if the title is shown.
+     */
+    public static void playCommandActivation(BooleanSupplier activate, Runnable showTitle) {
+        showDots();
+        scheduleActivation(ACTIVATION_TICKS, () -> {
+            if (activate.getAsBoolean()) showTitle.run();
+        }, () -> true);
+    }
+
+    private static void scheduleActivation(int delay, Runnable activate, BooleanSupplier valid) {
+        scheduleForSession(delay, () -> {
+            if (valid.getAsBoolean()) activate.run();
         });
         scheduleForSession(delay+2, () -> {
-            if(valid.getAsBoolean()) LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+            if (valid.getAsBoolean()) LifeSeriesNetworkHandlerServer.sendUpdatePackets();
         });
     }
 

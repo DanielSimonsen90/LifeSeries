@@ -63,6 +63,8 @@ import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.InBetweenChoice;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
+import net.mat0u5.lifeseries.seasons.twist.SnowfallRules;
+import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -70,6 +72,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.item.Item;
 
 import java.io.IOException;
@@ -84,6 +87,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static net.mat0u5.lifeseries.LifeSeries.currentSession;
 import static net.mat0u5.matlib.MatLib.server;
 
 public final class CustomLife extends Season implements InBetweenSeason {
@@ -156,6 +160,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
     private CustomSecretTasks secretTasks;
     CustomLifeAbilities abilities;
     CustomLifeTrivia trivia;
+    private boolean midnightHeld;
     final CustomLifeTriviaBots triviaBots = new CustomLifeTriviaBots();
     CustomLifeInBetween inBetween;
     CustomLifeSuperpowers superpowers;
@@ -641,6 +646,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
     @Override public void tick(MinecraftServer server) {
         super.tick(server);
         if (NiceLife.forceSleepTicks > 0) NiceLife.forceSleepTicks--;
+        updateMidnightHold();
         WildLifeTriviaHandler.tickSliding();
         SuperpowersWildcard.onTick();
         //? if >= 1.21.2 {
@@ -658,6 +664,20 @@ public final class CustomLife extends Season implements InBetweenSeason {
         if (!abilitiesBound()) return;
         ThrownWeaponManager.onTick();
         AbilityManager.tick();
+    }
+
+    /** The clock stops at midnight while the nighttime Trivia Bot owns the night, as in Nice Life. */
+    private void updateMidnightHold() {
+        boolean hold = triviaOwnsNight() && NiceLife.isMidnight();
+        if (hold == midnightHeld) return;
+        midnightHeld = hold;
+        checkAdvanceTime();
+    }
+
+    @Override public void checkAdvanceTime() {
+        boolean advanceTime = SnowfallRules.advanceDaylight(midnightHeld, currentSession.statusStarted(),
+                ONLY_ADVANCE_TIME_IN_SESSION.get());
+        OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, advanceTime);
     }
 
     @Override public void switchOutOfSeason(Seasons changedTo) {
@@ -691,9 +711,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     boolean triviaFlag(String name) {
         var desired = currentProfile();
-        if (desired == null) return false;
-        var settings = desired.settings().getOrDefault(CustomLifeTrivia.ID, Map.of());
-        return !(settings.get(name) instanceof CustomLifeProfile.Flag flag) || flag.value();
+        return desired != null && CustomLifeTrivia.strategyEnabled(desired, name);
     }
 
     int triviaTrialPercent() {
