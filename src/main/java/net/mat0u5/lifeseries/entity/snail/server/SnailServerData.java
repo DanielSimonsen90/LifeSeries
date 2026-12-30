@@ -272,12 +272,12 @@ public class SnailServerData implements PlayerBoundEntity {
                 player.setLastHurtByMob(snail);
             }
             //? if <=1.21 {
-            /*DamageSource damageSource = new DamageSource(serverLevel.registryAccess()
-                    .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(SNAIL_DAMAGE));
+            /*DamageSource damageSource = new SnailDamageSource(serverLevel.registryAccess()
+                    .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(SNAIL_DAMAGE), snail);
             entity.hurt(damageSource, 1000);
             *///?} else {
-            DamageSource damageSource = new DamageSource(serverLevel.registryAccess()
-                    .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SNAIL_DAMAGE));
+            DamageSource damageSource = new SnailDamageSource(serverLevel.registryAccess()
+                    .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SNAIL_DAMAGE), snail);
             entity.hurtServer(serverLevel, damageSource, 1000);
             //?}
         }

@@ -489,7 +489,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
                 else if (custom && type.equals(CustomLifeConfig.NIGHTTIME_TRIVIA)) {
                     manager = NiceLifeTriviaManager.triviaQuestions;
                 }
-                else if (LifeSeries.isSeason(Seasons.FINAL_LIFE) || custom && type.equals(CustomLifeConfig.IN_BETWEEN_TRIVIA)) {
+                else if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
                     manager = InBetweenTriviaManager.triviaQuestions;
                 }
                 if (manager == null) return;

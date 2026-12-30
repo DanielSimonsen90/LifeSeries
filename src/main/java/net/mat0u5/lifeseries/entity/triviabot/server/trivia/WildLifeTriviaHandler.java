@@ -41,6 +41,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
@@ -91,6 +92,7 @@ public class WildLifeTriviaHandler extends TriviaHandler {
         super(bot);
     }
 
+    private static final String REWARD_TABLE = "trivia_reward_loottable_";
     public static ItemSpawner itemSpawner;
     private static final java.util.Map<String,ItemSpawner> tierSpawners=new java.util.HashMap<>();
     public int snailTransformation = 0;
@@ -259,14 +261,9 @@ public class WildLifeTriviaHandler extends TriviaHandler {
 
     public void answeredCorrect() {
         super.answeredCorrect();
-        List<String> rewardTiers = new ArrayList<>();
         ServerPlayer boundPlayer=bot.serverData.getBoundPlayer();
         if(boundPlayer!=null) {
-            int highest=Math.max(1,Math.min(3,difficulty));
-            int guaranteed=highest==1?3:1+boundPlayer.getRandom().nextInt(2);
-            for(int i=0;i<guaranteed;i++) rewardTiers.add(rewardTier(highest));
-            while(rewardTiers.size()<3) rewardTiers.add(rewardTier(1+boundPlayer.getRandom().nextInt(highest-1)));
-            Collections.shuffle(rewardTiers);
+            List<String> rewardTiers = rollRewardTiers(boundPlayer.getRandom(), difficulty);
             int[] delays={145,170,198};
             for(int i=0;i<3;i++) {
                 String tier=rewardTiers.get(i);
@@ -475,9 +472,9 @@ public class WildLifeTriviaHandler extends TriviaHandler {
 
     private void spawnItemForPlayer(String tier) {
         if (bot.level().isClientSide()) return;
-        if (itemSpawner == null) return;
-        if (bot.serverData.getBoundPlayer() == null) return;
-        Vec3 playerPos = bot.serverData.getBoundPlayer().position();
+        ServerPlayer player = bot.serverData.getBoundPlayer();
+        if (player == null) return;
+        Vec3 playerPos = player.position();
         Vec3 pos = bot.position().add(0,1,0);
         Vec3 relativeTargetPos = new Vec3(
                 playerPos.x() - pos.x(),
@@ -489,26 +486,38 @@ public class WildLifeTriviaHandler extends TriviaHandler {
             vector = relativeTargetPos.normalize().scale(0.3).add(0,0.1,0);
         }
 
-        List<ItemStack> lootTableItems = ItemSpawner.getRandomItemsFromLootTable(server, (ServerLevel) bot.level(), bot.serverData.getBoundPlayer(), IdentifierHelper.of("lifeseriesdynamic", "trivia_reward_loottable_"+tier), false);
-        if (!lootTableItems.isEmpty()) {
-            for (ItemStack item : lootTableItems) {
-                spawnReward(item,pos,vector);
-            }
-        }
-        else {
-            ItemSpawner fallback=tierSpawners.get(tier);
-            ItemStack randomItem = fallback==null?null:fallback.getRandomItem();
-            if(randomItem==null) return;
-            spawnReward(randomItem,pos,vector);
-        }
+        dropReward(new RewardDrop((ServerLevel) bot.level(), pos, vector, player), REWARD_TABLE, tier);
     }
 
-    private void spawnReward(ItemStack item,Vec3 pos,Vec3 vector) {
-        ServerPlayer player=bot.serverData.getBoundPlayer();
-        if(player==null) return;
-        ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel)bot.level(),pos,item,player,vector);
+    /** The tiers of the three drops for a right answer of the given difficulty. */
+    public static List<String> rollRewardTiers(RandomSource random, int difficulty) {
+        int highest = Math.max(1, Math.min(3, difficulty));
+        int guaranteed = highest == 1 ? 3 : 1 + random.nextInt(2);
+        List<String> tiers = new ArrayList<>();
+        for (int i = 0; i < guaranteed; i++) tiers.add(rewardTier(highest));
+        while (tiers.size() < 3) tiers.add(rewardTier(1 + random.nextInt(highest - 1)));
+        Collections.shuffle(tiers);
+        return tiers;
+    }
+
+    /** Drops one reward from the tier's loot table, or from the built-in items when that table gives nothing. */
+    public static void dropReward(RewardDrop drop, String tablePrefix, String tier) {
+        if (itemSpawner == null) return;
+        List<ItemStack> lootTableItems = ItemSpawner.getRandomItemsFromLootTable(server, drop.level(), drop.recipient(), IdentifierHelper.of("lifeseriesdynamic", tablePrefix + tier), false);
+        if (!lootTableItems.isEmpty()) {
+            lootTableItems.forEach(item -> spawnReward(drop, item));
+            return;
+        }
+
+        ItemSpawner fallback = tierSpawners.get(tier);
+        ItemStack randomItem = fallback == null ? null : fallback.getRandomItem();
+        if (randomItem != null) spawnReward(drop, randomItem);
+    }
+
+    private static void spawnReward(RewardDrop drop, ItemStack item) {
+        ItemStackUtils.spawnItemForPlayerWithVelocity(drop.level(), drop.position(), item, drop.recipient(), drop.velocity());
         //? if >= 1.21 {
-        if(item.is(Items.MACE)) ItemStackUtils.spawnItemForPlayerWithVelocity((ServerLevel)bot.level(),pos,new ItemStack(Items.WIND_CHARGE,16),player,vector);
+        if (item.is(Items.MACE)) ItemStackUtils.spawnItemForPlayerWithVelocity(drop.level(), drop.position(), new ItemStack(Items.WIND_CHARGE, 16), drop.recipient(), drop.velocity());
         //?}
     }
     private static String rewardTier(int difficulty) { return difficulty>=3?"hard":difficulty==2?"normal":"easy"; }

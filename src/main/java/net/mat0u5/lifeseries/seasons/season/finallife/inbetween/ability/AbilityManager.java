@@ -442,7 +442,7 @@ public class AbilityManager {
 				.forEach(AbilityManager::saveCooldowns);
 	}
 
-	private static boolean equipCapReached(ServerPlayer player) {
+	public static boolean equipCapReached(ServerPlayer player) {
 		if (!(LifeSeries.currentSeason instanceof CustomLife custom)) return false;
 		int cap = custom.abilityEquipCap();
 		return cap > 0 && getEquippedAbilities(getOwner(player)).size() >= cap;

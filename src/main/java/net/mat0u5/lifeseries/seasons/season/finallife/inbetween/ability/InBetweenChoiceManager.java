@@ -126,7 +126,7 @@ public class InBetweenChoiceManager {
 		InBetweenSeason season = InBetweenManager.season();
 		boolean shared = season != null && season.sharesVisit(inBetween.playerUUID);
 		List<ServerPlayer> soulmates = shared ? season.agreeingSoulmates(inBetween.playerUUID) : null;
-		boolean blocked = InBetweenTriviaManager.blocksExit(inBetween) || shared && soulmates == null;
+		boolean blocked = InBetweenTriviaManager.blocksExit(inBetween, player) || shared && soulmates == null;
 		int inside = blocked ? -1 : getChoiceInside(shared ? soulmates : List.of(player));
 		if (inside < 0) {
 			if (choosing >= 0) InBetweenManager.onChoiceLeft(player);

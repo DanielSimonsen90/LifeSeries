@@ -52,6 +52,16 @@ public interface InBetweenSeason {
         return InBetweenManager.ENABLED.get() && InBetweenTriviaManager.TRIVIA_ENABLED.get();
     }
 
+    /** Whether this visit offers a Trivia Bot, on any death number, in place of new abilities. */
+    default boolean replacesChoicesWithTrivia(ServerPlayer player) {
+        return false;
+    }
+
+    /** Whether the Trivia Bot asks Wild Life's Easy questions and rewards a right answer with Hard loot. */
+    default boolean usesWildLifeTrivia() {
+        return false;
+    }
+
     /** The answer to mark, or empty while the soulmates of a shared visit have not agreed. */
     default OptionalInt agreeOnAnswer(UUID player, int answer) {
         return OptionalInt.of(answer);

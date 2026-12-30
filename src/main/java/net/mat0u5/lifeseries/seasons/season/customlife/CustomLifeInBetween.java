@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
 import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaHandler;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
@@ -26,6 +27,7 @@ final class CustomLifeInBetween implements Twist {
         season.inBetween = this;
         createScoreboards();
         InBetweenTriviaHandler.initializeItemSpawners();
+        WildLifeTriviaHandler.initializeItemSpawner();
         InBetweenTriviaManager.initialize();
         activation.own(() -> season.inBetween = null);
     }

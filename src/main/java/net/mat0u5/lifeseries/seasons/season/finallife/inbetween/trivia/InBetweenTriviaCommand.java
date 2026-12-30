@@ -78,7 +78,7 @@ public class InBetweenTriviaCommand extends CustomCommand {
 
     public List<TriviaQuestion> getTriviaQuestions() {
         List<TriviaQuestion> result = new ArrayList<>();
-        TriviaQuestionManager manager = InBetweenTriviaManager.triviaQuestions;
+        TriviaQuestionManager manager = InBetweenTriviaManager.questionPool();
         if (manager != null) {
             try {
                 result.addAll(manager.getTriviaQuestions());

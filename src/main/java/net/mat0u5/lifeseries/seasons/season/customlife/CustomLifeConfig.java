@@ -26,7 +26,6 @@ import java.util.Set;
  */
 public final class CustomLifeConfig extends SeasonConfig {
     public static final String NIGHTTIME_TRIVIA = "nighttime";
-    public static final String IN_BETWEEN_TRIVIA = "inbetween";
     public static final String NIGHTTIME_QUESTIONS_GROUP = "season.trivia.nighttime_questions";
 
     private final ConfigurableValue<TriviaGuiType> nighttimeGuiType = ConfigurableValue

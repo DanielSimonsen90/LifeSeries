@@ -17,6 +17,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +33,7 @@ import net.minecraft.client.gui.GuiPipeline;
 
 public class AbilityChargesClient {
 	private static final List<Abilities> CHARGE_ABILITIES = List.of(Abilities.AIR_JUMP, Abilities.DASH);
+	private static final long NANOS_PER_TICK = 50_000_000L;
 	private static final int HOTBAR_ICON_SIZE = 16;
 	private static final int HOTBAR_ICON_BOTTOM = 37; // above experience number
 	private static final Identifier RAVAGER_MINING_TEXTURE = IdentifierHelper.lifeseries("textures/gui/ability_charges/ride_ravager/mining_charge.png");
@@ -48,9 +51,8 @@ public class AbilityChargesClient {
 		private int currentCharges = ChargeAbility.MAX_CHARGES;
 		private int totalTicks = 8 * 20; // Replaced by the server's value
 		private boolean isBeingUsed;
-		//All times are in nanos
-		private long rechargeStart = -1;
-		private long rechargeEnd = -1;
+		private boolean individual;
+		private final List<Long> rechargeStarts = new ArrayList<>(); // Nanos, oldest first
 
 		private Charges(Abilities ability) {
 			boolean isHotbarAbility = ability.isHotbarAbility();
@@ -66,31 +68,38 @@ public class AbilityChargesClient {
 			}
 		}
 
-		private void set(int currentCharges, int rechargedTicks, int totalTicks, boolean isBeingUsed) {
+		private void set(int currentCharges, List<Integer> rechargedTicks, int totalTicks, boolean isBeingUsed) {
 			this.currentCharges = currentCharges;
 			this.totalTicks = totalTicks;
 			this.isBeingUsed = isBeingUsed;
-			if (currentCharges >= maxCharges || totalTicks <= 0 || isBeingUsed) {
-				rechargeStart = -1;
-				rechargeEnd = -1;
-				return;
-			}
+			rechargeStarts.clear();
+
+			if (currentCharges >= maxCharges || totalTicks <= 0 || isBeingUsed) return;
 			long now = System.nanoTime();
-			rechargeStart = now - rechargedTicks * 50_000_000L;
-			rechargeEnd = now + (totalTicks - rechargedTicks) * 50_000_000L;
+			rechargedTicks.forEach(ticks -> rechargeStarts.add(now - ticks * NANOS_PER_TICK));
+		}
+
+		private void use() {
+			currentCharges--;
+
+			if (!individual) rechargeStarts.clear();
+			if (totalTicks > 0) rechargeStarts.add(System.nanoTime());
 		}
 
 		private void update() {
-			if (currentCharges < maxCharges && rechargeEnd >= 0 && System.nanoTime() >= rechargeEnd) {
-				set(maxCharges, 0, totalTicks, false);
+			long duration = totalTicks * NANOS_PER_TICK;
+
+			while (!rechargeStarts.isEmpty() && System.nanoTime() - rechargeStarts.get(0) >= duration) {
+				rechargeStarts.remove(0);
+				currentCharges = individual ? Math.min(currentCharges + 1, maxCharges) : maxCharges;
 			}
 		}
 
-		private int rechargeLevel() {
-			if (rechargeEnd < 0) {
-				return isBeingUsed ? 0 : levels;
-			}
-			float progress = (float) (System.nanoTime() - rechargeStart) / (rechargeEnd - rechargeStart);
+		// Queue position 0 is the charge that returns next
+		private int rechargeLevel(int queuePosition) {
+			if (rechargeStarts.isEmpty()) return isBeingUsed ? 0 : levels;
+			long start = rechargeStarts.get(Math.min(queuePosition, rechargeStarts.size() - 1));
+			float progress = (float) (System.nanoTime() - start) / (totalTicks * NANOS_PER_TICK);
 			return OtherUtils.clamp((int) (progress * levels), 0, levels - 1);
 		}
 	}
@@ -118,7 +127,12 @@ public class AbilityChargesClient {
 		try {
 			Charges abilityCharges = get(Abilities.valueOf(payload.get(0)));
 			if (payload.size() > 5) abilityCharges.maxCharges = Integer.parseInt(payload.get(5));
-			abilityCharges.set(Integer.parseInt(payload.get(1)), Integer.parseInt(payload.get(2)), Integer.parseInt(payload.get(3)), Boolean.parseBoolean(payload.get(4)));
+			if (payload.size() > 6) abilityCharges.individual = Boolean.parseBoolean(payload.get(6));
+			List<Integer> rechargedTicks = Arrays
+					.stream(payload.get(2).split(","))
+					.map(Integer::parseInt)
+					.toList();
+			abilityCharges.set(Integer.parseInt(payload.get(1)), rechargedTicks, Integer.parseInt(payload.get(3)), Boolean.parseBoolean(payload.get(4)));
 		} catch (Exception ignored) {}
 	}
 
@@ -135,8 +149,7 @@ public class AbilityChargesClient {
 
 	public static boolean tryUse(Abilities ability, Player player) {
 		if (!hasCharge(ability) || (ChargeAbility.usesFood(ability) && !ChargeAbility.hasEnoughFood(player))) return false;
-		Charges abilityCharges = get(ability);
-		abilityCharges.set(abilityCharges.currentCharges - 1, 0, abilityCharges.totalTicks, false);
+		get(ability).use();
 		return true;
 	}
 
@@ -167,7 +180,7 @@ public class AbilityChargesClient {
 			if (!hasAbility(ability)) continue;
 			Charges abilityCharges = get(ability);
 			abilityCharges.update();
-			int level = abilityCharges.currentCharges >= abilityCharges.maxCharges ? abilityCharges.levels : abilityCharges.rechargeLevel();
+			int level = abilityCharges.currentCharges >= abilityCharges.maxCharges ? abilityCharges.levels : abilityCharges.rechargeLevel(0);
 			if (ability == Abilities.RIDE_RAVAGER && ravagerMining) {
 				drawIcon(graphics, RAVAGER_MINING_TEXTURE, x, y, 20, HOTBAR_ICON_SIZE);
 			}
@@ -192,9 +205,9 @@ public class AbilityChargesClient {
 	private static void drawCharges(GuiGraphicsExtractor graphics, Abilities ability, int x, int y, int size, int spacing) {
 		Charges abilityCharges = get(ability);
 		abilityCharges.update();
-		int rechargeLevel = abilityCharges.rechargeLevel();
+		int emptyCharges = abilityCharges.maxCharges - abilityCharges.currentCharges;
 		for (int i = 0; i < abilityCharges.maxCharges; i++) {
-			int level = i >= abilityCharges.maxCharges - abilityCharges.currentCharges ? abilityCharges.levels : rechargeLevel;
+			int level = i >= emptyCharges ? abilityCharges.levels : abilityCharges.rechargeLevel(emptyCharges - 1 - i);
 			drawIcon(graphics, abilityCharges.textures[level], x, y + i * spacing, size, size);
 		}
 	}

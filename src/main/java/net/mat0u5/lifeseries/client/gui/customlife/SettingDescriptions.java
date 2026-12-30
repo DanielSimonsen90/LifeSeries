@@ -40,7 +40,7 @@ final class SettingDescriptions {
                     "Night stops at midnight until bots have visited."),
             Map.entry(
                     "trivia_bot.in_between",
-                    "A bot blocks the In-Between exit on a third death."),
+                    "A bot blocks the In-Between exit on a third death, or at the ability limit."),
             Map.entry(
                     "trivia_bot.trial_percent",
                     "Chance that a right answer lends a random ability. Needs Earned Abilities."),
@@ -49,7 +49,7 @@ final class SettingDescriptions {
                     "Chance that a completed task lends a random ability. Needs Earned Abilities."),
             Map.entry(
                     "earned_abilities.equip_cap",
-                    "Most abilities a player can have equipped. 0 means no limit."),
+                    "Most abilities a player can have equipped, 0 for no limit. At the limit, the In-Between gives a Trivia Bot instead of an ability."),
             Map.entry(
                     "in_between.end_credits",
                     "Show credits to eliminated players."),

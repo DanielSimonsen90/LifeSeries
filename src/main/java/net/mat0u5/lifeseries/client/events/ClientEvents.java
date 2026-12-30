@@ -12,6 +12,7 @@ import net.mat0u5.lifeseries.client.features.abilities.InvisibilityClient;
 import net.mat0u5.lifeseries.client.features.abilities.TridentClient;
 import net.mat0u5.lifeseries.client.features.abilities.SummonClient;
 import net.mat0u5.lifeseries.client.features.abilities.ThrowEndCrystalsClient;
+import net.mat0u5.lifeseries.client.compatibilities.ShaderCompatibility;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenChoicesClient;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenCreditsClient;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenEffectsClient;
@@ -113,6 +114,7 @@ public class ClientEvents {
         InBetweenTransition.stopTransition();
         InBetweenMemoryCache.clear();
         InBetweenCreditsClient.clear();
+        ShaderCompatibility.restore();
         ClientSeasonChanger.restoreLocalSeasonConfig();
         if (LifeSeries.modDisabled()) return;
     }
@@ -152,6 +154,7 @@ public class ClientEvents {
                 player.noPhysics = true;
             }
             ClientTaskScheduler.onClientTick();
+            ShaderCompatibility.tick(player);
             if (LifeSeries.modFullyDisabled()) return;
             Minecraft client = Minecraft.getInstance();
 

@@ -1,24 +1,31 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.template;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.registries.EffectRegistry;
+import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Ability;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
+import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public abstract class ChargeAbility extends Ability {
 	public static final int MAX_CHARGES = 3;
+	public static final ConfigRef<Boolean> INDIVIDUAL_COOLDOWNS = ConfigRef.of(() -> FinalLifeConfig.get().ABILITY_INDIVIDUAL_CHARGE_COOLDOWNS);
 
 	//Uses 6 saturation if available, else only 3 hunger
 	private static final float SATURATION_COST = 6;
@@ -29,7 +36,8 @@ public abstract class ChargeAbility extends Ability {
 	private final Supplier<Integer> rechargeDuration; // Ticks to full refill
 	private final int maxCharges;
 	private int currentCharges;
-	protected int rechargeTicks;
+	protected int rechargeTicks; // The oldest spent charge
+	private final List<Integer> queuedRechargeTicks = new ArrayList<>(); // Later spent charges, only for individual cooldowns
 	private boolean wasInUse;
 
 	public ChargeAbility(Abilities ability, Supplier<Integer> rechargeDuration) {
@@ -48,6 +56,9 @@ public abstract class ChargeAbility extends Ability {
 		if (currentCharges >= maxCharges) return;
 		json.addProperty("charges", currentCharges);
 		json.addProperty("recharge_ticks", rechargeTicks);
+		JsonArray queued = new JsonArray();
+		queuedRechargeTicks.forEach(queued::add);
+		json.add("queued_recharge_ticks", queued);
 	}
 
 	@Override
@@ -55,6 +66,12 @@ public abstract class ChargeAbility extends Ability {
 		if (!json.has("charges")) return;
 		currentCharges = Math.max(0, Math.min(json.get("charges").getAsInt(), maxCharges));
 		rechargeTicks = json.get("recharge_ticks").getAsInt();
+		queuedRechargeTicks.clear();
+
+		if (!json.has("queued_recharge_ticks")) return;
+		json
+				.getAsJsonArray("queued_recharge_ticks")
+				.forEach(ticks -> queuedRechargeTicks.add(ticks.getAsInt()));
 	}
 
 	// Charges dont refill when in use
@@ -82,13 +99,37 @@ public abstract class ChargeAbility extends Ability {
 		}
 		if (currentCharges >= maxCharges || inUse) return;
 		rechargeTicks++;
+		queuedRechargeTicks.replaceAll(ticks -> ticks + 1);
 		if (rechargeTicks < rechargeDuration.get()) return;
-		// Charges finished
-		currentCharges = maxCharges;
-		rechargeTicks = 0;
+		finishRecharge();
+
 		if (player != null) {
 			sendChargesPacket(player);
 		}
+	}
+
+	private void finishRecharge() {
+		if (!rechargesIndividually()) {
+			currentCharges = maxCharges;
+			rechargeTicks = 0;
+			queuedRechargeTicks.clear();
+			return;
+		}
+		currentCharges++;
+		rechargeTicks = queuedRechargeTicks.isEmpty() ? 0 : queuedRechargeTicks.remove(0);
+	}
+
+	private boolean rechargesIndividually() {
+		return maxCharges > 1 && INDIVIDUAL_COOLDOWNS.get();
+	}
+
+	private void startRecharge() {
+		if (rechargesIndividually() && currentCharges < maxCharges) {
+			queuedRechargeTicks.add(0);
+			return;
+		}
+		rechargeTicks = 0;
+		queuedRechargeTicks.clear();
 	}
 
 	public boolean isOnCooldown() {
@@ -110,8 +151,8 @@ public abstract class ChargeAbility extends Ability {
 
 	protected boolean useCharge(ServerPlayer player) {
 		if (!canUseCharge(player)) return false;
+		startRecharge();
 		currentCharges--;
-		rechargeTicks = 0;
 		if (usesFood(ability())) useFood(player);
 		sendChargesPacket(player);
 		AbilityManager.saveCooldowns(this);
@@ -156,6 +197,20 @@ public abstract class ChargeAbility extends Ability {
 	}
 
 	public void sendChargesPacket(ServerPlayer player) {
-		SimplePackets.ABILITY_CHARGES.sendToClient(List.of(ability().name(), String.valueOf(currentCharges), String.valueOf(rechargeTicks), String.valueOf(rechargeDuration.get()), String.valueOf(isInUse()), String.valueOf(maxCharges)), player);
+		boolean individual = rechargesIndividually();
+		Stream<Integer> timers = individual
+				? Stream.concat(Stream.of(rechargeTicks), queuedRechargeTicks.stream())
+				: Stream.of(rechargeTicks);
+		List<String> payload = List.of(
+				ability().name(),
+				String.valueOf(currentCharges),
+				timers
+						.map(String::valueOf)
+						.collect(Collectors.joining(",")),
+				String.valueOf(rechargeDuration.get()),
+				String.valueOf(isInUse()),
+				String.valueOf(maxCharges),
+				String.valueOf(individual));
+		SimplePackets.ABILITY_CHARGES.sendToClient(payload, player);
 	}
 }

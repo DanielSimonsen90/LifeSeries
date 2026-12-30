@@ -55,6 +55,7 @@ import java.util.Optional;
 
 public class DynamicDatapackManager {
     private static final String CONFIG_TABLE_TRIVIA = "./config/lifeseries/wildlife/trivia_reward_loottable_"+DatapackManager.getMinecraftVersion()+".json";
+    private static final String CONFIG_TABLE_CUSTOMLIFE_TRIVIA = "./config/lifeseries/customlife/trivia_reward_loottable_"+DatapackManager.getMinecraftVersion()+".json";
     private static final String CONFIG_TABLE_NICELIFE_TRIVIA = "./config/lifeseries/nicelife/trivia_reward_loottable_"+DatapackManager.getMinecraftVersion()+".json";
     private static final String CONFIG_TABLE_FINALLIFE_TRIVIA1 = "./config/lifeseries/finallife/trivia_reward_loottable_drop1_"+DatapackManager.getMinecraftVersion()+".json";
     private static final String CONFIG_TABLE_FINALLIFE_TRIVIA2 = "./config/lifeseries/finallife/trivia_reward_loottable_drop2_"+DatapackManager.getMinecraftVersion()+".json";
@@ -79,6 +80,7 @@ public class DynamicDatapackManager {
     //?}
     private static final String DATAPACK_MCMETA = DATAPACK_MAIN+"/pack.mcmeta";
     private static final String DATAPACK_TABLE_TRIVIA = DATAPACK_LOOTTABLE+"/trivia_reward_loottable.json";
+    private static final String DATAPACK_TABLE_CUSTOMLIFE_TRIVIA = DATAPACK_LOOTTABLE+"/customlife_trivia_reward_loottable.json";
     private static final String DATAPACK_TABLE_NICELIFE_TRIVIA = DATAPACK_LOOTTABLE+"/nicelife_trivia_reward_loottable.json";
     private static final String DATAPACK_TABLE_FINALLIFE_TRIVIA1 = DATAPACK_LOOTTABLE+"/finallife_trivia_reward_loottable_drop1.json";
     private static final String DATAPACK_TABLE_FINALLIFE_TRIVIA2 = DATAPACK_LOOTTABLE+"/finallife_trivia_reward_loottable_drop2.json";
@@ -112,6 +114,11 @@ public class DynamicDatapackManager {
         if (shouldCopyLootTableToConfig(configTrivia)) {
             handler.copyBundledSingleFile(LOCAL_TABLE_TRIVIA, configTrivia.toPath());
         }
+        // Starts as Wild Life's table, edits included
+        File configCustomLifeTrivia = new File(CONFIG_TABLE_CUSTOMLIFE_TRIVIA);
+        if (shouldCopyLootTableToConfig(configCustomLifeTrivia)) {
+            copyToConfig(configTrivia.toPath(), configCustomLifeTrivia.toPath());
+        }
         File configNiceLifeTrivia = new File(CONFIG_TABLE_NICELIFE_TRIVIA);
         if (shouldCopyLootTableToConfig(configNiceLifeTrivia)) {
             handler.copyBundledSingleFile(LOCAL_TABLE_NICELIFE_TRIVIA, configNiceLifeTrivia.toPath());
@@ -138,6 +145,7 @@ public class DynamicDatapackManager {
         lootTableErrors.clear();
         try {
             copyTable(server, configTrivia, datapackFolder.resolve(DATAPACK_TABLE_TRIVIA), LOCAL_TABLE_TRIVIA);
+            copyTable(server, configCustomLifeTrivia, datapackFolder.resolve(DATAPACK_TABLE_CUSTOMLIFE_TRIVIA), LOCAL_TABLE_TRIVIA);
             copyTable(server, configNiceLifeTrivia, datapackFolder.resolve(DATAPACK_TABLE_NICELIFE_TRIVIA), LOCAL_TABLE_NICELIFE_TRIVIA);
             copyTable(server, configFinalLifeTrivia1, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA1), LOCAL_TABLE_FINALLIFE_TRIVIA1);
             copyTable(server, configFinalLifeTrivia2, datapackFolder.resolve(DATAPACK_TABLE_FINALLIFE_TRIVIA2), LOCAL_TABLE_FINALLIFE_TRIVIA2);
@@ -145,14 +153,26 @@ public class DynamicDatapackManager {
             copyTable(server, configTask, datapackFolder.resolve(DATAPACK_TABLE_TASK), LOCAL_TABLE_TASK);
             copyTable(server, configTaskHard, datapackFolder.resolve(DATAPACK_TABLE_TASK_HARD), null);
             copyTable(server, configTaskRed, datapackFolder.resolve(DATAPACK_TABLE_TASK_RED), null);
-            writeTriviaTiers(datapackFolder.resolve(DATAPACK_TABLE_TRIVIA), datapackFolder);
+            writeTriviaTiers(datapackFolder.resolve(DATAPACK_TABLE_TRIVIA));
+            writeTriviaTiers(datapackFolder.resolve(DATAPACK_TABLE_CUSTOMLIFE_TRIVIA));
         } catch (Exception e) {
             e.printStackTrace();
             LifeSeries.LOGGER.error("Error copying loot tables: {}", e.getMessage());
         }
     }
 
-    private static void writeTriviaTiers(Path source, Path datapackFolder) throws java.io.IOException {
+    private static void copyToConfig(Path source, Path config) {
+        try {
+            Files.createDirectories(config.getParent());
+            Files.copy(source, config, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            LifeSeries.LOGGER.error("Error creating loot table {}: {}", config, e.getMessage());
+        }
+    }
+
+    /** Splits the table into one file per tier beside it, named after the source with the tier appended. */
+    private static void writeTriviaTiers(Path source) throws java.io.IOException {
+        String name = source.getFileName().toString().replace(".json", "");
         var original=com.google.gson.JsonParser.parseString(Files.readString(source)).getAsJsonObject();
         var gson=new com.google.gson.GsonBuilder().setPrettyPrinting().create();
         for(String tier:java.util.List.of("easy","normal","hard")) {
@@ -166,7 +186,7 @@ public class DynamicDatapackManager {
                 }
             }
             for(int i=pools.size()-1;i>=0;i--) if(pools.get(i).getAsJsonObject().getAsJsonArray("entries").isEmpty()) pools.remove(i);
-            Files.writeString(datapackFolder.resolve(DATAPACK_LOOTTABLE+"/trivia_reward_loottable_"+tier+".json"),gson.toJson(table));
+            Files.writeString(source.resolveSibling(name+"_"+tier+".json"),gson.toJson(table));
         }
     }
 

@@ -1082,6 +1082,24 @@ public final class CustomLife extends Season implements InBetweenSeason {
         return available && triviaFlag("in_between");
     }
 
+    /** A shared visit keeps its abilities while either soulmate still has room for one. */
+    @Override public boolean replacesChoicesWithTrivia(ServerPlayer player) {
+        if (!usesInBetweenTrivia()) return false;
+        var entry = visits.find(player.getUUID());
+        if (entry == null) return AbilityManager.equipCapReached(player);
+        return entry
+                .visit()
+                .participants()
+                .stream()
+                .map(PlayerUtils::getPlayer)
+                .filter(Objects::nonNull)
+                .allMatch(AbilityManager::equipCapReached);
+    }
+
+    @Override public boolean usesWildLifeTrivia() {
+        return true;
+    }
+
     @Override public OptionalInt agreeOnAnswer(UUID player, int answer) {
         var entry = visits.find(player);
         if (entry == null) return OptionalInt.of(answer);

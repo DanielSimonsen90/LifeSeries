@@ -2,7 +2,9 @@ package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia;
 
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
+import net.mat0u5.lifeseries.entity.triviabot.server.trivia.RewardDrop;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaHandler;
+import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestion;
@@ -46,6 +48,14 @@ public class InBetweenTriviaHandler extends TriviaHandler {
 	public static final int LANDED_LIGHTS = 30;
 	public static final int LANDED_FADE = 10;
 	public static final int LANDED_WAIT = 15;
+	private static final int[] REWARD_DELAYS = {
+			74,
+			99,
+			129
+	};
+	private static final int HARD = 3;
+	private static final String CUSTOM_REWARD_TABLE = "customlife_trivia_reward_loottable_";
+	private boolean lootPending = false;
 	private long ticks = 0;
 	private int landedTicks = -1;
 	public static ItemSpawner itemSpawner1;
@@ -206,11 +216,7 @@ public class InBetweenTriviaHandler extends TriviaHandler {
 	public void answeredCorrect() {
 		super.answeredCorrect();
 		triggerForSoulmates(DatapackIntegration.EVENT_TRIVIA_SUCCEED);
-		TaskScheduler.scheduleTask(74, () -> spawnItemForPlayer(1));
-		TaskScheduler.scheduleTask(99, () -> spawnItemForPlayer(2));
-		TaskScheduler.scheduleTask(129, () -> {
-			spawnItemForPlayer(3);
-		});
+		scheduleRewards();
 		ModifiableSound.FINALLIFE_TRIVIA_CORRECT.playWithSource(PlayerUtils.getAllPlayers(), bot, SoundSource.NEUTRAL, 1f, 1);
 	}
 
@@ -218,6 +224,50 @@ public class InBetweenTriviaHandler extends TriviaHandler {
 		super.answeredIncorrect();
 		triggerForSoulmates(DatapackIntegration.EVENT_TRIVIA_FAIL);
 		ModifiableSound.FINALLIFE_TRIVIA_INCORRECT.playWithSource(PlayerUtils.getAllPlayers(), bot, SoundSource.NEUTRAL, 1f, 1);
+	}
+
+	public boolean isLootPending() {
+		return lootPending;
+	}
+
+	private void scheduleRewards() {
+		List<String> hardTiers = InBetweenTriviaManager.usesWildLifeTrivia()
+				? WildLifeTriviaHandler.rollRewardTiers(bot.getRandom(), HARD)
+				: null;
+		lootPending = true;
+
+		for (int i = 0; i < REWARD_DELAYS.length; i++) {
+			int drop = i;
+			TaskScheduler.scheduleTask(REWARD_DELAYS[drop], () -> {
+				if (hardTiers == null) spawnItemForPlayer(drop + 1);
+				else spawnHardReward(hardTiers.get(drop));
+				if (drop == REWARD_DELAYS.length - 1) lootPending = false;
+			});
+		}
+	}
+
+	private void spawnHardReward(String tier) {
+		if (bot.level().isClientSide()) return;
+		Vec3 pos = rewardPos();
+		answerers().forEach(player -> WildLifeTriviaHandler.dropReward(
+				new RewardDrop((ServerLevel) bot.level(), pos, rewardVelocity(player, pos), player),
+				CUSTOM_REWARD_TABLE,
+				tier));
+	}
+
+	private Vec3 rewardPos() {
+		return bot.position().add(0,0.7,0);
+	}
+
+	private static Vec3 rewardVelocity(ServerPlayer recipient, Vec3 from) {
+		Vec3 playerPos = recipient.position();
+		Vec3 relativeTargetPos = new Vec3(
+				playerPos.x() - from.x(),
+				0,
+				playerPos.z() - from.z()
+		);
+		if (relativeTargetPos.lengthSqr() <= 0.0001) return Vec3.ZERO;
+		return relativeTargetPos.normalize().scale(0.04).add(0,0.33,0);
 	}
 
 	public void spawnItemForPlayer(int index) {
@@ -229,17 +279,8 @@ public class InBetweenTriviaHandler extends TriviaHandler {
 		if (index == 1 && itemSpawner1 == null) return;
 		if (index == 2 && itemSpawner2 == null) return;
 		if (index == 3 && itemSpawner3 == null) return;
-		Vec3 playerPos = recipient.position();
-		Vec3 pos = bot.position().add(0,0.7,0);
-		Vec3 relativeTargetPos = new Vec3(
-				playerPos.x() - pos.x(),
-				0,
-				playerPos.z() - pos.z()
-		);
-		Vec3 vector = Vec3.ZERO;
-		if (relativeTargetPos.lengthSqr() > 0.0001) {
-			vector = relativeTargetPos.normalize().scale(0.04).add(0,0.33,0);
-		}
+		Vec3 pos = rewardPos();
+		Vec3 vector = rewardVelocity(recipient, pos);
 
 		List<ItemStack> lootTableItems = ItemSpawner.getRandomItemsFromLootTable(server, (ServerLevel) bot.level(), recipient, IdentifierHelper.of("lifeseriesdynamic", "finallife_trivia_reward_loottable_drop"+index), false);
 		if (!lootTableItems.isEmpty()) {

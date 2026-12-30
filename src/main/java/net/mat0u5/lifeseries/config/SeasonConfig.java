@@ -378,13 +378,6 @@ public class SeasonConfig extends DefaultConfigValues {
                     CustomLifeConfig.NIGHTTIME_TRIVIA,
                     CustomLifeConfig.NIGHTTIME_QUESTIONS_GROUP);
         }
-        if (InBetweenTriviaManager.triviaQuestions != null) {
-            addTriviaEntries(
-                    result,
-                    InBetweenTriviaManager.triviaQuestions,
-                    CustomLifeConfig.IN_BETWEEN_TRIVIA,
-                    "season.inbetween.trivia.questions");
-        }
     }
 
     private void addTriviaEntries(List<DynamicEntry> result, TriviaQuestionManager manager, String type, String group) {

@@ -25,6 +25,7 @@ public class InBetweenInstance {
 	public final int inBetweenSlot;
 	public final UUID playerUUID;
 	public final int deathNumber;
+	public final boolean triviaReplacesChoices;
 	public int triviaTicks = -1; // Time since trivia intro
 	@Nullable
 	public Vec3 triviaPos = null; // Picked once the lights turn on
@@ -42,8 +43,10 @@ public class InBetweenInstance {
 
 
 	private InBetweenInstance(int inBetweenSlot, UUID owner, ServerPlayer player, ServerLevel level, int deathNumber, List<InBetweenChoice> choices, List<Slice> slices) {
+		InBetweenSeason season = InBetweenManager.season();
+		this.triviaReplacesChoices = deathNumber != FINAL_DEATH && season != null && season.replacesChoicesWithTrivia(player);
 		this.particleManager = new InBetweenParticles(this);
-		this.choiceManager = new InBetweenChoiceManager(this, choices);
+		this.choiceManager = new InBetweenChoiceManager(this, triviaReplacesChoices ? List.of() : choices);
 		this.windowManager = new InBetweenWindowManager(player, deathNumber);
 		this.soundManager = new InBetweenSounds(this);
 		this.inBetweenBuilder = new InBetweenBuilder(this, slices, inBetweenSlot, level);
@@ -70,7 +73,7 @@ public class InBetweenInstance {
 	}
 
 	public boolean hasTrivia() {
-		return InBetweenTriviaManager.hasTrivia(deathNumber);
+		return triviaReplacesChoices || InBetweenTriviaManager.hasTrivia(deathNumber);
 	}
 
 	public boolean isFinalDeath() {
