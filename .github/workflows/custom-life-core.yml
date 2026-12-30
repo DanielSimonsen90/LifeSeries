@@ -8,8 +8,7 @@ on:
       - '.github/workflows/custom-life-core.yml'
   push:
     branches:
-      - 'refactor/custom-life-phase3'
-      - 'feature/custom-life'
+      - 'main'
     paths:
       - 'src/main/java/net/mat0u5/lifeseries/seasons/twist/**'
       - 'src/test/java/net/mat0u5/lifeseries/seasons/twist/**'

@@ -149,7 +149,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
         CommonRegistryEvents.PACKET_PAYLOADS.register(() -> PAYLOADS);
         ServerNetworkEvents.RECEIVE_CUSTOM_PACKET.register(LifeSeriesNetworkHandlerServer::onCustomPayload);
         ServerNetworkEvents.PRE_LOGIN_MATLIB_PACKET.register((handler, uuid, username, understood, modIds) -> {
-            if (!wasPreLoginHandshakeSuccessful(uuid) && currentSeason.getSeason().requiresClient() && !PRE_LOGIN_OVERRIDE_KICK) {
+            if (!wasPreLoginHandshakeSuccessful(uuid) && currentSeason.requiresClient() && !PRE_LOGIN_OVERRIDE_KICK) {
                 handler.disconnect(getDisconnectClientText());
             }
         });
@@ -714,7 +714,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
 
     public static void tryKickFailedHandshake(ServerPlayer player) {
         if (server == null) return;
-        if (!currentSeason.getSeason().requiresClient()) return;
+        if (!currentSeason.requiresClient()) return;
         if (wasHandshakeSuccessful(player)) return;
         //? if <= 1.20.5 {
         /*player.connection.disconnect(getDisconnectClientText());

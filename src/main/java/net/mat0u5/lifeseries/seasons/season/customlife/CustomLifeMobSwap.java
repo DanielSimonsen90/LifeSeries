@@ -8,6 +8,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.MobSwap;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
+import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.world.entity.Entity;
@@ -121,7 +122,7 @@ public final class CustomLifeMobSwap implements Twist {
     }
 
     private double progress(long now) {
-        return Math.clamp((double) (now - started) / Math.max(1L, sessionLength() - started), 0.0, 1.0);
+        return OtherUtils.clamp((double) (now - started) / Math.max(1L, sessionLength() - started), 0.0, 1.0);
     }
 
     int animalCapacity() {

@@ -51,6 +51,11 @@ neoForge {
 	sourceSets["main"].resources.srcDir("${rootDir}/versions/datagen/${stonecutter.current.version.split("-")[0]}/src/main/generated")
 }
 
+// CLARIFICATION: src/test holds main() smoke tests run by custom-life-core.yml, so Gradle discovers none
+tasks.withType<Test>().configureEach {
+	failOnNoDiscoveredTests = false
+}
+
 repositories {
 	mavenLocal()
 	mavenCentral()

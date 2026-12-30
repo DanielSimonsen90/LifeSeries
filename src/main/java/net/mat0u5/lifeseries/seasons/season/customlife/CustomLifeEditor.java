@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.season.customlife;
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
+import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.secretlife.CustomSecretTasks;
@@ -50,9 +51,13 @@ public final class CustomLifeEditor {
             long revision,
             CustomLifeProfile desired) throws IOException {
         CustomLife.validateBindings(desired);
-        return LifeSeries.currentSeason instanceof CustomLife custom
-                ? profiles.apply(canApply, revision, desired, (previous, next) -> custom.applyLive(next))
-                : profiles.saveDesired(canApply, revision, desired);
+        if (!(LifeSeries.currentSeason instanceof CustomLife custom)) {
+            return profiles.saveDesired(canApply, revision, desired);
+        }
+
+        var saved = profiles.apply(canApply, revision, desired, (previous, next) -> custom.applyLive(next));
+        PlayerUtils.getAllPlayers().forEach(LifeSeriesNetworkHandlerServer::tryKickFailedHandshake);
+        return saved;
     }
 
     public static void chooseObjective(

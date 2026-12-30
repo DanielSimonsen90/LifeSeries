@@ -18,6 +18,7 @@ import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistSelection;
 import net.mat0u5.lifeseries.seasons.util.SeasonChanger;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
+import net.mat0u5.matlib.network.MatLibNetworkHandlerCommon;
 import net.mat0u5.matlib.utils.world.LevelUtils;
 import net.minecraft.network.Connection;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -460,7 +461,6 @@ final class CustomLifeInBetweenProbe {
 
     private void planFinalLife() {
         then(20, () -> {
-            markModInstalled("PairOne", "PairTwo");
             check(SeasonChanger.changeSeasonTo(Seasons.FINAL_LIFE), "switch to Final Life");
             seasonSwitched = true;
             LifeSeries.seasonConfig.SESSION_START_COUNTDOWN.set(false);
@@ -484,17 +484,6 @@ final class CustomLifeInBetweenProbe {
             check(!inside("PairOne") && !inside("PairTwo"), "the Final Life summoner picks alone and both leave");
             check(has("PairOne", picked) && !has("PairTwo", picked), "only the summoner gets the Final Life ability");
         });
-    }
-
-    /** Final Life kicks clients that never completed the mod's handshake, which headless clients cannot. */
-    @SuppressWarnings("unchecked")
-    private static void markModInstalled(String... names) throws Exception {
-        var field = Class
-                .forName("net.mat0u5.matlib.network.MatLibNetworkHandlerServer")
-                .getDeclaredField("preLoginHandshakes");
-        field.setAccessible(true);
-        var handshakes = (Map<UUID, List<String>>) field.get(null);
-        for (String name : names) handshakes.put(id(name), List.of(LifeSeries.MOD_ID));
     }
 
     private void join(String name) {
@@ -710,6 +699,22 @@ final class CustomLifeInBetweenProbe {
         clients.remove(name).disconnect(Component.literal("Probe"));
     }
 
+    /** A client with the mod answers MatLib's login query with its installed mods. Without the mod it answers nothing. */
+    private static ServerboundCustomQueryAnswerPacket loginAnswer(ClientboundCustomQueryPacket query, boolean modded) {
+        if (!modded || !query.payload().id().toString().equals("matlib:preloginpacket")) {
+            return new ServerboundCustomQueryAnswerPacket(query.transactionId(), null);
+        }
+
+        var installed = MatLibNetworkHandlerCommon.getHandshakePayload();
+        return new ServerboundCustomQueryAnswerPacket(query.transactionId(), buffer -> {
+            buffer.writeBoolean(true);
+            for (var values : List.of(installed.modIds(), installed.modVersions(), installed.modReadableNames())) {
+                buffer.writeInt(values.size());
+                values.forEach(buffer::writeUtf);
+            }
+        });
+    }
+
     private void connect(String name) {
         var address = new InetSocketAddress("127.0.0.1", server.getPort());
         Connection connection = Connection.connectToServer(address, EventLoopGroupHolder.remote(false), null);
@@ -718,7 +723,7 @@ final class CustomLifeInBetweenProbe {
                 listener(ClientLoginPacketListener.class, (method, packet) -> {
                     if (method.equals("handleCustomQuery")) {
                         var query = (ClientboundCustomQueryPacket) packet;
-                        connection.send(new ServerboundCustomQueryAnswerPacket(query.transactionId(), null));
+                        connection.send(loginAnswer(query, true));
                     }
                     if (method.equals("handleEnableOptions")) {
                         connection.send(ServerboundOptionsAppliedPacket.INSTANCE);
