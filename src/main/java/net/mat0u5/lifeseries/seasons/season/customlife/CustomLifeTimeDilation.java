@@ -4,6 +4,7 @@ import net.mat0u5.lifeseries.seasons.twist.SessionClock;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
 import net.mat0u5.lifeseries.seasons.twist.WorldSpeedCurve;
+import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.lifeseries.utils.world.WorldTickRate;
 
 /** Owns the base world rate for this activation and advances on active session ticks. */
@@ -36,7 +37,7 @@ final class CustomLifeTimeDilation implements Twist {
 
     private void updateRate() {
         nextUpdate = clock.elapsedTicks() + 20;
-        float progress = Math.clamp((float) (clock.elapsedTicks() - startedAt) / CURVE_TICKS, 0, 1);
+        float progress = OtherUtils.clamp((float) (clock.elapsedTicks() - startedAt) / CURVE_TICKS, 0, 1);
         WorldTickRate.set(WorldSpeedCurve.rateAt(progress, 10, 20, 30));
     }
 

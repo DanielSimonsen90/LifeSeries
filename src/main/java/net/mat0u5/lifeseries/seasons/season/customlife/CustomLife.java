@@ -64,6 +64,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.item.Item;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -116,6 +117,11 @@ public final class CustomLife extends Season implements InBetweenSeason {
             COUNT_LIVES,
             TIME_LIVES,
             CallbackRotation.ID);
+    private static final Set<String> CLIENT_TWISTS = Set.of(
+            CustomLifeAbilities.ID,
+            CustomLifeSuperpowers.ID,
+            CustomLifeTrivia.ID,
+            CustomLifeSnails.ID);
     private static final long DEFAULT_ROTATION_TICKS = 5 * 60 * 20L;
     private static final int DEFAULT_TRIAL_PERCENT = 10;
 
@@ -145,6 +151,16 @@ public final class CustomLife extends Season implements InBetweenSeason {
     private final CustomLifeVisits visits = new CustomLifeVisits();
 
     @Override public Seasons getSeason() { return Seasons.CUSTOM_LIFE; }
+
+    /** Keys, question screens and custom mobs have no fallback for a player without the mod. */
+    @Override public boolean requiresClient() {
+        CustomLifeProfile desired = currentProfile();
+        if (desired == null) return false;
+
+        var selection = desired.selection();
+        return !Collections.disjoint(selection.persistent(), CLIENT_TWISTS)
+                || desired.rotation().enabled() && !Collections.disjoint(selection.rotating(), CLIENT_TWISTS);
+    }
 
     @Override public SeasonConfig createConfig() {
         return new SeasonConfig(Seasons.CUSTOM_LIFE) {};
@@ -1083,10 +1099,16 @@ public final class CustomLife extends Season implements InBetweenSeason {
         requireLiveApplicable(candidate);
         if (!sessionRunning()) {
             LivesManager previousLives = livesManager;
+            CustomLifeProfile cached = profile;
             var saved = currentProfile();
+            // CLARIFICATION: a failed start leaves its profile cached, which would outlive this edit
+            profile = null;
             selectLives(candidate);
             releaseDisabledVisits(saved, candidate);
-            return () -> useLivesManager(previousLives);
+            return () -> {
+                useLivesManager(previousLives);
+                profile = cached;
+            };
         }
         var previous = profile;
         var replaced = currentProfile();

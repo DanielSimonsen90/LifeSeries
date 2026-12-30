@@ -87,7 +87,8 @@ final class CustomLifeWinter implements Twist {
     }
 
     private static int interval() {
-        return (int) Math.clamp(20L * NiceLifeConfig.get().SNOW_LAYER_INCREMENT_DELAY.get(), 1, Integer.MAX_VALUE);
+        long ticks = 20L * NiceLifeConfig.get().SNOW_LAYER_INCREMENT_DELAY.get();
+        return (int) Math.max(1, Math.min(ticks, Integer.MAX_VALUE));
     }
 
     @Override public String saveState() { return GSON.toJson(new State(startedAt, previous)); }

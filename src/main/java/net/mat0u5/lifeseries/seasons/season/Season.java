@@ -889,6 +889,10 @@ public abstract class Season {
         OtherUtils.executeCommand("recipe give @a lifeseries:magma_cream_recipe");
     }
 
+    public boolean requiresClient() {
+        return getSeason().requiresClient();
+    }
+
     public void onPlayerJoin(ServerPlayer player) {
         PlayerUtils.resetAttributesOnPlayerJoin(player);
         reloadPlayerTeam(player);

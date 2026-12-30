@@ -18,6 +18,7 @@ import net.mat0u5.lifeseries.seasons.twist.EditorTwist;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.util.SeasonChanger;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
+import net.mat0u5.matlib.network.MatLibNetworkHandlerCommon;
 import net.mat0u5.matlib.network.packets.StringListPayload;
 import net.minecraft.network.Connection;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -54,13 +55,16 @@ import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Sends the executor GUI's packets from headless clients and checks what the server answers and changes. */
@@ -70,11 +74,13 @@ final class CustomLifeEditorProbe {
     private static final String REQUEST = "CUSTOM_LIFE_EDITOR_REQUEST";
     private static final String ADMIN = "EditorAdmin";
     private static final String GUEST = "EditorGuest";
+    private static final String UNMODDED = "NoMod";
 
     private final MinecraftServer server;
     private final Map<String, Connection> clients = new HashMap<>();
     private final Map<String, Map<String, List<String>>> received = new HashMap<>();
     private final Deque<Step> steps = new ArrayDeque<>();
+    private final Set<String> refused = new HashSet<>();
 
     private CustomLifeEditorProbe(MinecraftServer server) {
         this.server = server;
@@ -96,6 +102,7 @@ final class CustomLifeEditorProbe {
         probe.planActions();
         probe.planStrategies();
         probe.planPreset();
+        probe.planClientRequirement();
         probe.runNext();
     }
 
@@ -343,9 +350,90 @@ final class CustomLifeEditorProbe {
             check(review().applied() && saved().equals(base().profile()), "the profile is saved: " + review().lines());
             check(LifeSeries.currentSeason.getSeason() == Seasons.LIMITED_LIFE, "the preset keeps running");
             passed("apply under a preset only saves");
+        });
+    }
+
+    private void planClientRequirement() {
+        then(20, () -> {
+            SeasonChanger.initializeSeason(Seasons.CUSTOM_LIFE);
+            LifeSeries.currentSeason.initialize();
+            received.clear();
+        });
+        applied("lives only", livesOnly());
+
+        join(UNMODDED + "Lives");
+        then(1, () -> {
+            passed("a lives-only game is open to players without the mod");
+            request(ADMIN, apply(revision() - 1, livesOnly().with("earned_abilities", TwistOwnership.PERSISTENT)));
+        });
+        then(10, () -> {
+            check(!review().applied(), "stale apply is refused: " + review().lines());
+            check(player(UNMODDED + "Lives") != null, "a refused apply disconnects nobody");
+            passed("a refused apply disconnects nobody");
+        });
+
+        for (String twist : List.of("earned_abilities", "superpowers", "trivia_bot", "snails")) {
+            String joined = UNMODDED + "In" + twist.charAt(0) + twist.charAt(1);
+            String rejected = UNMODDED + "Out" + twist.charAt(0) + twist.charAt(1);
+
+            applied("lives only before " + twist, livesOnly());
+            join(joined);
+            applied(twist, livesOnly().with(twist, TwistOwnership.PERSISTENT));
+            then(1, () -> {
+                check(player(joined) == null, "applying " + twist + " disconnects a player without the mod");
+                check(player(ADMIN) != null && player(GUEST) != null, "players with the mod stay for " + twist);
+            });
+            joinRefused(rejected);
+            then(1, () -> passed(twist + " needs the client mod"));
+        }
+
+        applied("lives only before a running session", livesOnly());
+        join(UNMODDED + "Midway");
+        then(1, () -> check(LifeSeries.currentSession.sessionStart(), "session starts"));
+        applied("superpowers mid-session", livesOnly().with("superpowers", TwistOwnership.PERSISTENT));
+        then(1, () -> {
+            check(player(UNMODDED + "Midway") == null, "a mid-session change disconnects a player without the mod");
+            LifeSeries.currentSession.sessionEnd();
+            passed("a mid-session change disconnects players without the mod");
+        });
+
+        var tasks = livesOnly().with("secret_tasks", TwistOwnership.PERSISTENT);
+        applied("tasks without keeper locations", tasks);
+        join(UNMODDED + "Failed");
+        then(1, () -> check(!LifeSeries.currentSession.sessionStart(), "session start fails"));
+        applied("superpowers after a failed start", tasks.with("superpowers", TwistOwnership.PERSISTENT));
+        then(1, () -> check(player(UNMODDED + "Failed") == null, "a change after a failed start disconnects"));
+        joinRefused(UNMODDED + "Retry");
+        then(1, () -> passed("a failed start does not hide a later client twist"));
+
+        var idle = livesOnly().with("snails", TwistOwnership.ROTATING);
+        applied("idle rotation", idle);
+        join(UNMODDED + "Idle");
+        applied("active rotation", idle.put(CustomLifeProfileCodec.ROTATION_ENABLED, Boolean.toString(true)));
+        then(1, () -> check(player(UNMODDED + "Idle") == null, "turning rotation on disconnects a player without the mod"));
+        joinRefused(UNMODDED + "Rotating");
+        then(1, () -> {
+            passed("a rotating client twist needs the mod only while rotation is on");
             System.out.println("CUSTOM_LIFE_EDITOR_PASS");
             stop();
         });
+    }
+
+    private void applied(String label, Draft draft) {
+        then(20, () -> request(ADMIN, apply(revision(), draft)));
+        then(10, () -> check(review().applied(), label + " applies: " + review().lines()));
+    }
+
+    private void joinRefused(String name) {
+        then(1, () -> connect(name));
+        then(60, () -> check(refused.contains(name) && player(name) == null, "login is refused: " + name));
+    }
+
+    private static Draft livesOnly() {
+        return base()
+                .without("earned_abilities")
+                .without("in_between")
+                .without("trivia_bot");
     }
 
     private static Draft base() {
@@ -531,6 +619,26 @@ final class CustomLifeEditorProbe {
         if (!passed) throw new AssertionError(label);
     }
 
+    private static UUID offlineId(String name) {
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A client with the mod answers MatLib's login query with its installed mods. Without the mod it answers nothing. */
+    private static ServerboundCustomQueryAnswerPacket loginAnswer(ClientboundCustomQueryPacket query, boolean modded) {
+        if (!modded || !query.payload().id().toString().equals("matlib:preloginpacket")) {
+            return new ServerboundCustomQueryAnswerPacket(query.transactionId(), null);
+        }
+
+        var installed = MatLibNetworkHandlerCommon.getHandshakePayload();
+        return new ServerboundCustomQueryAnswerPacket(query.transactionId(), buffer -> {
+            buffer.writeBoolean(true);
+            for (var values : List.of(installed.modIds(), installed.modVersions(), installed.modReadableNames())) {
+                buffer.writeInt(values.size());
+                values.forEach(buffer::writeUtf);
+            }
+        });
+    }
+
     private void connect(String name) {
         var address = new InetSocketAddress("127.0.0.1", server.getPort());
         Connection connection = Connection.connectToServer(address, EventLoopGroupHolder.remote(false), null);
@@ -538,15 +646,16 @@ final class CustomLifeEditorProbe {
         connection.initiateServerboundPlayConnection(ServerConnectionDetails.plain(address),
                 listener(ClientLoginPacketListener.class, (method, packet) -> {
                     switch (method) {
-                        case "handleCustomQuery" -> connection.send(new ServerboundCustomQueryAnswerPacket(
-                                ((ClientboundCustomQueryPacket) packet).transactionId(), null));
+                        case "handleCustomQuery" -> connection.send(
+                                loginAnswer((ClientboundCustomQueryPacket) packet, !name.startsWith(UNMODDED)));
                         case "handleCompression" -> connection.setupCompression(
                                 ((ClientboundSetupCompressionPacket) packet).compressionThreshold(), false);
                         case "handleLoginFinished" -> configure(name, connection);
+                        case "handleDisconnect" -> server.execute(() -> refused.add(name));
                         default -> { }
                     }
                 }));
-        connection.send(new ServerboundHelloPacket(name, UUID.randomUUID()));
+        connection.send(new ServerboundHelloPacket(name, offlineId(name)));
     }
 
     private void configure(String name, Connection connection) {
