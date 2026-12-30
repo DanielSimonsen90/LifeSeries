@@ -10,6 +10,7 @@ import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaEncounter;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.WildLifeTriviaHandler;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTriviaBots;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeVisits;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaManager;
@@ -24,6 +25,7 @@ import net.mat0u5.lifeseries.seasons.twist.PendingRewards;
 import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistSelection;
+import net.mat0u5.lifeseries.seasons.twist.VisitReward;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.other.Time;
@@ -345,7 +347,10 @@ final class CustomLifeTriviaProbe {
         });
     }
 
-    /** A trial queued before a disable is dropped, and a reward that cannot be granted stays pending. */
+    /**
+     * A trial queued before a disable is dropped, a reward that cannot be granted stays pending,
+     * and replaying it closes only the visit that produced it.
+     */
     private static void planInterruptedRewards(MinecraftServer server) {
         then(10, () -> {
             command(server, "time set 1000");
@@ -373,9 +378,51 @@ final class CustomLifeTriviaProbe {
             check(!rewards.has(player.getUUID()) && AbilityManager.ownsAbility(player, Abilities.SPEED),
                     "pending reward is granted once the ability is back");
             AbilityManager.clearAbilities(player);
+            checkReplayClosesOnlyItsVisit(player);
+            despawn("TrivOne");
+        });
+        then(20, () -> {
+            visits().values().forEach(Queue::clear);
+            queue().add(id("TrivOne"), TriviaEncounter.SCHEDULED);
+        });
+        then(30, () -> answerCorrectly(server, "TrivOne"));
+        then(5, () -> {
+            apply(server, new Setup().trivia(false));
+            apply(server, new Setup());
+        });
+        then(240, () -> {
+            check(held("TrivOne") == 0, "trial queued before a disable in the same tick is dropped");
             despawn("TrivOne");
             LifeSeries.currentSession.sessionEnd();
         });
+    }
+
+    private static void checkReplayClosesOnlyItsVisit(ServerPlayer player) throws Exception {
+        var visits = (CustomLifeVisits) read(custom(), "visits");
+        var rewards = (PendingRewards) read(visits, "rewards");
+        UUID id = player.getUUID();
+        String earlier = new VisitReward(openVisit(visits, id), Abilities.SPEED.name()).encode();
+        check(rewards.add(List.of(id), earlier), "reward of the earlier visit is recorded");
+        custom().deliverPendingReward(player);
+        check(visits.find(id).visit().closed(), "replaying a reward closes its own visit");
+
+        AbilityManager.clearAbilities(player);
+        check(rewards.add(List.of(id), earlier), "earlier reward is recorded again");
+        openVisit(visits, id);
+        custom().deliverPendingReward(player);
+        check(!visits.find(id).visit().closed(), "replaying an earlier reward leaves a later visit open");
+        check(AbilityManager.ownsAbility(player, Abilities.SPEED), "earlier reward is still granted");
+
+        AbilityManager.clearAbilities(player);
+        custom().onVisitLeft(id);
+        custom().onVisitLeft(id("TrivTwo"));
+    }
+
+    private static UUID openVisit(CustomLifeVisits visits, UUID owner) throws Exception {
+        var open = CustomLifeVisits.class.getDeclaredMethod("open", UUID.class, UUID.class);
+        open.setAccessible(true);
+        open.invoke(visits, owner, id("TrivTwo"));
+        return visits.find(owner).visit().id();
     }
 
     private static int wrongAnswer(TriviaBot bot) {

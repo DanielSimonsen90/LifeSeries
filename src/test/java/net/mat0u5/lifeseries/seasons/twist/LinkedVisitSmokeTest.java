@@ -17,6 +17,7 @@ public final class LinkedVisitSmokeTest {
         verifyClosedVisitResolvesNothing();
         verifyOutsiderIsIgnored();
         verifyDeparture();
+        verifyVisitsAreToldApart();
         System.out.println("Linked visit smoke test passed");
     }
 
@@ -69,6 +70,13 @@ public final class LinkedVisitSmokeTest {
         check(!visit.depart(OWNER), "the visit waits for the other soulmate");
         check(visit.departed(OWNER) && !visit.departed(PARTNER), "only the one who left has departed");
         check(visit.depart(PARTNER), "nobody is left");
+    }
+
+    private static void verifyVisitsAreToldApart() {
+        var first = new LinkedVisit(OWNER, PARTNER);
+        var later = new LinkedVisit(OWNER, PARTNER);
+
+        check(!first.id().equals(later.id()), "a later visit of the same soulmates is another visit");
     }
 
     private static void check(boolean passed, String label) {

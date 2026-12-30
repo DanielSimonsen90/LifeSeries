@@ -51,6 +51,7 @@ import net.mat0u5.lifeseries.seasons.twist.CallbackRotation;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
+import net.mat0u5.lifeseries.seasons.twist.VisitReward;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
 import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.InBetweenChoice;
@@ -680,8 +681,11 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     boolean abilitiesConfigured() {
         var desired = currentProfile();
-        return desired != null
-                && desired.selection().ownership().get(CustomLifeAbilities.ID) == TwistOwnership.PERSISTENT;
+        return desired != null && hasAbilities(desired);
+    }
+
+    private static boolean hasAbilities(CustomLifeProfile desired) {
+        return desired.selection().ownership().get(CustomLifeAbilities.ID) == TwistOwnership.PERSISTENT;
     }
 
     public void rollSecretTaskTrial(ServerPlayer player) {
@@ -701,6 +705,12 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     private static Runnable endDisabledTrials(CustomLifeProfile desired) {
         return AbilityManager.retainTrialSources(trialSources(desired));
+    }
+
+    /** Drops the queued Trivia trials right away when the profile stops offering them, even if it soon does again. */
+    private Runnable dropDisabledQueuedTrials(CustomLifeProfile desired) {
+        boolean offered = hasAbilities(desired) && trialSources(desired).contains(TrialSource.TRIVIA_BOT);
+        return offered ? () -> {} : triviaBots.dropQueuedTrials();
     }
 
     /** Whether a trial from this source may still be handed out. */
@@ -984,7 +994,11 @@ public final class CustomLife extends Season implements InBetweenSeason {
                     .stream()
                     .map(ServerPlayer::getUUID)
                     .toList();
-            if (!visits.rewards().add(participants, choice.ability().ability().name())) {
+            var entry = visits.find(driver);
+            var reward = new VisitReward(
+                    entry == null ? null : entry.visit().id(),
+                    choice.ability().ability().name());
+            if (!visits.rewards().add(participants, reward.encode())) {
                 LifeSeries.LOGGER.error("Could not save the shared visit reward, so the visit stays open");
                 return false;
             }
@@ -995,10 +1009,10 @@ public final class CustomLife extends Season implements InBetweenSeason {
     }
 
     @Override public void deliverPendingReward(ServerPlayer player) {
-        if (!visits.rewards().has(player.getUUID())) return;
-        closeVisit(player.getUUID());
-        visits.rewards().deliver(player.getUUID(), reward -> {
-            Abilities ability = Abilities.valueOf(reward);
+        visits.rewards().deliver(player.getUUID(), encoded -> {
+            var pending = VisitReward.decode(encoded);
+            visits.close(pending.visit());
+            Abilities ability = Abilities.valueOf(pending.reward());
             AbilityManager.addAbility(player, ability, true);
             return AbilityManager.ownsAbility(player, ability) && AbilityManager.saveStoredAbilities();
         });
@@ -1142,8 +1156,10 @@ public final class CustomLife extends Season implements InBetweenSeason {
             // CLARIFICATION: a failed start leaves its profile cached, which would outlive this edit
             profile = null;
             selectLives(candidate);
+            Runnable restoreQueuedTrials = dropDisabledQueuedTrials(candidate);
             return transition(
                     () -> {
+                        restoreQueuedTrials.run();
                         useLivesManager(previousLives);
                         profile = cached;
                     },
@@ -1154,9 +1170,11 @@ public final class CustomLife extends Season implements InBetweenSeason {
         Runnable rollback = rotation.apply(effectiveProfile(candidate), rotationLimit(candidate));
         profile = candidate;
         Runnable restoreTrials = endDisabledTrials(candidate);
+        Runnable restoreQueuedTrials = dropDisabledQueuedTrials(candidate);
         return transition(
                 () -> {
                     rollback.run();
+                    restoreQueuedTrials.run();
                     restoreTrials.run();
                     profile = previous;
                 },

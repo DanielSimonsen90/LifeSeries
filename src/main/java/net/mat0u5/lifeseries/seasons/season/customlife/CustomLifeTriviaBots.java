@@ -111,6 +111,13 @@ public final class CustomLifeTriviaBots {
         activation++;
     }
 
+    /** Drops the trials queued so far, and returns what brings them back. */
+    Runnable dropQueuedTrials() {
+        int previous = activation;
+        activation++;
+        return () -> activation = previous;
+    }
+
     void sessionStarted(int chance) {
         sessionEnded = false;
         trialPercent = chance;

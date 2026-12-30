@@ -65,6 +65,21 @@ public final class CustomLifeVisits {
         return List.copyOf(visits.values());
     }
 
+    /** Closes that very visit, if it is still around. Later visits of the same players stay open. */
+    void close(UUID visit) {
+        if (visit == null) return;
+        visits
+                .values()
+                .stream()
+                .map(Entry::visit)
+                .filter(candidate -> visit.equals(candidate.id()) && !candidate.closed())
+                .findFirst()
+                .ifPresent(candidate -> {
+                    candidate.close();
+                    save();
+                });
+    }
+
     void open(UUID owner, UUID partner) {
         visits.put(owner, new Entry(new LinkedVisit(owner, partner)));
         save();

@@ -19,6 +19,7 @@ public final class PendingRewardsSmokeTest {
         try {
             verifyRecoveryBeforeAndBetweenGrants(directory.resolve("rewards.properties"));
             verifyUnsavableRewardIsRefused(directory);
+            verifyRewardKeepsItsVisit(directory.resolve("visit-rewards.properties"));
         } finally {
             try (var files = Files.walk(directory)) {
                 files
@@ -58,6 +59,16 @@ public final class PendingRewardsSmokeTest {
 
         check(!rewards.add(List.of(OWNER, PARTNER), REWARD), "an unsaved reward is refused");
         check(!rewards.has(OWNER) && !rewards.has(PARTNER), "a refused reward is forgotten");
+    }
+
+    private static void verifyRewardKeepsItsVisit(Path path) throws IOException {
+        var reward = new VisitReward(new UUID(0, 3), REWARD);
+        check(load(path).add(List.of(OWNER), reward.encode()), "the reward is saved");
+
+        var restored = new ArrayList<VisitReward>();
+        load(path).deliver(OWNER, encoded -> restored.add(VisitReward.decode(encoded)));
+        check(restored.equals(List.of(reward)), "the reward keeps its visit over a restart");
+        check(VisitReward.decode(REWARD).equals(new VisitReward(null, REWARD)), "a reward without a visit is readable");
     }
 
     private static PendingRewards load(Path path) throws IOException {

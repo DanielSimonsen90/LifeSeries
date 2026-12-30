@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 
 /** One In-Between visit that both soulmates have to finish together. */
 public final class LinkedVisit {
+    private final UUID id = UUID.randomUUID();
     private final List<UUID> participants;
     private final Map<UUID, Integer> answers = new HashMap<>();
     private final Set<UUID> departed = new HashSet<>();
@@ -19,6 +20,11 @@ public final class LinkedVisit {
 
     public LinkedVisit(UUID owner, UUID partner) {
         participants = List.of(owner, partner);
+    }
+
+    /** Tells this visit apart from a later one between the same soulmates. */
+    public UUID id() {
+        return id;
     }
 
     public UUID owner() {
