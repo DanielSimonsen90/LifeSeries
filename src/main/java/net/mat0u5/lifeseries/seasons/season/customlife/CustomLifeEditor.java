@@ -72,6 +72,24 @@ public final class CustomLifeEditor {
         profiles.apply(canApply, saved.revision(), desired, (previous, next) -> custom.applyLive(next));
     }
 
+    /**
+     * Opens the GUI in place of a session start that cannot work yet, because Custom Life has no saved profile.
+     * Returns false when the start should go ahead, or report its own failure.
+     */
+    public static boolean openIfUnconfigured(ServerPlayer player) {
+        if (player == null || !(LifeSeries.currentSeason instanceof CustomLife)) return false;
+        else if (!LifeSeriesNetworkHandlerServer.wasHandshakeSuccessful(player)) return false;
+        try {
+            if (CustomLifeProfileConfig.profiles(server).read().isPresent()) return false;
+        } catch (IOException | IllegalStateException failure) {
+            return false;
+        }
+        sendState(player);
+        ((IPlayer) player).ls$message(Component.literal(
+                "Custom Life is not set up yet. Apply your twists, then run /session start again."));
+        return true;
+    }
+
     /** Opens the GUI, or refreshes it when it is already open. */
     public static void sendState(ServerPlayer player) {
         try {
@@ -98,7 +116,7 @@ public final class CustomLifeEditor {
                             profiles,
                             Long.parseLong(request.get(1)),
                             CustomLifeProfileCodec.fromEntries(entries(request)));
-                    send(player, new EditorReview(true, true, List.of("Saved at revision " + saved.revision())));
+                    send(player, new EditorReview(true, true, appliedLines(saved.revision())));
                     sendState(player);
                 }
                 case ACTION -> {
@@ -112,6 +130,16 @@ public final class CustomLifeEditor {
             LifeSeries.LOGGER.error("Custom Life GUI request failed", failure);
             reject(player, failure);
         }
+    }
+
+    private static List<String> appliedLines(long revision) {
+        List<String> lines = new ArrayList<>();
+        lines.add("Saved at revision " + revision);
+
+        if (LifeSeries.currentSeason instanceof CustomLife && !LifeSeries.currentSession.statusStarted()) {
+            lines.add("Run /session start when you are ready");
+        }
+        return lines;
     }
 
     private static void reject(ServerPlayer player, Exception failure) {
@@ -139,7 +167,7 @@ public final class CustomLifeEditor {
         long savedRevision = saved.map(CustomLifeProfileStore.SavedProfile::revision).orElse(0L);
 
         if (revision != savedRevision) {
-            errors.add("Profile changed since it was read. Reload it before applying your changes.");
+            errors.add("Profile changed since it was read. Discard your changes and make them again.");
         }
         if (errors.isEmpty()) {
             try {

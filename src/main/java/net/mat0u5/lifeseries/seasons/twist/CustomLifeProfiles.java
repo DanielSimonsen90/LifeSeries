@@ -73,7 +73,7 @@ public final class CustomLifeProfiles {
         if (!canApply.getAsBoolean()) throw new SecurityException("Only a session executor can apply a profile");
         long revision = current == null ? 0 : current.revision();
         if (expectedRevision != revision) {
-            throw new IllegalStateException("Profile changed since it was read. Reload it before applying your changes.");
+            throw new IllegalStateException("Profile changed since it was read. Read it again before applying your changes.");
         }
         var errors = validate(candidate);
         if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("; ", errors));

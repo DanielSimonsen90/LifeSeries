@@ -36,7 +36,7 @@ Commands are under `/garden-event` (see `docs/garden-event-api.md`).
 
 ### Configure
 
-- ⬛ `/lifeseries setSeries customlife confirm`, then `/custom-life gui`: the screen opens and pages work.
+- ⬛ `/lifeseries setSeries customlife confirm`, then `/session start` with no saved profile opens the GUI. The twist list scrolls, and Back and Next move between the three steps.
 - ⬛ Turn on Count-Based Lives, Soulmate Bond, Boogeyman, Secret Tasks, Earned Abilities, Trivia Bot, In-Between. Preview, then Apply.
 - ⬛ An invalid combination (both lives systems) shows why and changes nothing.
 - ⬛ A non-op cannot open the GUI.

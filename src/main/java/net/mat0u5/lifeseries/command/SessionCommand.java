@@ -9,6 +9,7 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeEditor;
 import net.mat0u5.lifeseries.seasons.session.SessionAction;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.matlib.utils.other.ActionText;
@@ -251,6 +252,8 @@ public class SessionCommand extends CustomCommand {
             return -1;
         }
 
+        if (CustomLifeEditor.openIfUnconfigured(source.getPlayer())) return 1;
+
         sendCommandFeedback(source, ModifiableText.SESSION_STARTING_FINALE.get());
         if (!currentSession.sessionStartFinale()) {
             sendCommandFailure(source, ModifiableText.SESSION_START_FAIL.get());
@@ -276,6 +279,8 @@ public class SessionCommand extends CustomCommand {
             currentSession.sessionPause();
             return 1;
         }
+
+        if (CustomLifeEditor.openIfUnconfigured(source.getPlayer())) return 1;
 
         sendCommandFeedback(source, ModifiableText.SESSION_STARTING.get());
         if (!currentSession.sessionStart()) {
