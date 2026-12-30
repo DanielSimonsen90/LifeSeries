@@ -118,6 +118,7 @@ public class NiceLife extends Season {
         super.switchOutOfSeason(changedTo);
         if (server == null) return;
         OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, true);
+        OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_WEATHER, true);
         NiceLifeTriviaManager.killAllSnowmen();
         NiceLifeTriviaManager.killAllBots();
         Season.setSkyColor(null, false);

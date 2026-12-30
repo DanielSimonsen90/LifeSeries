@@ -57,6 +57,15 @@ final class SettingDescriptions {
                     "in_between.end_credits",
                     "Show credits to eliminated players."),
             Map.entry(
+                    "random_events.chance_percent",
+                    "Chance that a roll starts an event."),
+            Map.entry(
+                    "random_events.interval_minutes",
+                    "Session minutes between rolls. No rolls happen during an event."),
+            Map.entry(
+                    "random_events.duration_minutes",
+                    "How long an event lasts. A Minecraft day is 20 minutes."),
+            Map.entry(
                     "callback.turn_off_percent",
                     "How far into the session the rotating wildcards end."),
             Map.entry(

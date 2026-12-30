@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.util;
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.SeasonConfig;
+import net.mat0u5.lifeseries.config.WorldOverrides;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
@@ -18,6 +19,7 @@ import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.lifeseries.utils.world.DatapackIntegration;
 import net.mat0u5.matlib.config.ConfigManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -41,9 +43,24 @@ public class SeasonChanger {
 	}
 
 	public static void resetSeason() {
-		String seasonStr = LifeSeries.getMainConfig().getOrCreateProperty("currentSeries", DEFAULT_SEASON.getId());
-		Seasons season = Seasons.getSeasonFromStringName(seasonStr);
-		changeSeasonTo(season);
+		changeSeasonTo(getSavedSeason());
+	}
+
+	public static void openWorld(MinecraftServer server) {
+		WorldOverrides.open(server);
+		SeasonConfig.clearFallbacks();
+		initializeSeason(getSavedSeason());
+	}
+
+	public static void closeWorld() {
+		WorldOverrides.close();
+		SeasonConfig.clearFallbacks();
+		recreateConfig();
+	}
+
+	private static Seasons getSavedSeason() {
+		String globalSeries = LifeSeries.getMainConfig().getOrCreateProperty("currentSeries", DEFAULT_SEASON.getId());
+		return Seasons.getSeasonFromStringName(WorldOverrides.getSeriesId(globalSeries));
 	}
 
 	public static void initializeSeason(Seasons season) {
@@ -95,6 +112,7 @@ public class SeasonChanger {
 		}
 		TaskScheduler.clearTasks();
 		LifeSeries.getMainConfig().setProperty("currentSeries", season.getId());
+		WorldOverrides.setSeriesId(season.getId());
 		if (args.changeLives()) livesManager.resetAllPlayerLivesInner();
 		currentSeason.seasonSwitched(season);
 		AbilityManager.resetAllAbilities();

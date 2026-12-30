@@ -37,7 +37,7 @@ public class UnassignedSeason extends Season {
 
     @Override
     public void onPlayerJoin(ServerPlayer player) {
-        TaskScheduler.scheduleTask(Time.seconds(5), this::broadcastNotice);
+        TaskScheduler.schedulePriorityTask(Time.seconds(5), this::broadcastNotice);
     }
     @Override
     public void onPlayerFinishJoining(ServerPlayer player, boolean showMessages) {

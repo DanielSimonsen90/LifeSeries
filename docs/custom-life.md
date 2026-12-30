@@ -35,6 +35,19 @@ A profile can rotate twists, with a limit on how many run at once. Consecutive r
 
 No rotating twist depends on or conflicts with another. Before one does, blocked-rotation handling has to be added: block only the rotation, keep the session and current twists running, tell the executor why, retry after a safe reload and discard it at session end. Filling the largest compatible subset and reporting unfilled slots are also missing.
 
+## Random events
+
+Set `ownership.random_events=PERSISTENT`. Every few minutes of active session time the game rolls, and a successful roll switches on one wildcard for a while before switching it off again. Events pick only wildcards that are off in the profile, or set to `ROTATING` while rotation is disabled. One event runs at a time, outside the rotation limit, and the next roll comes one interval after it ends.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `setting.random_events.chance_percent` | 10 | Chance that a roll starts an event |
+| `setting.random_events.interval_minutes` | 5 | Time between rolls |
+| `setting.random_events.duration_minutes` | 20 | Length of an event, one Minecraft day |
+| `setting.random_events.allow_<wildcard>` | true | Whether events can pick that wildcard |
+
+The wildcards are `hunger`, `size_shifting`, `time_dilation`, `mob_swap`, `snails`, `trivia_bot`, `superpowers` and `sponsor_games`. With `snails`, `trivia_bot` or `superpowers` in the pool, every player needs the mod. The schedule pauses with the session and is kept over a restart.
+
 ## Live changes
 
 Enabled state, rotation eligibility and ownership can change mid-session. An invalid change is refused before anything changes, and a failed one leaves the previous setup working. Moving a running twist between persistent and rotating keeps its state, assignments, cooldowns and entities. Disabling a twist cleans up only what it owns.
@@ -164,9 +177,9 @@ Callback is the finale for rotating wildcards. It adds no mechanic of its own: i
 
 To use it, set `ownership.callback=PERSISTENT`, enable rotation and set at least one wildcard to `ROTATING`. The cutoff is 75% of the session; change it with `setting.callback.turn_off_percent`. Infinite sessions are timed as two-hour sessions.
 
-## Final Life progression
+## Extended colors
 
-Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassigned players start with six lives unless the profile supplies another fixed value or a randomized range. The progression binding uses Final Life's color tiers and the existing Count-Based Lives balance. Turning it off releases the progression teams while players keep their balances. [Earned abilities](#earned-abilities) and [the In-Between](#the-in-between) are separate twists.
+Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Players get Final Life's six name colors, spread over their starting lives: a full set is dark green, the last life is dark red, and the lives between are spaced evenly. With randomized lives, a full set is `random_max_lives`. Starting lives and balances do not change. Turning it off releases the color teams. [Earned abilities](#earned-abilities) and [the In-Between](#the-in-between) are separate twists.
 
 ## Nice/Naughty voting
 

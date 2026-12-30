@@ -244,6 +244,7 @@ public abstract class Season {
         checkIncorrectSpawn();
 
         checkAdvanceTime();
+        checkAdvanceWeather();
         if (overworld != null) {
             OtherUtils.setBooleanGameRule(overworld, GameRules.KEEP_INVENTORY, seasonConfig.KEEP_INVENTORY.get());
             OtherUtils.setBooleanGameRule(overworld, GameRules.SHOW_ADVANCEMENT_MESSAGES, seasonConfig.SHOW_ADVANCEMENTS.get());
@@ -557,6 +558,7 @@ public abstract class Season {
 
     public void sessionChangeStatus(SessionStatus newStatus) {
         LifeSeries.currentSeason().checkAdvanceTime();
+        LifeSeries.currentSeason().checkAdvanceWeather();
     }
 
     private Time timer = Time.zero();
@@ -629,6 +631,11 @@ public abstract class Season {
     public void checkAdvanceTime() {
         boolean advanceTime = currentSession.statusStarted() || !ONLY_ADVANCE_TIME_IN_SESSION.get();
         OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, advanceTime);
+    }
+
+    public void checkAdvanceWeather() {
+        boolean advanceWeather = currentSession.statusStarted() || !ONLY_ADVANCE_TIME_IN_SESSION.get();
+        OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_WEATHER, advanceWeather);
     }
 
     protected static ServerPlayer creditedKiller(ServerPlayer victim, DamageSource source, boolean linkedDeath) {
@@ -907,7 +914,7 @@ public abstract class Season {
         PlayerUtils.resetAttributesOnPlayerJoin(player);
         reloadPlayerTeam(player);
         UUID uuid = player.getUUID();
-        TaskScheduler.scheduleTask(2, () -> PlayerUtils.applyResourcepacks(uuid));
+        TaskScheduler.schedulePriorityTask(2, () -> PlayerUtils.applyResourcepacks(uuid));
         if (!((IPlayer) player).ls$hasAssignedLives()) {
             assignDefaultLives(player);
         }
@@ -916,7 +923,7 @@ public abstract class Season {
         }
 
         PlayerReference ref = PlayerReference.of(player);
-        TaskScheduler.scheduleTask(1, () -> {
+        TaskScheduler.schedulePriorityTask(1, () -> {
             if (SubInManager.isBeingSubstituted(uuid)) {
                 SubInManager.removeSubIn(ref.get());
             }
@@ -1062,6 +1069,12 @@ public abstract class Season {
     public VoteListControl voteLists() { return null; }
 
     public void spawnSnail(ServerPlayer player) { Snails.spawnSnailFor(player); }
+
+    /** Spawns the snail that takes over from a teleporting one, which the caller has not yet despawned. */
+    public void replaceSnail(ServerPlayer player, Snail previous, BlockPos pos) {
+        previous.serverData.despawn();
+        Snails.spawnSnailFor(player, pos);
+    }
 
     public void despawnSnails(ServerPlayer player) {
         var snails = Snails.snails.remove(player.getUUID());

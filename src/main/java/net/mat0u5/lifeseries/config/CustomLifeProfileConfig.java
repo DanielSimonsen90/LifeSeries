@@ -8,10 +8,12 @@ import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile.Text;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfileStore;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
 import net.mat0u5.lifeseries.seasons.twist.TwistDefinition;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,7 +47,8 @@ public final class CustomLifeProfileConfig {
             Map.entry("boogeyman", new TwistDefinition("boogeyman", Set.of(), Set.of())),
             Map.entry("secret_tasks", new TwistDefinition("secret_tasks", Set.of(), Set.of())),
             Map.entry("trivia_bot", new TwistDefinition("trivia_bot", Set.of(), Set.of())),
-            Map.entry("secret_society", new TwistDefinition("secret_society", Set.of(), Set.of())));
+            Map.entry("secret_society", new TwistDefinition("secret_society", Set.of(), Set.of())),
+            Map.entry("random_events", new TwistDefinition("random_events", Set.of(), Set.of())));
     private static final Map<String, Map<String, SettingRule>> SETTINGS = Map.of(
             "in_between", Map.of("end_credits", new SettingRule(Flag.class, value -> true, "boolean")),
             "trivia_bot", Map.of(
@@ -75,7 +78,17 @@ public final class CustomLifeProfileConfig {
                     "allow_partner_pvp", new SettingRule(Flag.class, value -> true, "boolean")),
             "boogeyman", Map.of(
                     "activation_mode", textChoice("exclusive", "combined", "executor_choice"),
-                    "choice", textChoice("boogeyman", "secret_society")));
+                    "choice", textChoice("boogeyman", "secret_society")),
+            "random_events", randomEventRules());
+
+    private static Map<String, SettingRule> randomEventRules() {
+        var rules = new HashMap<String, SettingRule>();
+        rules.put("chance_percent", wholeNumber(1, 100));
+        rules.put("interval_minutes", wholeNumber(1, 1440));
+        rules.put("duration_minutes", wholeNumber(1, 1440));
+        TwistIds.RANDOM_EVENT_WILDCARDS.forEach(id -> rules.put("allow_" + id, new SettingRule(Flag.class, value -> true, "boolean")));
+        return Map.copyOf(rules);
+    }
 
     private static SettingRule textChoice(String... choices) {
         var allowed = Set.of(choices);

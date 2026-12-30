@@ -183,7 +183,7 @@ public class InBetweenManager {
 
 	public static void onPlayerJoin(ServerPlayer originalPlayer) {
 		PlayerReference ref = PlayerReference.of(originalPlayer);
-		TaskScheduler.scheduleTask(1, () -> {
+		TaskScheduler.schedulePriorityTask(1, () -> {
 			ServerPlayer player = ref.get();
 			InBetweenSeason season = season();
 			if (player == null) return;

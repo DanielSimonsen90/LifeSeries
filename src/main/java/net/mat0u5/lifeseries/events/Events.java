@@ -103,7 +103,7 @@ public class Events {
         try {
             currentSeason.onPlayerFinishJoining(player);
             PlayerReference ref = PlayerReference.of(player);
-            TaskScheduler.scheduleTask(10, () -> PlayerUtils.resendCommandTree(ref.get()));
+            TaskScheduler.schedulePriorityTask(10, () -> PlayerUtils.resendCommandTree(ref.get()));
             MorphManager.onPlayerDisconnect(player);
             MorphManager.syncToPlayer(player);
             if (PermissionManager.isAdmin(player)) DynamicDatapackManager.sendLootTableErrors(player);
@@ -141,6 +141,7 @@ public class Events {
                 LifeSeries.LOGGER.error("Could not close the Life Series world session", failure);
             } finally {
                 CustomLifeProfileConfig.close(server);
+                SeasonChanger.closeWorld();
                 net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
                 net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
                 net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
@@ -150,6 +151,7 @@ public class Events {
     }
 
     public static void onServerStarting(MinecraftServer server) {
+        SeasonChanger.openWorld(server);
         net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.startServer(server);
     }
 

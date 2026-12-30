@@ -21,6 +21,18 @@ public final class CountBasedLives extends LivesTwist {
         return allowNegative ? updated : Math.max(0, updated);
     }
 
+    /**
+     * Spreads color tiers 1 to {@code tiers} over the lives from the last one to a full set of {@code maxLives}.
+     * Tier 1 is the last life and tier {@code tiers} is a full set or more. No lives left is tier 0.
+     */
+    public static int tierForShare(int lives, int maxLives, int tiers) {
+        if (lives <= 0) return 0;
+        else if (lives >= maxLives) return tiers;
+        else if (lives == 1) return 1;
+        int span = maxLives - 1;
+        return 1 + (2 * (lives - 1) * (tiers - 1) + span) / (2 * span);
+    }
+
     public static String teamForLives(Integer lives, Iterable<String> teamNames) {
         if (lives == null) return UNASSIGNED_TEAM;
 

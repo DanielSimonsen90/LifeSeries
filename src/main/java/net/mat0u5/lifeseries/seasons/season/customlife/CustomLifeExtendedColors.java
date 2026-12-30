@@ -10,16 +10,16 @@ import net.mat0u5.matlib.utils.player.TeamUtils;
 
 import java.util.List;
 
-/** Adds Final Life's progression tiers while the Count-Based Lives provider owns the scores. */
-public final class CustomLifeFinalProgression implements Twist {
+/** Colors players by their share of the starting lives, using Final Life's six name colors. */
+final class CustomLifeExtendedColors implements Twist {
     static final String ID = TwistIds.FINAL_LIFE_PROGRESSION;
-    public static final int STARTING_LIVES = 6;
     private static final String TEAM_PREFIX = "cl_final_";
     private final CustomLife season;
     private static final List<LivesManager.LivesTeam> TIERS = new FinalLifeLivesManager().getDefaultTeams();
+    private static final int TIER_COUNT = 6;
     private static final List<String> TEAM_NAMES = TIERS.stream().map(LivesManager.LivesTeam::name).toList();
 
-    CustomLifeFinalProgression(CustomLife season) {
+    CustomLifeExtendedColors(CustomLife season) {
         this.season = season;
     }
 
@@ -28,9 +28,9 @@ public final class CustomLifeFinalProgression implements Twist {
     }
 
     @Override public void activate(TwistActivationContext context) {
-        season.finalProgression = this;
+        season.extendedColors = this;
         context.own(() -> {
-            season.finalProgression = null;
+            season.extendedColors = null;
             season.reloadAllPlayerTeams();
             TIERS.forEach(team -> TeamUtils.deleteTeam(teamName(team.name())));
         });
@@ -42,7 +42,8 @@ public final class CustomLifeFinalProgression implements Twist {
         return TEAM_PREFIX + normal.substring("lives_".length());
     }
 
-    String teamForLives(Integer lives) {
-        return teamName(CountBasedLives.teamForLives(lives, TEAM_NAMES));
+    String teamForLives(Integer lives, int maxLives) {
+        Integer tier = lives == null ? null : CountBasedLives.tierForShare(lives, maxLives, TIER_COUNT);
+        return teamName(CountBasedLives.teamForLives(tier, TEAM_NAMES));
     }
 }

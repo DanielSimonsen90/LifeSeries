@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.config.WorldOverrides;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
@@ -32,6 +33,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
@@ -380,6 +382,12 @@ public class LifeSeriesCommand extends CustomCommand {
             if (Files.exists(path)) toMove.add(path);
         }
 
+        Optional<Path> worldFile = WorldOverrides
+                .findWorldFolder("lifeseries" + (season.isSpecial() ? "/aprilfools" : ""))
+                .map(folder -> folder.resolve(seasonId + ".properties"))
+                .filter(Files::exists);
+        worldFile.ifPresent(toMove::add);
+
         if (Files.isDirectory(mainFolder)) {
             try (Stream<Path> files = Files.list(mainFolder)) {
                 files.filter(path -> path.getFileName().toString().startsWith("DO_NOT_MODIFY_" + seasonId + "_")).forEach(toMove::add);
@@ -403,6 +411,8 @@ public class LifeSeriesCommand extends CustomCommand {
         try {
             for (Path path : toMove) {
                 Path target = path.getParent().equals(mainFolder) ? backupFolder.resolve("main") : backupFolder;
+                // Shares its file name with the global config, so it needs its own backup folder
+                if (worldFile.filter(path::equals).isPresent()) target = backupFolder.resolve("world");
                 Files.createDirectories(target);
                 Files.move(path, target.resolve(path.getFileName()));
             }

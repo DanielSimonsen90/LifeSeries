@@ -192,7 +192,7 @@ public class AbilityManager {
 		Events.updatePlayerListsNextTick = true;
 		sendUpdatePacket(player);
 		PlayerReference ref = PlayerReference.of(player);
-		TaskScheduler.scheduleTask(1, () -> {
+		TaskScheduler.schedulePriorityTask(1, () -> {
 			ServerPlayer joined = ref.get();
 			if (joined == null) return;
 			getActiveAbilities(joined).forEach(Ability::onStart);

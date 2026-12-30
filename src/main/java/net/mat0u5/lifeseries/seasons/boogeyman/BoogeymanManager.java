@@ -529,7 +529,7 @@ public class BoogeymanManager implements SessionObjective {
         if (boogeymen.size() >= BOOGEYMAN_AMOUNT_MAX.get()) return;
         if (currentSession.statusNotStarted() || currentSession.statusFinished()) return;
         PlayerReference ref = PlayerReference.of(player);
-        TaskScheduler.scheduleTask(Time.seconds(2), () -> {
+        TaskScheduler.schedulePriorityTask(Time.seconds(2), () -> {
             ServerPlayer playerNew = ref.get();
             ((IPlayer) playerNew).ls$message(ModifiableText.BOOGEYMAN_LATEJOIN.get());
             chooseBoogeymen(new ArrayList<>(List.of(playerNew)), BoogeymanRollType.LATE_JOIN);

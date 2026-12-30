@@ -4,7 +4,6 @@ import net.mat0u5.lifeseries.client.gui.ScrollRow;
 import net.mat0u5.lifeseries.client.gui.ScrollRows;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
-import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeFinalProgression;
 import net.mat0u5.lifeseries.seasons.twist.CallbackRotation;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfileCodec;
 import net.mat0u5.lifeseries.seasons.twist.EditorAction;
@@ -53,7 +52,7 @@ public class CustomLifeScreen extends DefaultScreen {
     private static final int SCROLL_GUTTER = 16;
     private static final int SETTING_INDENT = 28;
     private static final int SEPARATOR_COLOR = 0x60000000;
-    private static final String FINAL_PROGRESSION = "final_life_progression";
+    private static final String EXTENDED_COLORS = "final_life_progression";
 
     private final CustomLifeDraft draft = new CustomLifeDraft();
     private final ScrollRows list = new ScrollRows();
@@ -167,9 +166,9 @@ public class CustomLifeScreen extends DefaultScreen {
         findTwist(chosen).ifPresent(twist -> addSettings(rows, twist));
         if (timed) return;
         TwistGroup.LIVES
-                .find(FINAL_PROGRESSION)
+                .find(EXTENDED_COLORS)
                 .ifPresent(label -> {
-                    rows.add(new ScrollRow(ROW_HEIGHT, this::addFinalProgression));
+                    rows.add(new ScrollRow(ROW_HEIGHT, this::addExtendedColors));
                     rows.addAll(paragraphRows(label.description(), SETTING_INDENT));
                 });
     }
@@ -193,18 +192,18 @@ public class CustomLifeScreen extends DefaultScreen {
         draft.setOwnership(CustomLife.TIME_LIVES, timed ? TwistOwnership.PERSISTENT : TwistOwnership.DISABLED);
         draft.setOwnership(CustomLife.COUNT_LIVES, timed ? TwistOwnership.DISABLED : TwistOwnership.PERSISTENT);
 
-        if (timed) draft.setOwnership(FINAL_PROGRESSION, TwistOwnership.DISABLED);
+        if (timed) draft.setOwnership(EXTENDED_COLORS, TwistOwnership.DISABLED);
         rebuildWidgets();
     }
 
-    private void addFinalProgression(int y) {
-        boolean enabled = draft.ownership(FINAL_PROGRESSION) != TwistOwnership.DISABLED;
-        label("Final Life Progression", startX + SETTING_INDENT, y);
+    private void addExtendedColors(int y) {
+        boolean enabled = draft.ownership(EXTENDED_COLORS) != TwistOwnership.DISABLED;
+        label("Extended Colors", startX + SETTING_INDENT, y);
         Button toggle = button(enabled ? "On" : "Off", controlX(), y, CONTROL_WIDTH, () -> {
-            draft.setOwnership(FINAL_PROGRESSION, enabled ? TwistOwnership.DISABLED : TwistOwnership.PERSISTENT);
+            draft.setOwnership(EXTENDED_COLORS, enabled ? TwistOwnership.DISABLED : TwistOwnership.PERSISTENT);
             rebuildWidgets();
         });
-        describe(toggle, "Final Life Progression", "Default: Off");
+        describe(toggle, "Extended Colors", "Default: Off");
     }
 
     private void addTwist(List<ScrollRow> rows, EditorTwist twist, TwistLabel label) {
@@ -245,7 +244,7 @@ public class CustomLifeScreen extends DefaultScreen {
     private void addSetting(String twist, EditorSetting setting, int y) {
         String key = CustomLifeProfileCodec.settingKey(twist, setting.key());
         String name = OtherUtils.titleCase(setting.key());
-        String fallback = "Default: " + defaultLabel(twist, setting);
+        String fallback = "Default: " + defaultLabel(setting);
         label(name, startX + SETTING_INDENT, y);
         switch (setting.kind()) {
             case FLAG -> describe(addCycle(key, Stream
@@ -261,13 +260,8 @@ public class CustomLifeScreen extends DefaultScreen {
         }
     }
 
-    /** Final Life Progression raises the starting lives, so that default depends on the draft. */
-    private String defaultLabel(String twist, EditorSetting setting) {
-        boolean progression = twist.equals(CustomLife.COUNT_LIVES)
-                && setting.key().equals("default_lives")
-                && draft.ownership(FINAL_PROGRESSION) != TwistOwnership.DISABLED;
-        if (progression) return Integer.toString(CustomLifeFinalProgression.STARTING_LIVES);
-        else if (setting.fallback().isEmpty()) return "none";
+    private String defaultLabel(EditorSetting setting) {
+        if (setting.fallback().isEmpty()) return "none";
         return settingLabel(setting.fallback());
     }
 

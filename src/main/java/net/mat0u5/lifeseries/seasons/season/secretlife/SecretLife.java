@@ -300,7 +300,7 @@ public class SecretLife extends Season {
         UUID uuid = SubInManager.getOrSub(player);
         if (TaskManager.tasksChosen && !TaskManager.tasksChosenFor.contains(uuid)) {
             PlayerReference ref = PlayerReference.of(player);
-            TaskScheduler.scheduleTask(Time.seconds(5), () -> {
+            TaskScheduler.schedulePriorityTask(Time.seconds(5), () -> {
                 ServerPlayer playerNew = ref.get();
                 if (playerNew != null) TaskManager.chooseTasks(List.of(playerNew), null);
             });

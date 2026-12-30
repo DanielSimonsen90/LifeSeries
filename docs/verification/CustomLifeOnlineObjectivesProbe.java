@@ -173,11 +173,12 @@ final class CustomLifeOnlineObjectivesProbe {
                         "final_life_progression", TwistOwnership.PERSISTENT,
                         "winter_progression", TwistOwnership.PERSISTENT,
                         "red_winter", TwistOwnership.PERSISTENT)),
-                new CustomLifeProfile.Rotation(false, 0), Map.of()));
+                new CustomLifeProfile.Rotation(false, 0),
+                Map.of("count_based_lives", Map.of("default_lives", new CustomLifeProfile.WholeNumber(6)))));
         connect("FinalOne");
         awaitPlayers(List.of("FinalOne"), 300, () -> {
             var player = server.getPlayerList().getPlayerByName("FinalOne");
-            check(LifeSeries.livesManager.getPlayerLives(player) == 6, "Final Life starts on six lives");
+            check(LifeSeries.livesManager.getPlayerLives(player) == 6, "starts on six lives");
             server.setWeatherParameters(12000, 0, false, false);
             check(LifeSeries.currentSession.sessionStart(), "Final Life progression session starts");
             check(player.getTeam().getName().equals("cl_final_6"), "initial Final Life tier");

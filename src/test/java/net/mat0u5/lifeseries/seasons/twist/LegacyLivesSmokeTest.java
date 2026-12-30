@@ -19,6 +19,13 @@ public final class LegacyLivesSmokeTest {
         check(CountBasedLives.teamForLives(6, teams), "lives_4", "score above highest configured tier");
         check(CountBasedLives.teamForLives(1, List.of("lives_null")), "lives_null", "no numeric teams");
         check(CountBasedLives.teamForLives(2, List.of("lives_02", "lives_2")), "lives_02", "first exact team name is retained");
+        check(CountBasedLives.tierForShare(0, 10, 6), 0, "no lives left");
+        check(CountBasedLives.tierForShare(1, 10, 6), 1, "last life");
+        check(CountBasedLives.tierForShare(5, 10, 6), 3, "middle of ten");
+        check(CountBasedLives.tierForShare(9, 10, 6), 5, "one below full");
+        check(CountBasedLives.tierForShare(12, 10, 6), 6, "above full");
+        check(CountBasedLives.tierForShare(4, 6, 6), 4, "six lives keep one color each");
+        check(CountBasedLives.tierForShare(1, 1, 6), 6, "single life is full");
 
         int red = 3_600;
         int yellow = 7_200;

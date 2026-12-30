@@ -75,7 +75,7 @@ public final class CustomLifeEditor {
     }
 
     /** Which commands exist depends on the enabled twists. */
-    private static void refreshCommands() {
+    static void refreshCommands() {
         PlayerUtils.getAllPlayers().forEach(server.getCommands()::sendCommands);
     }
 

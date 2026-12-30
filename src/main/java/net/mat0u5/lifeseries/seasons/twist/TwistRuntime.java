@@ -102,8 +102,9 @@ public final class TwistRuntime {
 
     public void resume() {
         if (!started) return;
-        manager.resumeAll();
+        // Twists read the clock while resuming, e.g. to decide whether abilities are usable
         clock.start();
+        manager.resumeAll();
     }
 
     /** Rebuild activation resources after configuration reload, keeping per-twist logical state. */

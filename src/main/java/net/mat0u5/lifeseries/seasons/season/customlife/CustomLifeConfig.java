@@ -119,7 +119,7 @@ public final class CustomLifeConfig extends SeasonConfig {
         arrangeGroup(limitedLife, "season.time", Set.of());
 
         arrangeGroup(wildLife, "season.hunger", Set.of());
-        arrangeGroup(wildLife, "season.snails", Set.of(wildLife.WILDCARD_SNAILS_PER_PLAYER));
+        arrangeGroup(wildLife, "season.snails", Set.of());
         arrangeGroup(wildLife, "season.mobswap", Set.of());
         arrangeGroup(wildLife, "season.superpowers", Set.of());
         arrangeGroup(wildLife, "season.sponsors", Set.of());

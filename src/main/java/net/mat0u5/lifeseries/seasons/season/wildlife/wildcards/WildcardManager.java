@@ -90,7 +90,7 @@ public class WildcardManager {
         if (!isActiveWildcard(Wildcards.TRIVIA)) {
             TriviaWildcard.resetPlayerOnBotSpawn(player);
         }
-        TaskScheduler.scheduleTask(1, () -> {
+        TaskScheduler.schedulePriorityTask(1, () -> {
             for (ServerPlayer onlinePlayer : PlayerUtils.getAllPlayers()) {
                 Superpower power = SuperpowersWildcard.getSuperpowerInstance(onlinePlayer);
                 if (power != null) {

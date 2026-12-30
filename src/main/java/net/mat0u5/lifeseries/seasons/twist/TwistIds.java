@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.twist;
 
+import java.util.List;
 import java.util.Set;
 
 /** The id of every twist a preset or a Custom Life profile can run. */
@@ -26,6 +27,18 @@ public final class TwistIds {
     public static final String SECRET_TASKS = "secret_tasks";
     public static final String TRIVIA_BOT = "trivia_bot";
     public static final String SECRET_SOCIETY = "secret_society";
+    public static final String RANDOM_EVENTS = "random_events";
+
+    /** The wildcards a random event can run. Callback is left out, since it only drives the rotation. */
+    public static final List<String> RANDOM_EVENT_WILDCARDS = List.of(
+            HUNGER,
+            SIZE_SHIFTING,
+            TIME_DILATION,
+            MOB_SWAP,
+            SNAILS,
+            TRIVIA_BOT,
+            SUPERPOWERS,
+            SPONSOR_GAMES);
 
     /** The twists that {@code /wildcard} covers. */
     public static final Set<String> WILDCARDS = Set.of(

@@ -94,7 +94,7 @@ public abstract class ChargeAbility extends Ability {
 		boolean inUse = isInUse();
 		if (inUse != wasInUse) {
 			wasInUse = inUse;
-			if (inUse) rechargeTicks = 0;
+			if (inUse && !rechargesIndividually()) rechargeTicks = 0;
 			if (player != null) sendChargesPacket(player);
 		}
 		if (currentCharges >= maxCharges || inUse) return;

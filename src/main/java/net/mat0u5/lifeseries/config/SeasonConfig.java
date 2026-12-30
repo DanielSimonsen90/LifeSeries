@@ -59,7 +59,7 @@ public class SeasonConfig extends DefaultConfigValues {
     }
 
     protected SeasonConfig(String folderPath, String filePath) {
-        super(CONFIG_ID, GUI_TITLE, folderPath, filePath);
+        super(CONFIG_ID, GUI_TITLE, WorldOverrides.resolveFolder(folderPath, filePath), filePath);
 
         TICK_FREEZE_NOT_IN_SESSION.onChange((oldValue, newValue) -> {
             if (!isActive() || silentChange) return;
@@ -84,6 +84,10 @@ public class SeasonConfig extends DefaultConfigValues {
             return configClass.cast(seasonConfig);
         }
         return configClass.cast(fallbackConfigs.computeIfAbsent(configClass, clazz -> fallback.get()));
+    }
+
+    public static void clearFallbacks() {
+        fallbackConfigs.clear();
     }
 
     public boolean isActive() {

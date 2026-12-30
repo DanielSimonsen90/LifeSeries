@@ -7,6 +7,11 @@ import net.mat0u5.lifeseries.seasons.season.SoulmateControl;
 import net.mat0u5.lifeseries.seasons.season.VoteListControl;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
+import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
+import net.mat0u5.lifeseries.entity.snail.Snail;
+import net.minecraft.core.BlockPos;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
@@ -113,12 +118,13 @@ public final class CustomLife extends Season implements InBetweenSeason {
             CustomLifeObjectives.SOCIETY,
             CustomSecretTasks.ID,
             CustomLifeSoulmates.ID,
-            CustomLifeFinalProgression.ID,
+            CustomLifeExtendedColors.ID,
             CustomLifeWinter.ID,
             CustomLifeRedWinter.ID,
             CustomLifeVoting.ID,
             CustomLifeAbilities.ID,
-            CustomLifeInBetween.ID);
+            CustomLifeInBetween.ID,
+            CustomLifeRandomEvents.ID);
     private static final Set<String> ROTATABLE = Set.of(
             TIME_DILATION,
             CustomLifeTraders.ID,
@@ -153,8 +159,9 @@ public final class CustomLife extends Season implements InBetweenSeason {
     CustomLifeSizeShifting sizeShifting;
     CustomLifeSnails snailBinding;
     CustomLifeCallback callback;
+    CustomLifeRandomEvents randomEvents;
     CustomLifeSoulmates soulmateBinding;
-    CustomLifeFinalProgression finalProgression;
+    CustomLifeExtendedColors extendedColors;
     CustomLifeHunger hunger;
     CustomLifeVoting voting;
     CustomLifeMobSwap mobSwap;
@@ -178,7 +185,9 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
         var selection = desired.selection();
         return !Collections.disjoint(selection.persistent(), CLIENT_TWISTS)
-                || desired.rotation().enabled() && !Collections.disjoint(selection.rotating(), CLIENT_TWISTS);
+                || desired.rotation().enabled() && !Collections.disjoint(selection.rotating(), CLIENT_TWISTS)
+                || selection.persistent().contains(CustomLifeRandomEvents.ID)
+                && !Collections.disjoint(CustomLifeRandomEvents.pool(desired), CLIENT_TWISTS);
     }
 
     @Override public SeasonConfig createConfig() {
@@ -193,7 +202,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
             }
 
             @Override public String getTeamForLives(Integer lives) {
-                return finalProgression == null ? super.getTeamForLives(lives) : finalProgression.teamForLives(lives);
+                return extendedColors == null ? super.getTeamForLives(lives) : extendedColors.teamForLives(lives, maxStartingLives());
             }
         };
     }
@@ -273,7 +282,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeSnails.ID), () -> new CustomLifeSnails(this));
         runtime.register(CustomLifeProfileConfig.definition(CallbackRotation.ID), () -> new CustomLifeCallback(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeSoulmates.ID), () -> new CustomLifeSoulmates(this));
-        runtime.register(CustomLifeProfileConfig.definition(CustomLifeFinalProgression.ID), () -> new CustomLifeFinalProgression(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeExtendedColors.ID), () -> new CustomLifeExtendedColors(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeVoting.ID), () -> new CustomLifeVoting(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeMobSwap.ID), () -> new CustomLifeMobSwap(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeHunger.ID), () -> new CustomLifeHunger(this));
@@ -288,6 +297,8 @@ public final class CustomLife extends Season implements InBetweenSeason {
         runtime.register(CustomLifeProfileConfig.definition(CustomLifeObjectives.SOCIETY),
                 () -> CustomLifeObjectives.society(this));
         runtime.register(CustomLifeProfileConfig.definition(CustomSecretTasks.ID), () -> new CustomSecretTasks(this));
+        runtime.register(CustomLifeProfileConfig.definition(CustomLifeRandomEvents.ID),
+                () -> new CustomLifeRandomEvents(this));
         owner = session;
         rotation = new CustomLifeRotationController(runtime, new Random(), DEFAULT_ROTATION_TICKS);
     }
@@ -334,9 +345,14 @@ public final class CustomLife extends Season implements InBetweenSeason {
         if (desired == null) return null;
         return usesTime(desired)
                 ? number(desired, TIME_LIVES, "time_default", LimitedLifeConfig.get().TIME_DEFAULT.get())
-                : number(desired, COUNT_LIVES, "default_lives",
-                        desired.selection().persistent().contains(CustomLifeFinalProgression.ID)
-                                ? CustomLifeFinalProgression.STARTING_LIVES : LifeSeries.seasonConfig.DEFAULT_LIVES.get());
+                : number(desired, COUNT_LIVES, "default_lives", LifeSeries.seasonConfig.DEFAULT_LIVES.get());
+    }
+
+    /** The most lives a player can start with, which counts as a full set. */
+    private int maxStartingLives() {
+        CustomLifeProfile desired = currentProfile();
+        int min = number(desired, COUNT_LIVES, "random_min_lives", 0);
+        return min > 0 ? number(desired, COUNT_LIVES, "random_max_lives", min) : getDefaultLives();
     }
 
     @Override public void assignDefaultLives(ServerPlayer player) {
@@ -371,7 +387,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         return desired.selection().ownership().get(TIME_LIVES) == TwistOwnership.PERSISTENT;
     }
 
-    private static int number(CustomLifeProfile desired, String twist, String key, int fallback) {
+    static int number(CustomLifeProfile desired, String twist, String key, int fallback) {
         return desired.settings().getOrDefault(twist, Map.of()).get(key) instanceof CustomLifeProfile.WholeNumber value
                 ? Math.toIntExact(value.value()) : fallback;
     }
@@ -1204,6 +1220,12 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     public void tickComposition() {
         if (rotation == null) return;
+
+        tickRotation();
+        tickRandomEvents();
+    }
+
+    private void tickRotation() {
         if (callback == null) {
             rotation.tick();
             return;
@@ -1217,13 +1239,50 @@ public final class CustomLife extends Season implements InBetweenSeason {
         if (nextLimit >= 0) rotation.rotate(nextLimit);
     }
 
+    private void tickRandomEvents() {
+        var runtime = owner.getTwistRuntime();
+        if (randomEvents == null || !runtime.clock().running()) return;
+
+        var schedule = randomEvents.schedule;
+        var rules = CustomLifeRandomEvents.rules(profile);
+        long elapsed = runtime.clock().elapsedTicks();
+        String previous = schedule.event();
+        if (!schedule.tick(elapsed, rules, CustomLifeRandomEvents.candidates(profile), rnd)) return;
+
+        try {
+            rotation.refresh();
+        } catch (RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not change the Custom Life random event", failure);
+            schedule.end(elapsed, rules);
+            rotation.refresh();
+            return;
+        }
+        announceRandomEvent(previous, schedule.event());
+    }
+
+    private void announceRandomEvent(String previous, String next) {
+        CustomLifeEditor.refreshCommands();
+        LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+
+        if (!next.isEmpty()) {
+            WildcardManager.showCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_CRYPT_TITLE.get());
+        }
+        else if (!owner.getTwistRuntime().manager().isActive(previous)) {
+            PlayerUtils.broadcastMessage(Component.literal("§7The random event is over."));
+        }
+    }
+
     private int rotationLimit(CustomLifeProfile candidate) {
         int cap = candidate.rotation().maxConcurrent();
         if (!candidate.selection().persistent().contains(CallbackRotation.ID)) return cap;
         if (callback == null) return 1;
         var live = owner.getTwistRuntime().checkpoint();
-        return callback.schedule.activeLimit(cap, new net.mat0u5.lifeseries.seasons.twist.TwistSelection(live.ownership())
-                .rotating().size());
+        int rotating = (int) new net.mat0u5.lifeseries.seasons.twist.TwistSelection(live.ownership())
+                .rotating()
+                .stream()
+                .filter(candidate.selection().rotating()::contains)
+                .count();
+        return callback.schedule.activeLimit(cap, rotating);
     }
 
     private static boolean sessionRunning() {
@@ -1332,7 +1391,9 @@ public final class CustomLife extends Season implements InBetweenSeason {
         super.sessionEnd();
     }
 
-    @Override public boolean hasTwist(String id) { return selects(currentProfile(), id); }
+    @Override public boolean hasTwist(String id) {
+        return selects(currentProfile(), id) || randomEvents != null && randomEvents.schedule.event().equals(id);
+    }
 
     /** Always available, since activating one is how a profile gains it. */
     @Override public boolean hasWildcards() { return true; }
@@ -1350,6 +1411,12 @@ public final class CustomLife extends Season implements InBetweenSeason {
     @Override public void spawnSnail(ServerPlayer player) {
         if (snailBinding == null) super.spawnSnail(player);
         else snailBinding.spawnFor(player);
+    }
+
+    @Override public void replaceSnail(ServerPlayer player, Snail previous, BlockPos pos) {
+        if (snailBinding != null && snailBinding.replace(player, previous, pos)) return;
+
+        super.replaceSnail(player, previous, pos);
     }
 
     @Override public void despawnSnails(ServerPlayer player) {

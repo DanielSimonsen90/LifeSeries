@@ -19,8 +19,8 @@ enum TwistGroup {
                         "Lives are a countdown. Time runs out during play, deaths cost time and kills give it back."),
                 new TwistLabel(
                         "final_life_progression",
-                        "Final Life Progression",
-                        "Final Life name colors, starting on six lives."))),
+                        "Extended Colors",
+                        "Six name colors, based on how many of the starting lives are left."))),
     WILDCARDS(
             "Wildcards",
             "Wild Life effects that change how the game plays. Each can be always on or rotate.",
@@ -60,7 +60,11 @@ enum TwistGroup {
                 new TwistLabel(
                         "callback",
                         "Callback (rotation finale)",
-                        "A build-up to a finale for Rotating wildcards. One runs at first, then they swap faster and more run at once. All of them end late in the session. Needs Rotation on (step 2)."))),
+                        "A build-up to a finale for Rotating wildcards. One runs at first, then they swap faster and more run at once. All of them end late in the session. Needs Rotation on (step 2)."),
+                new TwistLabel(
+                        "random_events",
+                        "Random Events",
+                        "Now and then one wildcard that is off switches on for a while, then off again. The Allow settings choose which ones it can pick."))),
     PLAYERS(
             "Bonds and abilities",
             "Links between players and powers they can earn.",

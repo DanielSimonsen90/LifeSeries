@@ -26,6 +26,56 @@ public final class ProfileEditorSmokeTest {
         liveChangesCommitOnlyOnceSaved();
         changesAreDescribed();
         messagesSurviveTheWire();
+        randomEventsStartAndEnd();
+        randomEventsRunBesideTheProfile();
+    }
+
+    private static void randomEventsRunBesideTheProfile() {
+        var rules = new RandomEventSchedule.Rules(100, 10, 20);
+        var schedule = new RandomEventSchedule();
+        var registry = new TwistRegistry();
+        var runtime = new TwistRuntime(registry);
+        runtime.register(new TwistDefinition(TwistIds.HUNGER, Set.of(), Set.of()), () -> () -> TwistIds.HUNGER);
+        runtime.register(new TwistDefinition(TwistIds.RANDOM_EVENTS, Set.of(), Set.of()), () -> new Twist() {
+            @Override public String id() { return TwistIds.RANDOM_EVENTS; }
+
+            @Override public String saveState() { return schedule.save(); }
+
+            @Override public void restoreState(String state) { schedule.restore(state); }
+        });
+        var controller = new CustomLifeRotationController(runtime, new java.util.Random(1), 100);
+        var saved = profile(Map.of(TwistIds.RANDOM_EVENTS, TwistOwnership.PERSISTENT), Map.of());
+        runtime.start();
+        controller.apply(saved);
+
+        schedule.tick(0, rules, java.util.List.of(TwistIds.HUNGER), new java.util.Random(1));
+        schedule.tick(10, rules, java.util.List.of(TwistIds.HUNGER), new java.util.Random(1));
+        controller.refresh();
+        check(runtime.manager().isActive(TwistIds.HUNGER), "an event activates its wildcard");
+        CustomLifeRotationController.requireCompatibleCheckpoint(saved, runtime.checkpoint());
+
+        schedule.end(30, rules);
+        controller.refresh();
+        check(!runtime.manager().isActive(TwistIds.HUNGER), "the wildcard is off after the event");
+    }
+
+    private static void randomEventsStartAndEnd() {
+        var rules = new RandomEventSchedule.Rules(100, 10, 20);
+        var schedule = new RandomEventSchedule();
+        var candidates = java.util.List.of("hunger");
+        var random = new java.util.Random(1);
+
+        check(!schedule.tick(0, rules, candidates, random), "no roll before the first interval");
+        check(schedule.tick(10, rules, candidates, random), "a certain roll starts an event");
+        check(schedule.event().equals("hunger"), "the event is a candidate");
+        check(!schedule.tick(29, rules, candidates, random), "the event lasts its duration");
+        check(RandomEventSchedule.eventOf(schedule.save()).equals("hunger"), "a saved event is restored");
+        check(schedule.tick(30, rules, candidates, random), "the event ends");
+        check(schedule.event().isEmpty(), "nothing runs after an event");
+        check(!schedule.tick(39, rules, candidates, random), "the next roll waits an interval");
+
+        schedule.tick(40, rules, candidates, random);
+        check(schedule.tick(41, rules, java.util.List.of(), random), "a wildcard that is no longer free ends early");
     }
 
     private static void entriesKeepEveryValueType() {

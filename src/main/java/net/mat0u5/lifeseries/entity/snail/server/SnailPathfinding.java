@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.entity.snail.server;
 
+import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.entity.snail.goal.MiningNavigation;
@@ -251,11 +252,11 @@ public class SnailPathfinding {
                 ModifiableSound.WILDLIFE_SNAIL_TELEPORT.playFromWorld(entityWorld, tpTo.getX(), tpTo.getY(), tpTo.getZ(), snail.getSoundSource(), snail.soundVolume(), snail.getVoicePitch());
                 AnimationUtils.spawnTeleportParticles(level, snail.position());
                 AnimationUtils.spawnTeleportParticles(entityWorld, OtherUtils.getCenter(tpTo));
-                snail.serverData.despawn();
                 if (!fromTrivia) {
-                    Snails.spawnSnailFor(boundPlayer, tpTo);
+                    LifeSeries.currentSeason.replaceSnail(boundPlayer, snail, tpTo);
                 }
                 else {
+                    snail.serverData.despawn();
                     TriviaWildcard.spawnTriviaSnailFor(boundPlayer, tpTo);
                 }
             }

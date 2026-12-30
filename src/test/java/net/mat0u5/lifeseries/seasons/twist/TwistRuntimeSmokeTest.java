@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class TwistRuntimeSmokeTest {
@@ -89,11 +90,13 @@ public final class TwistRuntimeSmokeTest {
             UUID other = UUID.randomUUID();
             AtomicInteger playerResources = new AtomicInteger();
             AtomicInteger otherResources = new AtomicInteger();
+            AtomicBoolean resumedRunning = new AtomicBoolean();
             balance.set(0);
             restored.register(definition, () -> new Twist() {
                 public String id() { return definition.id(); }
                 public String saveState() { return Integer.toString(balance.get()); }
                 public void restoreState(String data) { balance.set(Integer.parseInt(data)); }
+                public void resume() { resumedRunning.set(restored.clock().running()); }
                 public void activate(TwistActivationContext context) {
                     playerResources.incrementAndGet();
                     otherResources.incrementAndGet();
@@ -111,6 +114,7 @@ public final class TwistRuntimeSmokeTest {
             restored.manager().disconnect(player);
             check(playerResources.get() == 0 && otherResources.get() == 1, "disconnect cleans only that player's resources");
             restored.resume();
+            check(resumedRunning.get(), "twists resume against a running clock");
             restored.tick();
             restored.tick();
             check(callbacks.get() == 0, "old callbacks never replay");

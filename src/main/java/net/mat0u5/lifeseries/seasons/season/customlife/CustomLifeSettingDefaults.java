@@ -32,7 +32,10 @@ final class CustomLifeSettingDefaults {
             case "soulmate_bond.assign_seconds" -> whole(CustomLife.DEFAULT_ASSIGN_SECONDS);
             case "boogeyman.activation_mode" -> CustomLifeProfileCodec.text("executor_choice");
             case "boogeyman.choice" -> CustomLifeProfileCodec.text(CustomLifeObjectives.BOOGEYMAN);
-            default -> "";
+            case "random_events.chance_percent" -> whole(CustomLifeRandomEvents.DEFAULT_CHANCE_PERCENT);
+            case "random_events.interval_minutes" -> whole(CustomLifeRandomEvents.DEFAULT_INTERVAL_MINUTES);
+            case "random_events.duration_minutes" -> whole(CustomLifeRandomEvents.DEFAULT_DURATION_MINUTES);
+            default -> twist.equals(CustomLifeRandomEvents.ID) ? CustomLifeProfileCodec.flag(true) : "";
         };
     }
 

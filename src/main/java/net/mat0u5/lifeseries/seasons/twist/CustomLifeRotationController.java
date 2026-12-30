@@ -64,7 +64,8 @@ public final class CustomLifeRotationController {
         if (!new TwistSelection(ownership).persistent().equals(expected)) {
             throw new IllegalArgumentException("Saved profile does not match checkpoint persistent twists");
         }
-        var rotating = new TwistSelection(ownership).rotating();
+        var rotating = new LinkedHashSet<>(new TwistSelection(ownership).rotating());
+        removeRandomEvent(saved, checkpoint, rotating);
         boolean callbackEnded = expected.contains(CallbackRotation.ID)
                 && CallbackRotation.ended(checkpoint.state().get(CallbackRotation.ID));
         if (!saved.selection().rotating().containsAll(rotating)
@@ -73,6 +74,27 @@ public final class CustomLifeRotationController {
                 || rotating.size() > (saved.rotation().enabled() ? saved.rotation().maxConcurrent() : 0)) {
             throw new IllegalArgumentException("Saved profile does not match checkpoint rotating twists");
         }
+    }
+
+    /** A running random event is checkpointed as rotating, without taking a place in the rotation. */
+    private static void removeRandomEvent(CustomLifeProfile saved, TwistCheckpoint checkpoint, Set<String> rotating) {
+        if (!saved.selection().persistent().contains(TwistIds.RANDOM_EVENTS)) return;
+
+        String event = RandomEventSchedule.eventOf(checkpoint.state().get(TwistIds.RANDOM_EVENTS));
+        if (saved.rotation().enabled() && saved.selection().rotating().contains(event)) return;
+
+        rotating.remove(event);
+    }
+
+    /** Applies the random event that started or ended, keeping the rotating twists as they are. */
+    public void refresh() {
+        if (profile == null || !runtime.clock().running()) return;
+
+        var active = runtime.manager().activeIds();
+        int rotating = profile.rotation().enabled()
+                ? (int) active.stream().filter(profile.selection().rotating()::contains).count()
+                : 0;
+        runtime.apply(resolve(profile, active, rotating));
     }
 
     /** Run after the session advances the runtime clock. A paused runtime cannot rotate. */
@@ -96,6 +118,7 @@ public final class CustomLifeRotationController {
     private TwistSelection resolve(CustomLifeProfile candidate, Set<String> preserve, int limit) {
         Map<String, TwistOwnership> desired = new LinkedHashMap<>();
         candidate.selection().persistent().forEach(id -> desired.put(id, TwistOwnership.PERSISTENT));
+        addRandomEvent(candidate, desired);
         if (candidate.rotation().enabled()) {
             var eligible = new ArrayList<>(candidate.selection().rotating().stream().sorted().toList());
             if (eligible.isEmpty()) throw new IllegalArgumentException("Rotation requires at least one eligible twist");
@@ -113,6 +136,17 @@ public final class CustomLifeRotationController {
             chosen.forEach(id -> desired.put(id, TwistOwnership.ROTATING));
         }
         return new TwistSelection(desired);
+    }
+
+    private void addRandomEvent(CustomLifeProfile candidate, Map<String, TwistOwnership> desired) {
+        if (!desired.containsKey(TwistIds.RANDOM_EVENTS)) return;
+        else if (!runtime.manager().isActive(TwistIds.RANDOM_EVENTS)) return;
+
+        String event = RandomEventSchedule.eventOf(runtime.manager().snapshot(TwistIds.RANDOM_EVENTS).data());
+        if (event.isEmpty() || desired.containsKey(event)) return;
+        else if (candidate.rotation().enabled() && candidate.selection().rotating().contains(event)) return;
+
+        desired.put(event, TwistOwnership.ROTATING);
     }
 
     private void include(String id, List<String> eligible, Set<String> chosen, Set<String> persistent, int limit) {
