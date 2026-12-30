@@ -12,6 +12,7 @@ import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaCommand;
 import net.mat0u5.lifeseries.seasons.season.pastlife.PastLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeCommands;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCommands;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeTriviaCommand;
 import net.mat0u5.lifeseries.seasons.secretsociety.SocietyCommands;
 import net.mat0u5.lifeseries.seasons.subin.SubInCommands;
@@ -103,6 +104,7 @@ public abstract class CustomCommand extends Command {
 				,new DoubleLifeCommands()
 				,new SecretLifeCommands()
 				,new WildLifeCommands()
+				,new SuperpowerCommands()
 				,new PastLifeCommands()
 				,new NiceLifeCommands()
 				,new FinalLifeCommands()

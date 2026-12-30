@@ -6,6 +6,7 @@ import com.google.gson.reflect.TypeToken;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestion;
 import net.mat0u5.lifeseries.seasons.twist.LinkedVisit;
+import net.mat0u5.lifeseries.seasons.twist.PendingRewards;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
@@ -26,7 +27,9 @@ import static net.mat0u5.matlib.MatLib.server;
 public final class CustomLifeVisits {
     private static final Gson GSON = new Gson();
     private static final String FILE_NAME = "custom-life-visits.json";
+    private static final String REWARDS_FILE_NAME = "custom-life-visit-rewards.properties";
     private final Map<UUID, Entry> visits = new HashMap<>();
+    private final PendingRewards rewards = new PendingRewards();
 
     public static final class Entry {
         private final LinkedVisit visit;
@@ -54,6 +57,10 @@ public final class CustomLifeVisits {
                 .orElse(null);
     }
 
+    PendingRewards rewards() {
+        return rewards;
+    }
+
     List<Entry> all() {
         return List.copyOf(visits.values());
     }
@@ -78,7 +85,9 @@ public final class CustomLifeVisits {
     void load() {
         visits.clear();
         Path file = file();
-        if (file == null || !Files.exists(file)) return;
+        if (file == null) return;
+        loadRewards(file.resolveSibling(REWARDS_FILE_NAME));
+        if (!Files.exists(file)) return;
         try {
             Map<UUID, Entry> saved = GSON.fromJson(Files.readString(file), new TypeToken<Map<UUID, Entry>>() {}.getType());
             if (saved != null) visits.putAll(saved);
@@ -101,9 +110,18 @@ public final class CustomLifeVisits {
         }
     }
 
+    private void loadRewards(Path source) {
+        try {
+            rewards.load(source);
+        } catch (IOException | IllegalArgumentException failure) {
+            LifeSeries.LOGGER.error("Could not read the Custom Life visit rewards from {}, moving them aside", source, failure);
+            setAside(source);
+        }
+    }
+
     private static void setAside(Path file) {
         try {
-            Files.move(file, file.resolveSibling(FILE_NAME + ".broken"), StandardCopyOption.REPLACE_EXISTING);
+            Files.move(file, file.resolveSibling(file.getFileName() + ".broken"), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException failure) {
             LifeSeries.LOGGER.error("Could not move {} aside", file, failure);
         }

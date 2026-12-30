@@ -21,7 +21,16 @@ public final class CustomLifeProfiles {
      */
     @FunctionalInterface
     public interface LiveApply {
-        Runnable apply(Optional<CustomLifeProfile> previous, CustomLifeProfile candidate);
+        Transition apply(Optional<CustomLifeProfile> previous, CustomLifeProfile candidate);
+    }
+
+    /** A live change that can still be undone until its profile is saved. */
+    @FunctionalInterface
+    public interface Transition {
+        void rollback();
+
+        /** Runs once the profile is saved, for whatever cannot be undone. */
+        default void commit() {}
     }
 
     public CustomLifeProfiles(CustomLifeProfileStore store,
@@ -72,18 +81,19 @@ public final class CustomLifeProfiles {
         var next = new CustomLifeProfileStore.SavedProfile(Math.incrementExact(revision), candidate);
         try (var pending = store.prepare(next)) {
             Optional<CustomLifeProfile> previous = read().map(CustomLifeProfileStore.SavedProfile::profile);
-            Runnable rollback = Objects.requireNonNull(live.apply(previous, candidate), "live rollback");
+            Transition transition = Objects.requireNonNull(live.apply(previous, candidate), "live transition");
             try {
                 pending.commit();
             } catch (IOException | RuntimeException failure) {
                 try {
-                    rollback.run();
+                    transition.rollback();
                 } catch (RuntimeException rollbackFailure) {
                     failure.addSuppressed(rollbackFailure);
                 }
                 throw failure;
             }
             current = next;
+            transition.commit();
             return next;
         }
     }

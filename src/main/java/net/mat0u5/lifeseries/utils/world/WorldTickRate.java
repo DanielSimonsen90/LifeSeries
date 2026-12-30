@@ -20,6 +20,11 @@ public final class WorldTickRate {
         return 20;
     }
 
+    public static float baseline() {
+        TickRateArbiter control = arbiterForServer();
+        return control == null ? current() : (float) control.baseline();
+    }
+
     private static TickRateArbiter arbiterForServer() {
         if (server == null) return null;
         if (owner != server) {

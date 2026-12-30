@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.seasons.twist;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +23,7 @@ public final class ProfileEditorSmokeTest {
     public static void main(String[] args) throws Exception {
         entriesKeepEveryValueType();
         profilesFollowTheSavedRevision();
+        liveChangesCommitOnlyOnceSaved();
         changesAreDescribed();
         messagesSurviveTheWire();
     }
@@ -88,6 +90,42 @@ public final class ProfileEditorSmokeTest {
             check(applied[0] == 1, "saving leaves the running game alone");
             check(profiles(path).read().orElseThrow().profile().equals(second), "the saved profile reopens unchanged");
         } finally {
+            Files.deleteIfExists(path);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    private static void liveChangesCommitOnlyOnceSaved() throws Exception {
+        Path directory = Files.createTempDirectory("profile-commit-test");
+        Path path = directory.resolve("profile.properties");
+        Path obstacle = path.resolve("obstacle");
+        try {
+            var profiles = profiles(path);
+            var draft = profile(Map.of("count", TwistOwnership.PERSISTENT), Map.of());
+            var steps = new ArrayList<String>();
+            var transition = new CustomLifeProfiles.Transition() {
+                @Override public void rollback() { steps.add("rollback"); }
+
+                @Override public void commit() { steps.add("commit"); }
+            };
+
+            refuses(IOException.class, () -> profiles.apply(() -> true, 0, draft, (previous, next) -> {
+                try {
+                    Files.createDirectory(path);
+                    Files.createFile(obstacle);
+                } catch (IOException failure) {
+                    throw new AssertionError(failure);
+                }
+                return transition;
+            }), "unsaved profile");
+            check(steps.equals(List.of("rollback")), "a failed save rolls back and commits nothing");
+
+            Files.delete(obstacle);
+            Files.delete(path);
+            profiles.apply(() -> true, 0, draft, (previous, next) -> transition);
+            check(steps.equals(List.of("rollback", "commit")), "a saved profile commits");
+        } finally {
+            Files.deleteIfExists(obstacle);
             Files.deleteIfExists(path);
             Files.deleteIfExists(directory);
         }

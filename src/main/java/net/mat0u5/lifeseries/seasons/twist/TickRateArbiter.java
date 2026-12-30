@@ -53,6 +53,11 @@ public final class TickRateArbiter {
         queue.schedule(durationTicks, () -> expire(owner, onReturn));
     }
 
+    /** The rate the world returns to, without any temporary override or half finished ramp. */
+    public double baseline() {
+        return hasTemporarySpeed() || ramping ? baseline : current.getAsDouble();
+    }
+
     public boolean hasTemporarySpeed() {
         return !overrides.isEmpty() || returning;
     }

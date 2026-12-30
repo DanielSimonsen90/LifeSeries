@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween;
 
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.InBetweenChoice;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestion;
@@ -72,8 +73,13 @@ public interface InBetweenSeason {
 
     default void onVisitStarted(ServerPlayer player) {}
 
-    /** Closes a shared visit, before anything is granted, so that it can only be granted once. */
-    default void onSharedCommit(UUID player) {}
+    /** Grants a shared visit's reward once. False leaves the visit open, so the pick can be made again. */
+    default boolean onSharedCommit(List<ServerPlayer> soulmates, UUID driver, InBetweenChoice choice) {
+        return false;
+    }
+
+    /** Finishes a shared reward that was interrupted before the player received it. */
+    default void deliverPendingReward(ServerPlayer player) {}
 
     /** The players who have to agree on a shared visit, or null while one of them is missing. */
     default List<ServerPlayer> agreeingSoulmates(UUID player) {

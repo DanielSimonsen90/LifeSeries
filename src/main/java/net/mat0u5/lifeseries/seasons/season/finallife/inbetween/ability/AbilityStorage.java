@@ -29,9 +29,9 @@ public class AbilityStorage {
 		return server.getWorldPath(LevelResource.ROOT).resolve("lifeseries").resolve(FILE_NAME);
 	}
 
-	public static void save(Map<UUID, List<Ability>> abilities) {
+	public static boolean save(Map<UUID, List<Ability>> abilities) {
 		Path file = getFile();
-		if (file == null) return;
+		if (file == null) return false;
 
 		JsonObject players = new JsonObject();
 		for (Map.Entry<UUID, List<Ability>> entry : abilities.entrySet()) {
@@ -64,8 +64,10 @@ public class AbilityStorage {
 			Path temp = file.resolveSibling(FILE_NAME + ".tmp");
 			Files.writeString(temp, GSON.toJson(root), StandardCharsets.UTF_8);
 			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+			return true;
 		} catch (IOException e) {
 			LifeSeries.LOGGER.error("[Abilities] Failed to save {}", file, e);
+			return false;
 		}
 	}
 

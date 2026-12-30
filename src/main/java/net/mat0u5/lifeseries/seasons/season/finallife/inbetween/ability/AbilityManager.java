@@ -58,8 +58,8 @@ public class AbilityManager {
 		return LifeSeries.currentSeason instanceof CustomLife custom && custom.usesInBetween();
 	}
 
-	public static void saveStoredAbilities() {
-		AbilityStorage.save(grants.all());
+	public static boolean saveStoredAbilities() {
+		return AbilityStorage.save(grants.all());
 	}
 
 	// Final Life keeps cooldowns in memory only

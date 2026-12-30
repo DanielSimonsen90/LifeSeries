@@ -10,6 +10,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenInstanc
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.InBetweenChoice;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
@@ -216,7 +217,7 @@ final class CustomLifeInBetweenProbe {
         die("PairOne", 0, "PairOne", "PairTwo");
         then(1, () -> {
             checkShared("second shared visit");
-            custom().onSharedCommit(id("PairOne"));
+            custom().onSharedCommit(List.of(), id("PairOne"), InBetweenChoice.empty());
         });
         then(40, () -> {
             check(!inside("PairOne") && !inside("PairTwo"), "a visit left closed by a failed exit is retried");

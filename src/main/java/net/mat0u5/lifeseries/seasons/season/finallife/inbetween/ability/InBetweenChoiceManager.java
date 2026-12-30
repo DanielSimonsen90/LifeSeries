@@ -138,8 +138,12 @@ public class InBetweenChoiceManager {
 		choosing = inside;
 		if (++choiceTicks >= CHOICE_EXIT_DELAY) {
 			inBetween.finished = true;
-			if (shared) InBetweenManager.commitSharedChoice(soulmates, player, choices.get(inside));
-			else InBetweenManager.exitInBetween(player, choices.get(inside));
+
+			if (!shared) InBetweenManager.exitInBetween(player, choices.get(inside));
+			else if (!InBetweenManager.commitSharedChoice(soulmates, player, choices.get(inside))) {
+				inBetween.finished = false;
+				choiceTicks = 0;
+			}
 		}
 	}
 

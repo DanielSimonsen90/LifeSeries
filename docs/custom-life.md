@@ -103,7 +103,7 @@ While the twist is off, superpowers can be earned like [abilities](#earned-abili
 
 Time Control replaces the Time Dilation rate without stacking, then returns to the current rate. A second use restarts the duration and spends that player's cooldown.
 
-The `/superpower` commands (guide, Dungeon Master, Egguh, Life Link) remain Wild Life only, so powers that need them are limited in Custom Life. The client smoothing and sound pitch for tick rate changes are also Wild Life only.
+The player commands for superpowers (`/superpower guide`, `reunion` and `lastheart`, `/egguh` and `/dungeon`) work in Custom Life too. The `/superpower` administration commands remain Wild Life only. The client smoothing and sound pitch for tick rate changes are also Wild Life only.
 
 ## Trivia Bot
 
@@ -129,6 +129,7 @@ With [Soulmate Bond](#soulmate-bond) also selected, the pair shares one visit:
 - Both have to stand in the same ring, with both online. The ability is granted once to each of them, and each pays its normal heart cost. A ring offering an ability the other soulmate holds is left out.
 - The visit waits for a disconnected soulmate and survives a server restart.
 - A failed exit teleport is retried without repeating the grant.
+- A grant interrupted by a crash or a failed save is finished when the player rejoins.
 - A soulmate whose other half is out of lives, online or not, visits alone.
 - Second Wind, Shield Bash, Snail Protect, Ground Pound, Invisibility, Parry, Ride Ravager, Smoke Screen, Summon Vexes and Throw End Crystals share one cooldown between the two. Other abilities keep their own.
 

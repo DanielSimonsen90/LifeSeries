@@ -18,6 +18,7 @@ public final class LegacyGameplaySmokeTest {
         worldSpeed();
         overlappingRates();
         endedOverrides();
+        baselineUnderOverride();
         snow();
     }
 
@@ -111,6 +112,21 @@ public final class LegacyGameplaySmokeTest {
         clock.advance(68);
         check(clock.rate, 20d, "final override releases to normal");
         check(returns[0], 2, "only the final release announces the return");
+    }
+
+    private static void baselineUnderOverride() {
+        var clock = new RateClock();
+        var rate = new TickRateArbiter(() -> clock.rate, value -> clock.rate = value, clock::schedule);
+        check(rate.baseline(), 20d, "an untouched world is its own baseline");
+        rate.temporarilySet(5, 2, 10, () -> {});
+        clock.advance(4);
+        check(rate.baseline(), 20d, "an override is not the baseline");
+
+        double previous = rate.baseline();
+        rate.setBaseline(10);
+        rate.setBaseline(previous);
+        clock.advance(20);
+        check(clock.rate, 20d, "a slowdown started during an override restores the normal rate");
     }
 
     private static void endedOverrides() {

@@ -152,7 +152,9 @@ public final class CustomLifeTriviaBots {
         int chance = trialPercent;
         TaskScheduler.scheduleTask(TRIAL_DELAY_TICKS, () -> {
             ServerPlayer online = PlayerUtils.getPlayer(player);
-            if (online != null) AbilityManager.rollTrial(online, TrialSource.TRIVIA_BOT, chance);
+            if (online == null || !(LifeSeries.currentSeason instanceof CustomLife custom)) return;
+            else if (!custom.offersTrials(TrialSource.TRIVIA_BOT)) return;
+            AbilityManager.rollTrial(online, TrialSource.TRIVIA_BOT, chance);
         });
     }
 

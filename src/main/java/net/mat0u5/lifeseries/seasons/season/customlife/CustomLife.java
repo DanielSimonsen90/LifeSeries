@@ -53,6 +53,8 @@ import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
 import net.mat0u5.lifeseries.seasons.twist.TrialSource;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.InBetweenChoice;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfiles;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -698,11 +700,21 @@ public final class CustomLife extends Season implements InBetweenSeason {
     }
 
     private static Runnable endDisabledTrials(CustomLifeProfile desired) {
+        return AbilityManager.retainTrialSources(trialSources(desired));
+    }
+
+    /** Whether a trial from this source may still be handed out. */
+    boolean offersTrials(TrialSource source) {
+        var desired = currentProfile();
+        return desired != null && abilitiesConfigured() && trialSources(desired).contains(source);
+    }
+
+    private static Set<TrialSource> trialSources(CustomLifeProfile desired) {
         var sources = EnumSet.noneOf(TrialSource.class);
         var triviaMode = desired.selection().ownership().getOrDefault(CustomLifeTrivia.ID, TwistOwnership.DISABLED);
         if (triviaMode != TwistOwnership.DISABLED) sources.add(TrialSource.TRIVIA_BOT);
         if (hasSecretTasks(desired)) sources.add(TrialSource.SECRET_TASK);
-        return AbilityManager.retainTrialSources(sources);
+        return sources;
     }
 
     @Override public String getTeamForPlayer(ServerPlayer player) {
@@ -966,9 +978,34 @@ public final class CustomLife extends Season implements InBetweenSeason {
         visits.depart(player);
     }
 
-    @Override public void onSharedCommit(UUID player) {
+    @Override public boolean onSharedCommit(List<ServerPlayer> soulmates, UUID driver, InBetweenChoice choice) {
+        if (choice.ability() != null) {
+            var participants = soulmates
+                    .stream()
+                    .map(ServerPlayer::getUUID)
+                    .toList();
+            if (!visits.rewards().add(participants, choice.ability().ability().name())) {
+                LifeSeries.LOGGER.error("Could not save the shared visit reward, so the visit stays open");
+                return false;
+            }
+        }
+        closeVisit(driver);
+        soulmates.forEach(this::deliverPendingReward);
+        return true;
+    }
+
+    @Override public void deliverPendingReward(ServerPlayer player) {
+        if (!visits.rewards().has(player.getUUID())) return;
+        closeVisit(player.getUUID());
+        visits.rewards().deliver(player.getUUID(), reward -> {
+            AbilityManager.addAbility(player, Abilities.valueOf(reward), true);
+            return AbilityManager.saveStoredAbilities();
+        });
+    }
+
+    private void closeVisit(UUID player) {
         var entry = visits.find(player);
-        if (entry == null) return;
+        if (entry == null || entry.visit().closed()) return;
         entry.visit().close();
         visits.save();
     }
@@ -1095,7 +1132,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         return voting != null;
     }
 
-    public Runnable applyLive(CustomLifeProfile candidate) {
+    public CustomLifeProfiles.Transition applyLive(CustomLifeProfile candidate) {
         requireLiveApplicable(candidate);
         if (!sessionRunning()) {
             LivesManager previousLives = livesManager;
@@ -1104,22 +1141,32 @@ public final class CustomLife extends Season implements InBetweenSeason {
             // CLARIFICATION: a failed start leaves its profile cached, which would outlive this edit
             profile = null;
             selectLives(candidate);
-            releaseDisabledVisits(saved, candidate);
-            return () -> {
-                useLivesManager(previousLives);
-                profile = cached;
-            };
+            return transition(
+                    () -> {
+                        useLivesManager(previousLives);
+                        profile = cached;
+                    },
+                    () -> releaseDisabledVisits(saved, candidate));
         }
         var previous = profile;
         var replaced = currentProfile();
         Runnable rollback = rotation.apply(effectiveProfile(candidate), rotationLimit(candidate));
         profile = candidate;
-        releaseDisabledVisits(replaced, candidate);
         Runnable restoreTrials = endDisabledTrials(candidate);
-        return () -> {
-            rollback.run();
-            restoreTrials.run();
-            profile = previous;
+        return transition(
+                () -> {
+                    rollback.run();
+                    restoreTrials.run();
+                    profile = previous;
+                },
+                () -> releaseDisabledVisits(replaced, candidate));
+    }
+
+    private static CustomLifeProfiles.Transition transition(Runnable rollback, Runnable commit) {
+        return new CustomLifeProfiles.Transition() {
+            @Override public void rollback() { rollback.run(); }
+
+            @Override public void commit() { commit.run(); }
         };
     }
 

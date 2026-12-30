@@ -164,7 +164,7 @@ final class CustomLifeAbilitiesProbe {
         check(AbilityManager.grantTrial(player, Abilities.DASH, TrialSource.SECRET_TASK), "trial before a failed change");
         var rollback = custom.applyLive(profile(false, 0));
         check(!AbilityManager.hasStoredAbility(player, Abilities.DASH), "the change ends the trial");
-        rollback.run();
+        rollback.rollback();
         check(AbilityManager.getAbility(player, Abilities.DASH) != null, "rollback hands the trial back");
         AbilityManager.clearAbilities(player);
     }

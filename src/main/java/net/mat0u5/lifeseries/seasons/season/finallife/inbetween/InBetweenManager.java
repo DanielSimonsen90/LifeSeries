@@ -187,6 +187,8 @@ public class InBetweenManager {
 			ServerPlayer player = ref.get();
 			InBetweenSeason season = season();
 			if (player == null) return;
+			if (season != null) season.deliverPendingReward(player);
+
 			if (!isInInBetween(player)) {
 				rejoinAwaitedVisit(player);
 				return;
@@ -462,12 +464,10 @@ public class InBetweenManager {
 	}
 
 	/** Gives the pick to everyone who has to agree on it, then lets them all out. */
-	public static void commitSharedChoice(List<ServerPlayer> soulmates, ServerPlayer driver, InBetweenChoice choice) {
-		season().onSharedCommit(driver.getUUID());
-		if (choice.ability() != null) {
-			soulmates.forEach(soulmate -> AbilityManager.addAbility(soulmate, choice.ability().ability(), true));
-		}
+	public static boolean commitSharedChoice(List<ServerPlayer> soulmates, ServerPlayer driver, InBetweenChoice choice) {
+		if (!season().onSharedCommit(soulmates, driver.getUUID(), choice)) return false;
 		exitInBetween(driver, null);
+		return true;
 	}
 
 	public static void discardInstance(ServerPlayer player) {

@@ -21,7 +21,7 @@ final class CustomLifeTimeDilation implements Twist {
     public void activate(TwistActivationContext context) {
         clock = context.clock();
         if (startedAt < 0) startedAt = clock.elapsedTicks();
-        previousRate = WorldTickRate.current();
+        previousRate = WorldTickRate.baseline();
         context.own(() -> WorldTickRate.set(previousRate));
         updateRate();
     }

@@ -192,7 +192,7 @@ public final class TwistRuntimeSmokeTest {
             Files.createDirectory(path);
             try {
                 profiles.apply(() -> true, 0, profile, (previous, candidate) ->
-                        runtime.applyReversible(candidate.selection()));
+                        runtime.applyReversible(candidate.selection())::run);
                 throw new AssertionError("profile persistence failure accepted");
             } catch (java.io.IOException expected) {
                 check(runtime.checkpoint().equals(originalState), "failed profile save restores running state");
@@ -200,7 +200,7 @@ public final class TwistRuntimeSmokeTest {
             }
             Files.delete(path);
             var saved = profiles.apply(() -> true, 0, profile, (previous, candidate) ->
-                    runtime.applyReversible(candidate.selection()));
+                    runtime.applyReversible(candidate.selection())::run);
             check(store.load().orElseThrow().equals(saved), "profile round-trips after successful apply");
             check(runtime.manager().isActive("next"), "successful apply activates selection");
             try {
