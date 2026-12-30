@@ -1,13 +1,11 @@
 package net.mat0u5.lifeseries.seasons.season.nicelife;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
-import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.player.PermissionManager;
 import net.minecraft.commands.CommandSourceStack;
@@ -31,26 +29,11 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     public List<String> getAdminCommands() {
-        return List.of("vote", "nicelife", "nicelist", "naughtylist");
-    }
-    public List<String> getNonAdminCommands() {
-        return List.of("vote");
+        return List.of("nicelife", "nicelist", "naughtylist");
     }
 
     @Override
     public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(
-                literal("vote")
-                        .executes(context -> vote(context.getSource()))
-                        .then(literal("forceNext")
-                                .requires(requireAdmin())
-                                .then(argument("type", stringArg())
-                                        .suggests(suggestList(List.of("none", "nicelist", "naughtylist")))
-                                        .executes(context -> forceNextVote(context.getSource(), StringArgumentType.getString(context, "type")))
-                                )
-                        )
-        );
-
         dispatcher.register(
                 literal("nicelife")
                         .requires(requireAdmin())
@@ -253,28 +236,6 @@ public class NiceLifeCommands extends CustomCommand {
         return 1;
     }
 
-    private int forceNextVote(CommandSourceStack source, String type) {
-        if (checkBanned(source)) return -1;
-
-        switch (type) {
-            case "none":
-                NiceLifeVotingManager.forcedTriviaVote = Optional.of(NiceLifeVotingManager.VoteType.NONE);
-                break;
-            case "nicelist":
-                NiceLifeVotingManager.forcedTriviaVote = Optional.of(NiceLifeVotingManager.VoteType.NICE_LIST);
-                break;
-            case "naughtylist":
-                NiceLifeVotingManager.forcedTriviaVote = Optional.of(NiceLifeVotingManager.VoteType.NAUGHTY_LIST);
-                break;
-            default:
-                sendCommandFailure(source, ModifiableText.NICELIFE_VOTE_ERROR_UNKNOWN.get());
-                return -1;
-        }
-
-        sendCommandFeedback(source, ModifiableText.NICELIFE_VOTE_SET.get(type));
-        return 1;
-    }
-
     private int wakeup(CommandSourceStack source) {
         if (checkBanned(source)) return -1;
         ServerPlayer self = source.getPlayer();
@@ -343,38 +304,6 @@ public class NiceLifeCommands extends CustomCommand {
 
             NiceLife.forceSleepTicks = 5;
         }
-        return 1;
-    }
-
-    private int vote(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        ServerPlayer self = source.getPlayer();
-        if (self == null) return -1;
-
-        if (!NiceLifeVotingManager.niceListMembers.contains(self.getUUID())) {
-            sendCommandFailure(source, ModifiableText.NICELIFE_VOTE_ERROR_NICELIST_MISSING.get());
-            return -1;
-        }
-        if (NiceLifeVotingManager.voteType != NiceLifeVotingManager.VoteType.NICE_LIST_LIFE) {
-            sendCommandFailure(source, ModifiableText.NICELIFE_VOTE_ERROR_NICELIST_PROGRESS.get());
-            return -1;
-        }
-        if (((IPlayer) self).ls$isDead()) {
-            sendCommandFailure(source, ModifiableText.NICELIFE_VOTE_ERROR_DEAD.get());
-            return -1;
-        }
-        if (((IPlayer) self).ls$isWatcher()) {
-            sendCommandFailure(source, ModifiableText.NICELIFE_VOTE_ERROR_WATCHER.get());
-            return -1;
-        }
-
-        boolean success = NiceLifeVotingManager.openNiceListLifeVote(self);
-
-        if (!success) {
-            sendCommandFailure(source, ModifiableText.NICELIFE_VOTE_ERROR_TARGET.get());
-            return -1;
-        }
-
         return 1;
     }
 }

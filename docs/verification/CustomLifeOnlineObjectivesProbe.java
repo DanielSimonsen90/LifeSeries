@@ -114,7 +114,7 @@ final class CustomLifeOnlineObjectivesProbe {
         var dirt = new ItemStack(Items.DIRT);
         check(dirt.getComponents().has(DataComponents.CONSUMABLE), "Hunger makes non-food consumable");
         check(!new ItemStack(Items.ENDER_PEARL).getComponents().has(DataComponents.CONSUMABLE), "Hunger respects native exclusions");
-        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "custom-life vote nice");
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "vote start nicelist");
         check(!custom.submitVote(one, one), "Nice List excludes self-votes");
         check(custom.submitVote(one, two) && !custom.submitVote(one, three), "Nice List accepts one initial vote");
         check(custom.submitVote(three, two), "a second voter can support the same player");

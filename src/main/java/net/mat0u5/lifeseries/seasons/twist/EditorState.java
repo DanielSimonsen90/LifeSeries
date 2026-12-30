@@ -43,7 +43,7 @@ public record EditorState(
             lines.add(line(TWIST, twist.id(), Boolean.toString(twist.active()), String.join(LIST_SEPARATOR, modes)));
             for (EditorSetting setting : twist.settings()) {
                 lines.add(line(SETTING, setting.key(), setting.kind().name(), setting.expected(),
-                        String.join(LIST_SEPARATOR, setting.choices())));
+                        String.join(LIST_SEPARATOR, setting.choices()), setting.fallback()));
             }
         }
         warnings.forEach(warning -> lines.add(line(WARNING, warning)));
@@ -75,7 +75,8 @@ public record EditorState(
                 case SETTING -> twists
                         .get(twists.size() - 1)
                         .settings()
-                        .add(new EditorSetting(fields[1], EditorSettingKind.valueOf(fields[2]), fields[3], list(fields[4])));
+                        .add(new EditorSetting(
+                                fields[1], EditorSettingKind.valueOf(fields[2]), fields[3], list(fields[4]), fields[5]));
                 case WARNING -> warnings.add(fields[1]);
                 case ACTION -> actions.add(new EditorAction(EditorActionType.valueOf(fields[1]), fields[2], fields[3]));
                 default -> throw new IllegalArgumentException("Unknown editor line: " + fields[0]);

@@ -316,11 +316,11 @@ public final class CustomLifeEditor {
                         id,
                         running && LifeSeries.currentSession.getTwistRuntime().manager().isActive(id),
                         CustomLife.allowedModes(id),
-                        settings(rules.getOrDefault(id, Map.of()))))
+                        settings(id, rules.getOrDefault(id, Map.of()))))
                 .toList();
     }
 
-    private static List<EditorSetting> settings(Map<String, CustomLifeProfile.SettingRule> rules) {
+    private static List<EditorSetting> settings(String twist, Map<String, CustomLifeProfile.SettingRule> rules) {
         return rules
                 .entrySet()
                 .stream()
@@ -329,7 +329,8 @@ public final class CustomLifeEditor {
                         entry.getKey(),
                         kind(entry.getValue()),
                         entry.getValue().expected(),
-                        entry.getValue().choices()))
+                        entry.getValue().choices(),
+                        CustomLifeSettingDefaults.of(twist, entry.getKey())))
                 .toList();
     }
 

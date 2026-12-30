@@ -45,7 +45,7 @@ Commands are under `/garden-event` (see `docs/garden-event-api.md`).
 ### Play
 
 - ⬛ Lives are assigned, soulmates pair after about a minute.
-- ⬛ `/custom-life ability grant <player> <ability>`: the key works.
+- ⬛ `/ability add <player> <ability>`: the key works.
 - ⬛ A Trivia Bot arrives, the question screen works, the reward arrives.
 - ⬛ A death sends the pair to the In-Between, both stand in one ring, both exit with the ability.
 - ⬛ Summon brings the third player into the bond.

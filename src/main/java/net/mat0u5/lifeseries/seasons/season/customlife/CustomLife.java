@@ -126,7 +126,9 @@ public final class CustomLife extends Season implements InBetweenSeason {
             CustomLifeTrivia.ID,
             CustomLifeSnails.ID);
     private static final long DEFAULT_ROTATION_TICKS = 5 * 60 * 20L;
-    private static final int DEFAULT_TRIAL_PERCENT = 10;
+    static final int DEFAULT_TRIAL_PERCENT = 10;
+    static final int DEFAULT_ASSIGN_SECONDS = 60;
+    static final int DEFAULT_TURN_OFF_PERCENT = 75;
 
     private final LivesManager countLives = livesManager;
     private final CustomTimeLivesManager timeLives = new CustomTimeLivesManager();
@@ -515,7 +517,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
     }
 
     int soulmateAssignmentSeconds() {
-        return number(profile, CustomLifeSoulmates.ID, "assign_seconds", 60);
+        return number(profile, CustomLifeSoulmates.ID, "assign_seconds", DEFAULT_ASSIGN_SECONDS);
     }
 
     private boolean soulmateFlag(String name) {
@@ -880,15 +882,19 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     /** Lets a visit's players out without a reward. */
     public void cancelVisit(ServerPlayer player) {
+        if (!hasVisit(player)) throw new IllegalStateException(player.getScoreboardName() + " has no open visit");
+
         var entry = visits.find(SummonAbility.getUUIDOrSummonerUUID(player.getUUID()));
-        if (entry == null && !InBetweenManager.isInInBetween(player)) {
-            throw new IllegalStateException(player.getScoreboardName() + " has no open visit");
-        }
         if (entry != null) {
             entry.visit().close();
             visits.save();
         }
         if (InBetweenManager.isInInBetween(player)) InBetweenManager.exitInBetween(player, null);
+    }
+
+    public boolean hasVisit(ServerPlayer player) {
+        return visits.find(SummonAbility.getUUIDOrSummonerUUID(player.getUUID())) != null
+                || InBetweenManager.isInInBetween(player);
     }
 
     /** Takes a visit's Trivia Bot away without a reward. Its other requirements still apply. */
@@ -1109,7 +1115,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         var runtime = owner.getTwistRuntime();
         if (!runtime.clock().running()) return;
         int duration = owner.isInfiniteSession() ? 144000 : owner.getSessionLength().getTicks();
-        double turnOff = number(profile, CallbackRotation.ID, "turn_off_percent", 75) / 100.0;
+        double turnOff = number(profile, CallbackRotation.ID, "turn_off_percent", DEFAULT_TURN_OFF_PERCENT) / 100.0;
         int nextLimit = callback.schedule.tick(runtime.clock().elapsedTicks(), duration, turnOff,
                 profile.rotation().maxConcurrent());
         if (nextLimit >= 0) rotation.rotate(nextLimit);
@@ -1143,7 +1149,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
         }
     }
 
-    boolean votingActive() {
+    public boolean votingActive() {
         return voting != null;
     }
 

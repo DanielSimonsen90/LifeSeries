@@ -5,10 +5,12 @@ import net.mat0u5.lifeseries.command.*;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.seasons.boogeyman.BoogeymanCommand;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLifeCommands;
-import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeCommands;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenCommands;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityCommands;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaCommand;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaCommand;
+import net.mat0u5.lifeseries.seasons.season.nicelife.VoteCommands;
 import net.mat0u5.lifeseries.seasons.season.pastlife.PastLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeCommands;
@@ -107,7 +109,9 @@ public abstract class CustomCommand extends Command {
 				,new SuperpowerCommands()
 				,new PastLifeCommands()
 				,new NiceLifeCommands()
-				,new FinalLifeCommands()
+				,new VoteCommands()
+				,new InBetweenCommands()
+				,new AbilityCommands()
 				,new WildLifeTriviaCommand()
 				,new NiceLifeTriviaCommand()
 				,new InBetweenTriviaCommand()

@@ -10,9 +10,9 @@ import net.mat0u5.matlib.utils.player.TeamUtils;
 import java.util.List;
 
 /** Adds Final Life's progression tiers while the Count-Based Lives provider owns the scores. */
-final class CustomLifeFinalProgression implements Twist {
+public final class CustomLifeFinalProgression implements Twist {
     static final String ID = "final_life_progression";
-    static final int STARTING_LIVES = 6;
+    public static final int STARTING_LIVES = 6;
     private static final String TEAM_PREFIX = "cl_final_";
     private final CustomLife season;
     private static final List<LivesManager.LivesTeam> TIERS = new FinalLifeLivesManager().getDefaultTeams();

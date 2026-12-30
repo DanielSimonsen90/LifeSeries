@@ -27,7 +27,7 @@ setting.count_based_lives.default_lives=whole:4
 
 A player needs the mod installed client-side while Earned Abilities, Superpowers, Trivia Bot or Snails is enabled, or is in the rotating pool while rotation is on. Applying a profile that adds one of them disconnects players without the mod, also mid-session. The GUI preview does not warn about this.
 
-Without those twists, players without the mod can join and play. They vote with `/custom-vote <player>`, and with [Hunger](#hunger-and-mob-swap) on they miss the client's eating prediction.
+Without those twists, players without the mod can join and play. They vote with `/vote <player>`, and with [Hunger](#hunger-and-mob-swap) on they miss the client's eating prediction.
 
 ## Rotation
 
@@ -87,7 +87,7 @@ Set `ownership.earned_abilities=PERSISTENT` with either lives system. Abilities 
 
 A grant is **Owned** (permanent) or a **Trial** from Trivia Bot or Secret Tasks. A trial changes no hearts and ends at the player's next trigger of the same source, or when that source is disabled. Granting an owned ability over a trial makes it permanent.
 
-`setting.earned_abilities.equip_cap` limits how many abilities a player has equipped. The default, `0`, is unlimited. A grant at the cap is held unequipped, and lowering the cap leaves equipped abilities as they are. Players swap with `/custom-ability equip <ability>` and `/custom-ability unequip <ability>`. Executors can use `/custom-life ability grant <player> <ability>`, `/custom-life ability trial <player> <source> <ability>` and `/custom-life ability end-trials <player> <source>`.
+`setting.earned_abilities.equip_cap` limits how many abilities a player has equipped. The default, `0`, is unlimited. A grant at the cap is held unequipped, and lowering the cap leaves equipped abilities as they are. Players swap with `/ability equip <ability>` and `/ability unequip <ability>`. Executors can use `/ability add <player> <ability>`, `/ability trial <player> <source> <ability>` and `/ability end-trials <player> <source>`, as well as `/ability get`, `remove` and `clear`.
 
 When several abilities could save a player, they are tried in this order: Ground Pound slam landing, Air Jump landing, Trident spin, Parry, Snail Protect, Second Wind. Only the first one that succeeds spends its cooldown. On 26.4, Second Wind still triggers at low health but cannot stop a lethal hit, in Custom Life or Final Life.
 
@@ -99,7 +99,7 @@ Ability cooldowns and spent charges survive a restart. They are saved when spent
 
 Set `ownership.superpowers=PERSISTENT` or `ROTATING` with either lives system. Every living player, late joiners included, gets a Wild Life superpower through the wildcard's random roll, and uses it with the superpower key. Assignments and cooldowns survive reload and restart. Disabling or rotating out the twist removes the rolled powers and ends a running Time Control, and a later rotation rolls new ones. A session pause switches running powers off and keeps the assignments. The power pool, blacklist, cooldowns and Time Control settings come from the Wild Life config.
 
-While the twist is off, superpowers can be earned like [abilities](#earned-abilities), as `superpower_<name>` entries with Trial and Owned grants. They need Earned Abilities, come from trials, In-Between rings and `/custom-life ability` commands, are swapped by players with `/custom-ability equip` and `unequip`, and draw from the same pool as the random roll. `wildcard` is never earnable. One superpower can be equipped at a time, and it counts towards the equip cap. Soulmates share an earned superpower's cooldown. While the twist is on, no superpower can be earned and earned ones are off until it ends or rotates out.
+While the twist is off, superpowers can be earned like [abilities](#earned-abilities), as `superpower_<name>` entries with Trial and Owned grants. They need Earned Abilities, come from trials, In-Between rings and `/ability` commands, are swapped by players with `/ability equip` and `unequip`, and draw from the same pool as the random roll. `wildcard` is never earnable. One superpower can be equipped at a time, and it counts towards the equip cap. Soulmates share an earned superpower's cooldown. While the twist is on, no superpower can be earned and earned ones are off until it ends or rotates out.
 
 Time Control replaces the Time Dilation rate without stacking, then returns to the current rate. A second use restarts the duration and spends that player's cooldown.
 
@@ -135,7 +135,7 @@ With [Soulmate Bond](#soulmate-bond) also selected, the pair shares one visit:
 
 ### Summon
 
-Summon is available while the In-Between is selected. With Soulmate Bond, the pair has one Summon between them and it links at most a third player, who cannot use it. The three share health, visits and deaths. A bonded player cannot be summoned. Summons last until the session ends, and the summoned player then waits again. Executors use `/custom-life summon add <player>` and `/custom-life summon remove <player>`.
+Summon is available while the In-Between is selected. With Soulmate Bond, the pair has one Summon between them and it links at most a third player, who cannot use it. The three share health, visits and deaths. A bonded player cannot be summoned. Summons last until the session ends, and the summoned player then waits again. Executors use `/ability options summon add <player>`, `remove <player>`, `list` and `clear`.
 
 ### In-Between Trivia
 
@@ -147,11 +147,18 @@ By default the third death of a player brings a Trivia Bot into the visit, which
 
 ### Executor cancel
 
-`/custom-life visit cancel <player>` releases a visit without a reward. `/custom-life visit cancel-trivia <player>` removes only the Trivia Bot, which opens the exit. Disabling the In-Between releases every visitor and summon without a reward.
+`/inbetween exit <player>` releases a visit without a reward. `/inbetween cancel-trivia <player>` removes only the Trivia Bot, which opens the exit. Disabling the In-Between releases every visitor and summon without a reward.
 
 ## Callback
 
-Set `ownership.callback=PERSISTENT` in a profile with rotation enabled and at least one rotating twist. Callback starts with one rotating mechanic, shortens the interval as the session progresses, and expands the finale up to the profile's concurrent cap. It holds the current selection in the brief lead-in to the finale and releases rotating mechanics at the cutoff. Persistent mechanics stay active. The default cutoff is 75% of the session. Set `setting.callback.turn_off_percent` to change it. Infinite sessions use the legacy two-hour reference duration.
+Callback is the finale for rotating wildcards. It adds no mechanic of its own: it decides how many of your rotating wildcards run, and how often they swap.
+
+1. One rotating wildcard runs at first, and the first swap comes after 5 minutes.
+2. As the session goes on, swaps come sooner (down to every 2.5 minutes) and more wildcards run at once, up to the profile's concurrent cap.
+3. Shortly before the cutoff it stops swapping, then runs as many as the cap allows for the last 5 minutes.
+4. At the cutoff every rotating wildcard ends. Persistent twists keep running.
+
+To use it, set `ownership.callback=PERSISTENT`, enable rotation and set at least one wildcard to `ROTATING`. The cutoff is 75% of the session; change it with `setting.callback.turn_off_percent`. Infinite sessions are timed as two-hour sessions.
 
 ## Final Life progression
 
@@ -159,7 +166,7 @@ Set `ownership.final_life_progression=PERSISTENT` with Count-Based Lives. Unassi
 
 ## Nice/Naughty voting
 
-Set `ownership.nice_naughty_voting=PERSISTENT`. Use `/custom-life vote nice` or `/custom-life vote naughty` to open a ballot while the session is running. Players can use `/custom-vote` for the ballot or `/custom-vote <player>` to submit directly. The ballot uses the Nice Life duration, member limits and red-player eligibility for the Naughty List. Voting follows active session time, and open ballots and membership are saved on reload or restart.
+Set `ownership.nice_naughty_voting=PERSISTENT`. Use `/vote start nicelist` or `/vote start naughtylist` to open a ballot while the session is running. Players can use `/vote` for the ballot or `/vote <player>` to submit directly. The ballot uses the Nice Life duration, member limits and red-player eligibility for the Naughty List. Voting follows active session time, and open ballots and membership are saved on reload or restart.
 
 Naughty List members become valid attack targets, periodically glow, and leave the list when they die or a later Naughty vote replaces the list. Nice List members are protected from justified attacks during their reward vote. A majority of eligible Nice List members can award a nonmember one life or, with Time-Based Lives, the existing gift amount. Executors start these votes independently of Trivia.
 
@@ -175,7 +182,7 @@ Set `ownership.winter_progression=PERSISTENT` to add overworld snow accumulation
 
 ## Executor GUI
 
-Executors with the mod installed client-side open it with `/custom-life gui`. `/session start` also opens it, instead of starting, while no profile is saved. It has three steps: twists, each with its ownership and settings in one scrolling list; session, with rotation and the choices available right now; and preview and apply. It shows the saved profile, or a starting draft when none is saved, with any warnings above the twists. The preview step lists what a draft would change, or why it cannot be applied, and warns when applying would cancel visits, Trivia encounters or trials. Preview changes nothing. Apply is offered after a valid preview.
+Executors with the mod installed client-side open it with `/custom-life gui`. `/session start` also opens it, instead of starting, while no profile is saved. It has three steps: twists, grouped into Lives, Wildcards, Bonds and abilities, Roles and tasks and World, each with its ownership and, unless it is off, its settings in one scrolling list; session, with rotation and the choices available right now; and preview and apply. It shows the saved profile, or a starting draft when none is saved, with any warnings above the twists. The preview step lists what a draft would change, or why it cannot be applied, and warns when applying would cancel visits, Trivia encounters or trials. Preview changes nothing. Apply is offered after a valid preview.
 
 Apply uses the same rules as `/custom-life profile apply`: a draft based on an older revision is refused, and so is an invalid one, leaving the running setup as it was. Discard changes drops unsaved edits and reads the saved profile again. While Custom Life is not selected, a preset keeps running untouched and the profile is only saved for later. A profile naming a twist without a Custom Life binding is refused in either case.
 

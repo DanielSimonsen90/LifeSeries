@@ -96,7 +96,7 @@ final class CustomLifeVoting implements Twist {
             case NICE_LIST_LIFE -> "Nice List reward";
             default -> throw new IllegalArgumentException("Invalid vote type");
         };
-        var message = Component.literal(label + " vote opened. Use /custom-vote.");
+        var message = Component.literal(label + " vote opened. Use /vote.");
         if (type == VoteType.NICE_LIST_LIFE) {
             PlayerUtils.broadcastMessage(eligiblePlayers().stream().filter(this::canVote).toList(), message);
         } else {

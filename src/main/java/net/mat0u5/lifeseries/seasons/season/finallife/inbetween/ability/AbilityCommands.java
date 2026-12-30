@@ -1,20 +1,16 @@
-package net.mat0u5.lifeseries.seasons.season.finallife;
+package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
-import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
-import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
-import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Ability;
-import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
 import net.mat0u5.lifeseries.seasons.subin.SubInManager;
+import net.mat0u5.lifeseries.seasons.twist.TrialSource;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
-import net.mat0u5.matlib.utils.other.TextUtils;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
@@ -28,85 +24,66 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-public class FinalLifeCommands extends CustomCommand {
+public class AbilityCommands extends CustomCommand {
 	@Override
 	public boolean isAllowed() {
-		return LifeSeries.isSeason(Seasons.FINAL_LIFE);
-	}
-	@Override
-	public Component getBannedText() {
-		return Component.nullToEmpty("This command is only available when playing Final Life.");
+		return AbilityManager.usesAbilities();
 	}
 
+	@Override
+	public Component getBannedText() {
+		return Component.nullToEmpty("This command is only available in Final Life, or in Custom Life with Earned Abilities.");
+	}
+
+	@Override
 	public List<String> getAdminCommands() {
-		return List.of("inbetween", "ability", "snail textures");
+		if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) return List.of("ability", "snail textures");
+		return List.of("ability");
+	}
+
+	@Override
+	public List<String> getNonAdminCommands() {
+		if (isCustomLife()) return List.of("ability");
+		return List.of();
 	}
 
 	@Override
 	public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(
-				literal("inbetween")
-						.requires(requireAdmin())
-						.then(literal("enter")
-								.executes(context -> enterInBetween(context.getSource()))
-								.then(argument("player", EntityArgument.players())
-										.executes(context -> enterInBetween(context.getSource(), EntityArgument.getPlayers(context, "player")))
-								)
-						)
-						.then(literal("exit")
-								.executes(context -> exitInBetween(context.getSource()))
-								.then(argument("player", EntityArgument.players())
-										.executes(context -> exitInBetween(context.getSource(), EntityArgument.getPlayers(context, "player")))
-								)
-						)
-						.then(literal("deaths")
-								.executes(context -> getDeaths(context.getSource()))
-								.then(literal("get")
-										.executes(context -> getDeaths(context.getSource()))
-										.then(argument("player", EntityArgument.player())
-												.executes(context -> getDeaths(context.getSource(), EntityArgument.getPlayer(context, "player")))
-										)
-								)
-								.then(literal("set")
-										.then(argument("player", EntityArgument.player())
-												.then(argument("amount", integerArg(0))
-														.executes(context -> setDeaths(context.getSource(), EntityArgument.getPlayer(context, "player"), IntegerArgumentType.getInteger(context, "amount")))
-												)
-										)
-								)
-						)
-		);
-		dispatcher.register(
 				literal("ability")
-						.requires(requireAdmin())
 						.then(literal("get")
+								.requires(requireAdmin())
 								.executes(context -> getAbilities(context.getSource()))
 								.then(argument("player", EntityArgument.player())
 										.executes(context -> getAbilities(context.getSource(), EntityArgument.getPlayer(context, "player")))
 								)
 						)
 						.then(literal("add")
+								.requires(requireAdmin())
 								.then(argument("player", EntityArgument.players())
 										.then(argument("ability", stringArg())
-												.suggests(suggestList(FinalLifeCommands::getAbilityNamesSuggestion))
+												.suggests(suggestList(AbilityCommands::getAbilityNamesSuggestion))
 												.executes(context -> addAbility(context.getSource(), EntityArgument.getPlayers(context, "player"), StringArgumentType.getString(context, "ability")))
 										)
 								)
 						)
 						.then(literal("remove")
+								.requires(requireAdmin())
 								.then(argument("player", EntityArgument.players())
 										.then(argument("ability", stringArg())
-												.suggests(suggestList(FinalLifeCommands::getAbilityNamesSuggestion))
+												.suggests(suggestList(AbilityCommands::getAbilityNamesSuggestion))
 												.executes(context -> removeAbility(context.getSource(), EntityArgument.getPlayers(context, "player"), StringArgumentType.getString(context, "ability")))
 										)
 								)
 						)
 						.then(literal("clear")
+								.requires(requireAdmin())
 								.then(argument("player", EntityArgument.players())
 										.executes(context -> clearAbilities(context.getSource(), EntityArgument.getPlayers(context, "player")))
 								)
 						)
 						.then(literal("options")
+								.requires(requireAdmin())
 								.then(literal("summon")
 										.then(literal("add")
 												.then(argument("player", stringArg())
@@ -132,69 +109,52 @@ public class FinalLifeCommands extends CustomCommand {
 										)
 								)
 						)
+						.then(literal("trial")
+								.requires(requireAdminIf(this::isCustomLife))
+								.then(argument("player", EntityArgument.player())
+										.then(argument("source", stringArg())
+												.suggests(suggestList(AbilityCommands::getTrialSourceSuggestions))
+												.then(argument("ability", stringArg())
+														.suggests(suggestList(AbilityCommands::getAbilityNamesSuggestion))
+														.executes(context -> lendAbility(context.getSource(), EntityArgument.getPlayer(context, "player"), StringArgumentType.getString(context, "ability"), StringArgumentType.getString(context, "source")))
+												)
+										)
+								)
+						)
+						.then(literal("end-trials")
+								.requires(requireAdminIf(this::isCustomLife))
+								.then(argument("player", EntityArgument.player())
+										.then(argument("source", stringArg())
+												.suggests(suggestList(AbilityCommands::getTrialSourceSuggestions))
+												.executes(context -> endTrials(context.getSource(), EntityArgument.getPlayer(context, "player"), StringArgumentType.getString(context, "source")))
+										)
+								)
+						)
+						.then(literal("equip")
+								.requires(requireIf(this::isCustomLife))
+								.then(argument("ability", stringArg())
+										.suggests(suggestList(AbilityCommands::getAbilityNamesSuggestion))
+										.executes(context -> equip(context.getSource(), StringArgumentType.getString(context, "ability"), true))
+								)
+						)
+						.then(literal("unequip")
+								.requires(requireIf(this::isCustomLife))
+								.then(argument("ability", stringArg())
+										.suggests(suggestList(AbilityCommands::getAbilityNamesSuggestion))
+										.executes(context -> equip(context.getSource(), StringArgumentType.getString(context, "ability"), false))
+								)
+						)
 		);
 	}
 
-	public int enterInBetween(CommandSourceStack source) {
-		List<ServerPlayer> players = new ArrayList<>();
-		ServerPlayer self = source.getPlayer();
-		if (self != null) players.add(self);
-		return enterInBetween(source, players);
-	}
-
-	public int exitInBetween(CommandSourceStack source) {
-		List<ServerPlayer> players = new ArrayList<>();
-		ServerPlayer self = source.getPlayer();
-		if (self != null) players.add(self);
-		return exitInBetween(source, players);
-	}
-
-	public int enterInBetween(CommandSourceStack source, Collection<ServerPlayer> targets) {
-		if (checkBanned(source)) return -1;
-		int entered = 0;
-		for (ServerPlayer player : targets) {
-			if (InBetweenManager.enterInBetween(player)) entered++;
-		}
-		sendCommandFeedback(source, ModifiableText.FINALLIFE_INBETWEEN_COMMAND_ENTER.get(entered, TextUtils.pluralize("player", entered)));
-		return entered;
-	}
-
-	public int exitInBetween(CommandSourceStack source, Collection<ServerPlayer> targets) {
-		if (checkBanned(source)) return -1;
-		int exited = 0;
-		for (ServerPlayer player : targets) {
-			if (!InBetweenManager.isInInBetween(player) && !InBetweenManager.hasInBetweenInstance(player)) continue;
-			InBetweenManager.exitInBetween(player, null);
-			exited++;
-		}
-		sendCommandFeedback(source, ModifiableText.FINALLIFE_INBETWEEN_COMMAND_EXIT.get(exited, TextUtils.pluralize("player", exited)));
-		return exited;
-	}
-
-	public int getDeaths(CommandSourceStack source) {
-		ServerPlayer self = source.getPlayer();
-		if (self == null) return -1;
-		return getDeaths(source, self);
-	}
-
-	public int getDeaths(CommandSourceStack source, ServerPlayer player) {
-		if (checkBanned(source)) return -1;
-		int deaths = InBetweenManager.getDeaths(player);
-		sendCommandFeedbackQuiet(source, ModifiableText.FINALLIFE_INBETWEEN_COMMAND_DEATHS_GET.get(player, deaths, TextUtils.pluralize("death", deaths)));
-		return deaths;
-	}
-
-	public int setDeaths(CommandSourceStack source, ServerPlayer player, int amount) {
-		if (checkBanned(source)) return -1;
-		InBetweenManager.setDeaths(player, amount);
-		sendCommandFeedback(source, ModifiableText.FINALLIFE_INBETWEEN_COMMAND_DEATHS_SET.get(player, amount));
-		return 1;
+	private boolean isCustomLife() {
+		return LifeSeries.currentSeason instanceof CustomLife;
 	}
 
 	private static List<String> getAbilityNamesSuggestion() {
 		List<String> names = new ArrayList<>();
 		for (Abilities ability : Abilities.values()) {
-			if (ability != Abilities.EMPTY) names.add(ability.name().toLowerCase(Locale.ROOT));
+			if (ability != Abilities.EMPTY && AbilityManager.isSupported(ability)) names.add(ability.name().toLowerCase(Locale.ROOT));
 		}
 		return names;
 	}
@@ -233,13 +193,11 @@ public class FinalLifeCommands extends CustomCommand {
 		if (checkBanned(source)) return -1;
 		Abilities ability = parseAbility(source, name);
 		if (ability == null) return -1;
-		if (!ability.isEnabled()) {
-			sendCommandFailure(source, ModifiableText.FINALLIFE_ABILITIES_COMMAND_DISABLED.get(ability.title()));
-			return -1;
-		}
+		if (checkUngrantable(source, ability)) return -1;
+
 		if (targets.size() == 1) {
 			ServerPlayer player = targets.iterator().next();
-			if (AbilityManager.hasAbility(player, ability)) {
+			if (AbilityManager.ownsAbility(player, ability)) {
 				sendCommandFailure(source, ModifiableText.FINALLIFE_ABILITIES_COMMAND_ADD_ALREADY.get(player, ability.title()));
 				return -1;
 			}
@@ -247,7 +205,7 @@ public class FinalLifeCommands extends CustomCommand {
 
 		int added = 0;
 		for (ServerPlayer player : targets) {
-			if (AbilityManager.hasAbility(player, ability)) continue;
+			if (AbilityManager.ownsAbility(player, ability)) continue;
 			AbilityManager.addAbility(player, ability, false);
 			added++;
 		}
@@ -326,6 +284,11 @@ public class FinalLifeCommands extends CustomCommand {
 		UUID uuid = parsePlayer(source, name);
 		if (uuid == null) return -1;
 
+		if (LifeSeries.currentSeason instanceof CustomLife custom && !custom.usesInBetween()) {
+			sendCommandFailure(source, Component.literal("Enable The In-Between in Custom Life first"));
+			return -1;
+		}
+
 		SummonAbility.SummonType forcedType = null;
 		if (animation != null) {
 			try {
@@ -391,5 +354,78 @@ public class FinalLifeCommands extends CustomCommand {
 		waitingPlayers.forEach(SummonAbility::removeWaitingPlayer);
 		sendCommandFeedbackQuiet(source, ModifiableText.FINALLIFE_ABILITIES_SUMMON_COMMAND_CLEAR.get());
 		return 1;
+	}
+
+	private boolean checkUngrantable(CommandSourceStack source, Abilities ability) {
+		if (!ability.isEnabled()) {
+			sendCommandFailure(source, ModifiableText.FINALLIFE_ABILITIES_COMMAND_DISABLED.get(ability.title()));
+			return true;
+		}
+
+		if (!AbilityManager.isAvailable()) {
+			sendCommandFailure(source, Component.literal("Run a Custom Life session with Earned Abilities enabled first"));
+			return true;
+		}
+
+		if (!AbilityManager.isSupported(ability)) {
+			sendCommandFailure(source, Component.literal("The " + ability.title() + " ability is unavailable"));
+			return true;
+		}
+		return false;
+	}
+
+	private int lendAbility(CommandSourceStack source, ServerPlayer player, String name, String sourceName) {
+		if (checkBanned(source)) return -1;
+		Abilities ability = parseAbility(source, name);
+		TrialSource trialSource = parseTrialSource(source, sourceName);
+		if (ability == null || trialSource == null) return -1;
+		else if (checkUngrantable(source, ability)) return -1;
+
+		if (!AbilityManager.grantTrial(player, ability, trialSource)) {
+			sendCommandFailure(source, Component.literal("That ability is unavailable"));
+			return -1;
+		}
+		sendCommandFeedback(source, Component.literal("Lent " + ability.title() + " to " + player.getScoreboardName()));
+		return 1;
+	}
+
+	private int endTrials(CommandSourceStack source, ServerPlayer player, String sourceName) {
+		if (checkBanned(source)) return -1;
+		TrialSource trialSource = parseTrialSource(source, sourceName);
+		if (trialSource == null) return -1;
+
+		AbilityManager.endTrials(player, trialSource);
+		sendCommandFeedback(source, Component.literal("Ended " + sourceName + " trials for " + player.getScoreboardName()));
+		return 1;
+	}
+
+	private int equip(CommandSourceStack source, String name, boolean equipped) {
+		ServerPlayer player = source.getPlayer();
+		if (checkBanned(source) || player == null) return -1;
+		Abilities ability = parseAbility(source, name);
+		if (ability == null) return -1;
+
+		if (!AbilityManager.isAvailable() || !AbilityManager.setEquipped(player, ability, equipped)) {
+			sendCommandFailure(source, Component.literal("You cannot change that ability right now"));
+			return -1;
+		}
+		sendCommandFeedbackQuiet(source, Component.literal((equipped ? "Equipped " : "Unequipped ") + ability.title()));
+		return 1;
+	}
+
+	@Nullable
+	private static TrialSource parseTrialSource(CommandSourceStack source, String name) {
+		for (TrialSource trialSource : TrialSource.values()) {
+			if (trialSource.name().equalsIgnoreCase(name)) return trialSource;
+		}
+		sendCommandFailure(source, Component.literal("Unknown trial source '" + name + "'"));
+		return null;
+	}
+
+	private static List<String> getTrialSourceSuggestions() {
+		return Arrays
+				.stream(TrialSource.values())
+				.map(trialSource -> trialSource.name().toLowerCase(Locale.ROOT))
+				.toList();
 	}
 }
