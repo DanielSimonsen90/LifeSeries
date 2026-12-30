@@ -112,7 +112,7 @@ public abstract class Ability {
 		GREEN(ChatFormatting.GREEN),
 		YELLOW(ChatFormatting.YELLOW),
 		RED(ChatFormatting.RED),
-		DARK_RED(ChatFormatting.RED);
+		DARK_RED(ChatFormatting.DARK_RED);
 
 		private final ChatFormatting color;
 

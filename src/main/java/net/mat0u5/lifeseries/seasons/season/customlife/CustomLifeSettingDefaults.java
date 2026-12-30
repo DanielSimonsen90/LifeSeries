@@ -27,6 +27,7 @@ final class CustomLifeSettingDefaults {
                  "soulmate_bond.allow_partner_pvp" -> CustomLifeProfileCodec.flag(true);
             case "trivia_bot.trial_percent", "secret_tasks.trial_percent" -> whole(CustomLife.DEFAULT_TRIAL_PERCENT);
             case "earned_abilities.equip_cap" -> whole(0);
+            case "earned_abilities.dark_red_repeat_percent" -> whole(CustomLife.DEFAULT_DARK_RED_REPEAT_PERCENT);
             case "callback.turn_off_percent" -> whole(CustomLife.DEFAULT_TURN_OFF_PERCENT);
             case "soulmate_bond.assign_seconds" -> whole(CustomLife.DEFAULT_ASSIGN_SECONDS);
             case "boogeyman.activation_mode" -> CustomLifeProfileCodec.text("executor_choice");

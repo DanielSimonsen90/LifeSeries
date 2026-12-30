@@ -121,7 +121,7 @@ public class InBetweenManager {
 		IPlayer pl = (IPlayer) player;
 		if (pl.ls$isWatcher()) return false;
 		if (!pl.ls$hasAssignedLives() || !pl.ls$isAlive()) return false;
-		return true;
+		return season.offersVisit(player);
 	}
 
 	public static boolean hasInBetweenInstance(ServerPlayer player) {

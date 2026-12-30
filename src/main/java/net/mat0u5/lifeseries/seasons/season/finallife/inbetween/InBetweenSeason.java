@@ -18,6 +18,11 @@ public interface InBetweenSeason {
     /** Whether a death right now starts a new visit. */
     boolean entersInBetween();
 
+    /** Whether this player's death starts a visit, for seasons that do not give one on every death. */
+    default boolean offersVisit(ServerPlayer player) {
+        return true;
+    }
+
     int getDeaths(ServerPlayer player);
 
     void setDeaths(ServerPlayer player, int deaths);

@@ -89,6 +89,10 @@ A grant is **Owned** (permanent) or a **Trial** from Trivia Bot or Secret Tasks.
 
 `setting.earned_abilities.equip_cap` limits how many abilities a player has equipped. The default, `0`, is unlimited. A grant at the cap is held unequipped, and lowering the cap leaves equipped abilities as they are. Players swap with `/ability equip <ability>` and `/ability unequip <ability>`. Executors can use `/ability add <player> <ability>`, `/ability trial <player> <source> <ability>` and `/ability end-trials <player> <source>`, as well as `/ability get`, `remove` and `clear`.
 
+In-Between offers follow Final Life's tiers: two Green, one Yellow, one Red and one Dark Red. The number of picks is the Owned abilities held plus the deaths left that still give a visit, limited by the equip cap. The first pick offers Green, and a Dark Red is held by the last pick. With fewer than five picks, lower tiers are dropped first, and a single pick offers Green or Dark Red. Each pick past five repeats a lower tier, or Dark Red with the chance set by `setting.earned_abilities.dark_red_repeat_percent`, 10 by default.
+
+With time-based lives and Earned Abilities, a death only visits the In-Between once the player has lost enough time for their next pick. A plan is five picks, or the equip cap if lower, spread evenly over `time_default`: five picks on 24 hours unlock one for every 4 hours lost. Other deaths are normal respawns, including at the equip cap, and time gained back delays the next pick. A soulmate pair sharing a visit needs only one of the two to be due.
+
 When several abilities could save a player, they are tried in this order: Ground Pound slam landing, Air Jump landing, Trident spin, Parry, Snail Protect, Second Wind. Only the first one that succeeds spends its cooldown. On 26.4, Second Wind still triggers at low health but cannot stop a lethal hit, in Custom Life or Final Life.
 
 Ability cooldowns and spent charges survive a restart. They are saved when spent, and again at pause, session end and server stop, so after a crash a cooldown starts over in full. The Final Life preset keeps cooldowns in memory only.

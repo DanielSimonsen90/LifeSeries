@@ -509,6 +509,13 @@ public class AbilityManager {
 		ModifiableSound.FINALLIFE_ABILITY_LOSE.play(player);
 	}
 
+	public static int ownedAbilityCount(ServerPlayer player) {
+		return (int) getPlayerAbilities(player)
+				.stream()
+				.filter(ability -> ability.grant().owned())
+				.count();
+	}
+
 	// Includes disabled abilities
 	public static List<Ability> getPlayerAbilities(ServerPlayer player) {
 		return grants.forOwner(getOwner(player));

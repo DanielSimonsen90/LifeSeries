@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
+import net.mat0u5.lifeseries.seasons.twist.AbilityTierPlanner;
 import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.season.SoulmateControl;
 import net.mat0u5.lifeseries.seasons.season.VoteListControl;
@@ -104,6 +105,8 @@ public final class CustomLife extends Season implements InBetweenSeason {
             Abilities.THROW_END_CRYSTALS);
     public static final String COUNT_LIVES = "count_based_lives";
     public static final String TIME_LIVES = "time_based_lives";
+    private static final int FINAL_LIFE_PICKS = 5;
+    static final int DEFAULT_DARK_RED_REPEAT_PERCENT = 10;
     public static final String TIME_DILATION = TwistIds.TIME_DILATION;
     private static final Set<String> PERSISTENT_ONLY = Set.of(
             CustomLifeObjectives.BOOGEYMAN,
@@ -707,6 +710,50 @@ public final class CustomLife extends Season implements InBetweenSeason {
     public int abilityEquipCap() {
         CustomLifeProfile desired = currentProfile();
         return desired == null ? 0 : number(desired, CustomLifeAbilities.ID, "equip_cap", 0);
+    }
+
+    /** How many abilities the player can still pick, the current visit included. Lives and the equip cap limit it. */
+    public int abilityPicksLeft(ServerPlayer player, int held) {
+        if (usesTimeLives()) return Math.max(1, timedPlanLength() - held);
+
+        Integer lives = livesManager.getPlayerLives(player);
+        int visits = lives == null ? FINAL_LIFE_PICKS - held : lives;
+        int cap = abilityEquipCap();
+        if (cap > 0) visits = Math.min(visits, cap - held);
+        return Math.max(1, visits);
+    }
+
+    public int darkRedRepeatPercent() {
+        CustomLifeProfile desired = currentProfile();
+        return desired == null
+                ? DEFAULT_DARK_RED_REPEAT_PERCENT
+                : number(desired, CustomLifeAbilities.ID, "dark_red_repeat_percent", DEFAULT_DARK_RED_REPEAT_PERCENT);
+    }
+
+    /** With time-based lives, only a death after the next time milestone visits the In-Between. */
+    @Override public boolean offersVisit(ServerPlayer player) {
+        if (!usesTimeLives() || !abilitiesConfigured()) return true;
+        else if (abilityDue(player)) return true;
+        return sharesVisit(player.getUUID()) && companions(player.getUUID()).stream().anyMatch(this::abilityDue);
+    }
+
+    private boolean abilityDue(ServerPlayer player) {
+        Integer timeLeft = livesManager.getPlayerLives(player);
+        if (timeLeft == null) return false;
+
+        long startingTime = getDefaultLives();
+        int unlocked = AbilityTierPlanner.unlockedPicks(startingTime - timeLeft, startingTime, timedPlanLength());
+        return AbilityManager.ownedAbilityCount(player) < unlocked;
+    }
+
+    private boolean usesTimeLives() {
+        return profile != null && usesTime(profile);
+    }
+
+    // Time drains between deaths, so a time plan never stretches past Final Life's length
+    private int timedPlanLength() {
+        int cap = abilityEquipCap();
+        return cap > 0 ? Math.min(cap, FINAL_LIFE_PICKS) : FINAL_LIFE_PICKS;
     }
 
     boolean triviaFlag(String name) {

@@ -54,7 +54,9 @@ public final class CustomLifeProfileConfig {
                     "in_between", new SettingRule(Flag.class, value -> true, "boolean"),
                     "trial_percent", wholeNumber(0, 100)),
             "secret_tasks", Map.of("trial_percent", wholeNumber(0, 100)),
-            "earned_abilities", Map.of("equip_cap", wholeNumber(0, Integer.MAX_VALUE)),
+            "earned_abilities", Map.of(
+                    "equip_cap", wholeNumber(0, Integer.MAX_VALUE),
+                    "dark_red_repeat_percent", wholeNumber(0, 100)),
             "count_based_lives", Map.of(
                     "default_lives", wholeNumber(1, Integer.MAX_VALUE),
                     "random_min_lives", wholeNumber(1, Integer.MAX_VALUE),

@@ -49,7 +49,10 @@ final class SettingDescriptions {
                     "Chance that a completed task lends a random ability. Needs Earned Abilities."),
             Map.entry(
                     "earned_abilities.equip_cap",
-                    "Most abilities a player can have equipped, 0 for no limit. At the limit, the In-Between gives a Trivia Bot instead of an ability."),
+                    "Most abilities a player can have equipped, 0 for no limit. At the limit, the In-Between gives a Trivia Bot instead of an ability, except with time-based lives, where visits stop."),
+            Map.entry(
+                    "earned_abilities.dark_red_repeat_percent",
+                    "Chance for each In-Between pick past the fifth to be another Dark Red ability, 0 for never."),
             Map.entry(
                     "in_between.end_credits",
                     "Show credits to eliminated players."),
