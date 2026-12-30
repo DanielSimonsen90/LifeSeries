@@ -144,8 +144,8 @@ public final class ProfileEditorSmokeTest {
     }
 
     private static void messagesSurviveTheWire() {
-        var setting = new EditorSetting("cap", EditorSettingKind.NUMBER, "0 or more", List.of());
-        var choice = new EditorSetting("mode", EditorSettingKind.CHOICE, "a, b", List.of("a", "b"));
+        var setting = new EditorSetting("cap", EditorSettingKind.NUMBER, "0 or more", List.of(), "");
+        var choice = new EditorSetting("mode", EditorSettingKind.CHOICE, "a, b", List.of("a", "b"), "a");
         var state = new EditorState(
                 3,
                 "Custom Life",
