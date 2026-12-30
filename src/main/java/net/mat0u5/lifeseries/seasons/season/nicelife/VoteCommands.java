@@ -1,11 +1,11 @@
 package net.mat0u5.lifeseries.seasons.season.nicelife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
-import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.minecraft.commands.CommandSourceStack;
@@ -19,12 +19,12 @@ import java.util.Optional;
 public class VoteCommands extends CustomCommand {
     @Override
     public boolean isAllowed() {
-        return isNiceLife() || (LifeSeries.currentSeason instanceof CustomLife custom && custom.votingActive());
+        return LifeSeries.currentSeason.hasTwist(TwistIds.NICE_NAUGHTY_VOTING);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available in Nice Life, or in Custom Life with Nice/Naughty voting.");
+        return Component.nullToEmpty("This command requires the voting twist.");
     }
 
     @Override
@@ -43,14 +43,14 @@ public class VoteCommands extends CustomCommand {
                 literal("vote")
                         .executes(context -> vote(context.getSource()))
                         .then(literal("forceNext")
-                                .requires(requireAdminIf(this::isNiceLife))
+                                .requires(requireAdminIf(() -> !supportsManualVotes()))
                                 .then(argument("type", stringArg())
                                         .suggests(suggestList(List.of("none", "nicelist", "naughtylist")))
                                         .executes(context -> forceNextVote(context.getSource(), StringArgumentType.getString(context, "type")))
                                 )
                         )
                         .then(literal("start")
-                                .requires(requireAdminIf(this::isCustomLife))
+                                .requires(requireAdminIf(this::supportsManualVotes))
                                 .then(literal("nicelist")
                                         .executes(context -> startVote(context.getSource(), true))
                                 )
@@ -59,18 +59,14 @@ public class VoteCommands extends CustomCommand {
                                 )
                         )
                         .then(argument("player", EntityArgument.player())
-                                .requires(requireIf(this::isCustomLife))
+                                .requires(requireIf(this::supportsManualVotes))
                                 .executes(context -> submitVote(context.getSource(), EntityArgument.getPlayer(context, "player")))
                         )
         );
     }
 
-    private boolean isNiceLife() {
-        return LifeSeries.isSeason(Seasons.NICE_LIFE);
-    }
-
-    private boolean isCustomLife() {
-        return LifeSeries.currentSeason instanceof CustomLife;
+    private boolean supportsManualVotes() {
+        return LifeSeries.currentSeason.supportsManualVotes();
     }
 
     private int forceNextVote(CommandSourceStack source, String type) {

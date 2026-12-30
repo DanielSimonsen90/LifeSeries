@@ -55,6 +55,7 @@ public final class CustomLifeConfig extends SeasonConfig {
     public CustomLifeConfig() {
         super(Seasons.CUSTOM_LIFE);
         removeEntry(NO_SEASON_SPECIFIC);
+        DEFAULT_LIVES.defaultValue(6);
         nighttimeGuiType.onChange((oldValue, newValue) -> NiceLifeConfig.get().TRIVIA_GUI_TYPE.set(newValue));
         nighttimeQuestionTime.onChange((oldValue, newValue) -> NiceLifeConfig.get().TRIVIA_QUESTION_TIME.set(newValue));
         inBetweenQuestionTime.onChange((oldValue, newValue) -> FinalLifeConfig.get().TRIVIA_QUESTION_TIME.set(newValue));

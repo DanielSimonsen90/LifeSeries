@@ -1,5 +1,15 @@
 package net.mat0u5.lifeseries.seasons.season;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Hunger;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.MobSwap;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
+import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
 import net.mat0u5.lifeseries.seasons.twist.KillCredit;
 import com.mojang.datafixers.util.Pair;
 import net.mat0u5.lifeseries.LifeSeries;
@@ -1017,5 +1027,78 @@ public abstract class Season {
     public boolean shouldHideEquipment(ServerPlayer player, EquipmentSlot slot, ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         return DISABLE_HELMET_RENDERING.get() && slot == EquipmentSlot.HEAD && OtherUtils.isHelmet(stack);
+    }
+
+    /** The twists this preset runs. */
+    protected Set<String> twists() {
+        return Set.of();
+    }
+
+    public boolean hasTwist(String id) {
+        return switch (id) {
+            case TwistIds.BOOGEYMAN -> boogeymanManager.BOOGEYMAN_ENABLED.get();
+            case TwistIds.SECRET_SOCIETY -> secretSociety.SOCIETY_ENABLED.get();
+            default -> twists().contains(id);
+        };
+    }
+
+    public boolean hasWildcards() {
+        return TwistIds.WILDCARDS
+                .stream()
+                .anyMatch(this::hasTwist);
+    }
+
+    public boolean hasScheduledTrivia() { return false; }
+
+    public boolean hasNighttimeTrivia() { return false; }
+
+    /** Whether votes are started by an admin, instead of following nighttime trivia. */
+    public boolean supportsManualVotes() { return false; }
+
+    /** Null while nothing runs the soulmate bond. */
+    public SoulmateControl soulmates() { return null; }
+
+    /** Null while nothing runs the voting. */
+    public VoteListControl voteLists() { return null; }
+
+    public void spawnSnail(ServerPlayer player) { Snails.spawnSnailFor(player); }
+
+    public void despawnSnails(ServerPlayer player) {
+        var snails = Snails.snails.remove(player.getUUID());
+        if (snails == null) return;
+
+        snails
+                .stream()
+                .filter(Objects::nonNull)
+                .forEach(snail -> snail.serverData.despawn());
+    }
+
+    /** False when Hunger is not running. */
+    public boolean randomizeFood() {
+        if (!(WildcardManager.activeWildcards.get(Wildcards.HUNGER) instanceof Hunger hunger)) return false;
+
+        hunger.newFoodRules();
+        return true;
+    }
+
+    /** False when Mob Swap is not running. */
+    public boolean swapMobs() {
+        if (!(WildcardManager.activeWildcards.get(Wildcards.MOB_SWAP) instanceof MobSwap mobSwap)) return false;
+
+        mobSwap.mobSwap();
+        return true;
+    }
+
+    public void spawnTriviaBot(ServerPlayer player) { TriviaWildcard.spawnBotFor(player); }
+
+    public void chooseWildcard(Wildcards wildcard) { WildcardManager.chosenWildcard(wildcard); }
+
+    public void sleepThroughNight() { NiceLife.skipNight(); }
+
+    public void cancelVisitTrivia(ServerPlayer player) {
+        var instance = InBetweenManager.getInstance(player);
+        if (instance == null) throw new IllegalStateException(player.getScoreboardName() + " has no open visit");
+
+        InBetweenTriviaManager.cancel(instance);
     }
 }

@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.secretlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 /** Runs Secret Keeper tasks with normal Minecraft health and an independent session clock. */
 public final class CustomSecretTasks implements Twist {
-    public static final String ID = "secret_tasks";
+    public static final String ID = TwistIds.SECRET_TASKS;
     private static final String BOOK_RUN = "CustomLifeTaskRun";
     private static final Gson GSON = new Gson();
     private final CustomLife season;

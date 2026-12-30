@@ -1,5 +1,8 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import net.mat0u5.lifeseries.seasons.season.VoteListControl;
+import java.util.Collection;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
@@ -29,8 +32,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /** Runs the Nice Life ballots and membership rules independently of Trivia. */
-final class CustomLifeVoting implements Twist {
-    static final String ID = "nice_naughty_voting";
+final class CustomLifeVoting implements Twist, VoteListControl {
+    static final String ID = TwistIds.NICE_NAUGHTY_VOTING;
     private static final String NICE_TEAM = "cl_nice_list";
     private static final String NAUGHTY_TEAM = "cl_naughty_list";
     private static final Gson GSON = new Gson();
@@ -217,6 +220,41 @@ final class CustomLifeVoting implements Twist {
         var names = eligiblePlayers().stream().filter(player -> players.contains(player.getUUID()))
                 .map(ServerPlayer::getScoreboardName).toList();
         if (!names.isEmpty()) PlayerUtils.broadcastMessage(Component.literal(label + ": " + String.join(", ", names)));
+    }
+
+    @Override public Collection<UUID> niceMembers() { return nice; }
+    @Override public Collection<UUID> naughtyMembers() { return naughty; }
+    @Override public boolean niceListOpen() { return running && type == VoteType.NICE_LIST_LIFE; }
+
+    @Override public void addNice(ServerPlayer player) {
+        nice.add(player.getUUID());
+        season.reloadPlayerTeam(player);
+    }
+
+    @Override public void removeNice(ServerPlayer player) {
+        nice.remove(player.getUUID());
+        season.reloadPlayerTeam(player);
+    }
+
+    @Override public void addNaughty(ServerPlayer player) {
+        naughty.add(player.getUUID());
+        season.reloadPlayerTeam(player);
+    }
+
+    @Override public void removeNaughty(ServerPlayer player) {
+        naughty.remove(player.getUUID());
+        releaseGlow(player);
+        season.reloadPlayerTeam(player);
+    }
+
+    @Override public void endNiceList() {
+        if (niceListOpen()) finish();
+    }
+
+    @Override public void endNaughtyList() {
+        PlayerUtils.getAllPlayers().forEach(this::releaseGlow);
+        naughty.clear();
+        season.reloadAllPlayerTeams();
     }
 
     String team(ServerPlayer player) {

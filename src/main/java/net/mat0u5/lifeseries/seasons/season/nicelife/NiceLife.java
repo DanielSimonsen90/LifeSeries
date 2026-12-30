@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.nicelife;
 
+import net.mat0u5.lifeseries.seasons.season.VoteListControl;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.twist.SnowfallRules;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.compatibilities.CompatibilityManager;
@@ -63,6 +65,7 @@ import net.minecraft.world.clock.WorldClocks;
 //?}
 
 public class NiceLife extends Season {
+    private final VoteListControl voteLists = new NiceLifeVoteLists();
 
     public static final ConfigRef<Boolean> SNOWY_NETHER = ConfigRef.of(() -> NiceLifeConfig.get().SNOWY_NETHER);
     public static final ConfigRef<Boolean> LIGHT_MELTS_SNOW = ConfigRef.of(() -> NiceLifeConfig.get().LIGHT_MELTS_SNOW);
@@ -347,6 +350,7 @@ public class NiceLife extends Season {
         wakeUpAllPlayers();
     }
 
+    @Override
     public void sleepThroughNight() {
         if (server == null) return;
         skipNight();
@@ -661,4 +665,17 @@ public class NiceLife extends Season {
         }
         reloadPlayerTeam(player);
     }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES,
+                TwistIds.TRIVIA_BOT,
+                TwistIds.NICE_NAUGHTY_VOTING,
+                TwistIds.WINTER_PROGRESSION,
+                TwistIds.RED_WINTER);
+    }
+
+    @Override public boolean hasNighttimeTrivia() { return true; }
+
+    @Override public VoteListControl voteLists() { return voteLists; }
 }

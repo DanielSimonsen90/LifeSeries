@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import java.util.Set;
 import net.mat0u5.lifeseries.utils.world.WorldTickRate;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.SeasonConfig;
@@ -321,4 +323,20 @@ public class WildLife extends Season {
     public void usernameChanged(ServerPlayer player) {
         Snails.reloadSnails();
     }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES,
+                TwistIds.SIZE_SHIFTING,
+                TwistIds.HUNGER,
+                TwistIds.SNAILS,
+                TwistIds.TIME_DILATION,
+                TwistIds.TRIVIA_BOT,
+                TwistIds.MOB_SWAP,
+                TwistIds.SUPERPOWERS,
+                TwistIds.CALLBACK,
+                TwistIds.SPONSOR_GAMES);
+    }
+
+    @Override public boolean hasScheduledTrivia() { return true; }
 }

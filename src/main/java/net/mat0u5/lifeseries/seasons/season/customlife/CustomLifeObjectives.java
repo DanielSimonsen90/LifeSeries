@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.boogeyman.Boogeyman;
@@ -23,8 +24,8 @@ import java.util.Map;
 import java.util.UUID;
 
 final class CustomLifeObjectives {
-    static final String BOOGEYMAN = "boogeyman";
-    static final String SOCIETY = "secret_society";
+    static final String BOOGEYMAN = TwistIds.BOOGEYMAN;
+    static final String SOCIETY = TwistIds.SECRET_SOCIETY;
     private static final Gson GSON = new Gson();
 
     private CustomLifeObjectives() {}

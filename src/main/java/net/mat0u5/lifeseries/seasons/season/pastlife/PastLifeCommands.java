@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.pastlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
@@ -21,12 +22,12 @@ public class PastLifeCommands extends CustomCommand {
 
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.PAST_LIFE);
+        return LifeSeries.currentSeason.hasTwist(TwistIds.BOOGEYMAN) || LifeSeries.currentSeason.hasTwist(TwistIds.SECRET_SOCIETY);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available when playing Past Life.");
+        return Component.nullToEmpty("This command requires the boogeyman or secret society twist.");
     }
 
     public List<String> getAdminCommands() {

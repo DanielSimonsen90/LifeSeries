@@ -57,6 +57,7 @@ public final class CustomLifeEditor {
 
         var saved = profiles.apply(canApply, revision, desired, (previous, next) -> custom.applyLive(next));
         PlayerUtils.getAllPlayers().forEach(LifeSeriesNetworkHandlerServer::tryKickFailedHandshake);
+        refreshCommands();
         return saved;
     }
 
@@ -70,6 +71,12 @@ public final class CustomLifeEditor {
                 .orElseThrow(() -> new IllegalStateException("No saved Custom Life profile"));
         var desired = custom.chooseObjective(saved.profile(), objective);
         profiles.apply(canApply, saved.revision(), desired, (previous, next) -> custom.applyLive(next));
+        refreshCommands();
+    }
+
+    /** Which commands exist depends on the enabled twists. */
+    private static void refreshCommands() {
+        PlayerUtils.getAllPlayers().forEach(server.getCommands()::sendCommands);
     }
 
     /**

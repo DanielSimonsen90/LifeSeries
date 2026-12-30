@@ -1,11 +1,11 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
-import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.matlib.utils.other.TextUtils;
 import net.minecraft.commands.CommandSourceStack;
@@ -20,12 +20,12 @@ import java.util.List;
 public class InBetweenCommands extends CustomCommand {
 	@Override
 	public boolean isAllowed() {
-		return isFinalLife() || (LifeSeries.currentSeason instanceof CustomLife custom && custom.usesInBetween());
+		return LifeSeries.currentSeason.hasTwist(TwistIds.IN_BETWEEN);
 	}
 
 	@Override
 	public Component getBannedText() {
-		return Component.nullToEmpty("This command is only available in Final Life, or in Custom Life with The In-Between.");
+		return Component.nullToEmpty("This command requires the In-Between twist.");
 	}
 
 	@Override
@@ -39,7 +39,6 @@ public class InBetweenCommands extends CustomCommand {
 				literal("inbetween")
 						.requires(requireAdmin())
 						.then(literal("enter")
-								.requires(requireIf(this::isFinalLife))
 								.executes(context -> enterInBetween(context.getSource()))
 								.then(argument("player", EntityArgument.players())
 										.executes(context -> enterInBetween(context.getSource(), EntityArgument.getPlayers(context, "player")))
@@ -52,7 +51,6 @@ public class InBetweenCommands extends CustomCommand {
 								)
 						)
 						.then(literal("deaths")
-								.requires(requireIf(this::isFinalLife))
 								.executes(context -> getDeaths(context.getSource()))
 								.then(literal("get")
 										.executes(context -> getDeaths(context.getSource()))
@@ -69,20 +67,11 @@ public class InBetweenCommands extends CustomCommand {
 								)
 						)
 						.then(literal("cancel-trivia")
-								.requires(requireIf(this::isCustomLife))
 								.then(argument("player", EntityArgument.player())
 										.executes(context -> cancelTrivia(context.getSource(), EntityArgument.getPlayer(context, "player")))
 								)
 						)
 		);
-	}
-
-	private boolean isFinalLife() {
-		return LifeSeries.isSeason(Seasons.FINAL_LIFE);
-	}
-
-	private boolean isCustomLife() {
-		return LifeSeries.currentSeason instanceof CustomLife;
 	}
 
 	public int enterInBetween(CommandSourceStack source) {
@@ -152,9 +141,9 @@ public class InBetweenCommands extends CustomCommand {
 	}
 
 	private int cancelTrivia(CommandSourceStack source, ServerPlayer player) {
-		if (checkBanned(source) || !(LifeSeries.currentSeason instanceof CustomLife custom)) return -1;
+		if (checkBanned(source)) return -1;
 		try {
-			custom.cancelVisitTrivia(player);
+			LifeSeries.currentSeason.cancelVisitTrivia(player);
 		} catch (IllegalStateException failure) {
 			sendCommandFailure(source, Component.literal(failure.getMessage()));
 			return -1;

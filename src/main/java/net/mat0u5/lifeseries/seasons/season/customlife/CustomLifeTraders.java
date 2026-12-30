@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.aprilfools.simplelife.SimpleTraders;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
@@ -15,7 +16,7 @@ import java.util.UUID;
 import static net.mat0u5.matlib.MatLib.server;
 
 public final class CustomLifeTraders implements Twist {
-    static final String ID = "simple_traders";
+    static final String ID = TwistIds.SIMPLE_TRADERS;
     private static final String TAG_PREFIX = "lifeseries.custom_traders.";
     private final CustomLife season;
     private UUID generation = UUID.randomUUID();

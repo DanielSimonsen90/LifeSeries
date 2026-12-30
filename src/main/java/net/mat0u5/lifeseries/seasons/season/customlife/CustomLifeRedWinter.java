@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
@@ -9,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Applies the Red Winter visual and snowfall rules while every remaining player is red. */
 final class CustomLifeRedWinter implements Twist {
-    static final String ID = "red_winter";
+    static final String ID = TwistIds.RED_WINTER;
     private final CustomLife season;
     private Sky previous;
 

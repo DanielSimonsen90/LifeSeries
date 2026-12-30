@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeConfig;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
@@ -16,7 +17,7 @@ import static net.mat0u5.matlib.MatLib.server;
 
 /** Owns precipitation while the session runs and keeps accumulation on the session clock. */
 final class CustomLifeWinter implements Twist {
-    static final String ID = "winter_progression";
+    static final String ID = TwistIds.WINTER_PROGRESSION;
     private static final Gson GSON = new Gson();
     private final CustomLife season;
     private TwistActivationContext context;

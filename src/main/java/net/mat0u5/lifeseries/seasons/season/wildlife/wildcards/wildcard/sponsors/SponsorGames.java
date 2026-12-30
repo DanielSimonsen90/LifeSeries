@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
@@ -37,7 +38,7 @@ import java.util.*;
 import static net.mat0u5.matlib.MatLib.server;
 
 public final class SponsorGames extends Wildcard {
-    public static final String CUSTOM_ID = "sponsor_games";
+    public static final String CUSTOM_ID = TwistIds.SPONSOR_GAMES;
     private static final Gson GSON = new Gson();
     private TwistActivationContext customContext;
     private boolean custom;

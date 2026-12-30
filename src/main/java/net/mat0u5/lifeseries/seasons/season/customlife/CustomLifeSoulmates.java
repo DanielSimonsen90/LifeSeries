@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import net.mat0u5.lifeseries.seasons.season.SoulmateControl;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
@@ -23,8 +25,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /** An independent Double Life health and life bond for the active Custom Life session. */
-final class CustomLifeSoulmates implements Twist {
-    static final String ID = "soulmate_bond";
+final class CustomLifeSoulmates implements Twist, SoulmateControl {
+    static final String ID = TwistIds.SOULMATE_BOND;
     private static final Gson GSON = new Gson();
     private final CustomLife season;
     private final Map<UUID, UUID> pairs = new HashMap<>();
@@ -56,21 +58,85 @@ final class CustomLifeSoulmates implements Twist {
         long now = context.clock().elapsedTicks();
         if (now < season.soulmateAssignmentSeconds() * 20L || now < nextCheck) return;
         nextCheck = now + 20;
-        var available = new ArrayList<>(LifeSeries.livesManager.getAlivePlayers());
-        available.removeIf(player -> !eligible(player) || summonLinked(player) || pairs.containsKey(player.getUUID()));
-        Collections.shuffle(available);
-        for (int i = 1; i < available.size(); i += 2) {
-            var first = available.get(i - 1);
-            var second = available.get(i);
-            SoulmatePairs.link(pairs, first.getUUID(), second.getUUID());
-            first.sendSystemMessage(Component.literal("Your soulmate is " + second.getScoreboardName() + "."));
-            second.sendSystemMessage(Component.literal("Your soulmate is " + first.getScoreboardName() + "."));
-        }
+        pairUp();
         SoulmatePairs.uniquePairs(pairs).forEach((first, second) -> {
             var player = PlayerUtils.getPlayer(first);
             var online = player != null ? player : PlayerUtils.getPlayer(second);
             if (online != null) synchronize(online);
         });
+    }
+
+    /** Forced pairs go first, then the rest are matched at random around the prevented ones. */
+    private void pairUp() {
+        var available = new ArrayList<>(LifeSeries.livesManager.getAlivePlayers());
+        available.removeIf(player -> !eligible(player) || summonLinked(player) || pairs.containsKey(player.getUUID()));
+        linkForced(available);
+        Collections.shuffle(available);
+
+        while (available.size() > 1) {
+            var first = available.remove(0);
+            var match = available
+                    .stream()
+                    .filter(candidate -> !prevented(first, candidate))
+                    .findFirst();
+            if (match.isEmpty()) continue;
+
+            available.remove(match.get());
+            link(first, match.get());
+        }
+    }
+
+    private void linkForced(List<ServerPlayer> available) {
+        var forced = DoubleLife.soulmatesForce.entrySet().iterator();
+
+        while (forced.hasNext()) {
+            var entry = forced.next();
+            var first = PlayerUtils.getPlayer(entry.getKey());
+            var second = PlayerUtils.getPlayer(entry.getValue());
+            if (!available.contains(first) || !available.contains(second)) continue;
+
+            available.remove(first);
+            available.remove(second);
+            link(first, second);
+            forced.remove();
+        }
+    }
+
+    private static boolean prevented(ServerPlayer first, ServerPlayer second) {
+        return second.getUUID().equals(DoubleLife.soulmatesPrevent.get(first.getUUID()))
+                || first.getUUID().equals(DoubleLife.soulmatesPrevent.get(second.getUUID()));
+    }
+
+    private void link(ServerPlayer first, ServerPlayer second) {
+        SoulmatePairs.link(pairs, first.getUUID(), second.getUUID());
+        first.sendSystemMessage(Component.literal("Your soulmate is " + second.getScoreboardName() + "."));
+        second.sendSystemMessage(Component.literal("Your soulmate is " + first.getScoreboardName() + "."));
+    }
+
+    @Override public boolean hasSoulmate(ServerPlayer player) { return pairs.containsKey(player.getUUID()); }
+    @Override public UUID getSoulmateUUID(UUID player) { return pairs.get(player); }
+    @Override public Map<UUID, UUID> orderedSoulmates() { return SoulmatePairs.uniquePairs(pairs); }
+    @Override public void resetAllSoulmates() { pairs.clear(); }
+    @Override public void rollSoulmates() { pairUp(); }
+    /** The twist checkpoint already saves the pairs. */
+    @Override public void saveSoulmates() {}
+
+    @Override public void setSoulmate(ServerPlayer first, ServerPlayer second) {
+        link(first, second);
+        synchronize(first);
+    }
+
+    @Override public void forceSoulmates(ServerPlayer first, ServerPlayer second) {
+        DoubleLife.soulmatesForce.put(first.getUUID(), second.getUUID());
+    }
+
+    @Override public void preventSoulmates(ServerPlayer first, ServerPlayer second) {
+        DoubleLife.soulmatesPrevent.put(first.getUUID(), second.getUUID());
+    }
+
+    @Override public void resetSoulmate(ServerPlayer player) {
+        var partner = pairs.remove(player.getUUID());
+        if (partner != null) pairs.remove(partner);
     }
 
     private static boolean eligible(ServerPlayer player) {

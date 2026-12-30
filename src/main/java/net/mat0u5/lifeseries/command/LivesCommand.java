@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.command;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -43,7 +44,7 @@ public class LivesCommand extends CustomCommand {
     }
 
     public boolean isNormalLife() {
-        return !LifeSeries.isSeason(Seasons.LIMITED_LIFE);
+        return !currentSeason.hasTwist(TwistIds.TIME_BASED_LIVES);
     }
 
     @Override
@@ -402,7 +403,7 @@ public class LivesCommand extends CustomCommand {
     }
 
     private void sendDeathCountWarning(CommandSourceStack source) {
-        if (!LifeSeries.isSeason(Seasons.FINAL_LIFE)) return;
+        if (!currentSeason.hasTwist(TwistIds.IN_BETWEEN)) return;
         sendCommandFeedbackQuiet(source, ModifiableText.FINALLIFE_LIVES_DEATHS_WARNING.get());
     }
 }

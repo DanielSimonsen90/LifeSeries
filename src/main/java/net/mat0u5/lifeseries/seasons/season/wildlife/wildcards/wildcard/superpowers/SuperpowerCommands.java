@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers;
 
+import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
@@ -23,12 +25,12 @@ import net.minecraft.commands.suggestions.SuggestionContext;
 public class SuperpowerCommands extends CustomCommand {
     @Override
     public boolean isAllowed() {
-        return SuperpowerEvents.runsInCurrentSeason();
+        return LifeSeries.currentSeason.hasTwist(TwistIds.SUPERPOWERS);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available in seasons with superpowers.");
+        return Component.nullToEmpty("This command requires the superpowers twist.");
     }
 
     @Override

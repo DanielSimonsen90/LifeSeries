@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Hunger;
@@ -22,7 +23,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /** Adds the Wild Life food roll and an activation-owned Hunger effect. */
 final class CustomLifeHunger implements Twist {
-    static final String ID = "hunger";
+    static final String ID = TwistIds.HUNGER;
     private final CustomLife season;
     private final Set<Item> excluded = new HashSet<>();
     private final Map<UUID, MobEffectInstance> effects = new HashMap<>();
@@ -81,6 +82,11 @@ final class CustomLifeHunger implements Twist {
     }
 
     boolean active() { return running; }
+
+    void reroll() {
+        seed++;
+        Hunger.updateInventories();
+    }
 
     boolean canChange(Item item) { return running && !excluded.contains(item) && !Hunger.bannedFoodItems.contains(item); }
 

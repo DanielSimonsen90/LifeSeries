@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.limitedlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
@@ -287,5 +288,10 @@ public class LimitedLife extends Season {
         else if (currentLives > LimitedLifeLivesManager.YELLOW_TIME.get()) return LimitedLifeLivesManager.YELLOW_TIME.get();
         else if (currentLives > LimitedLifeLivesManager.RED_TIME.get()) return LimitedLifeLivesManager.RED_TIME.get();
         return 0;
+    }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.TIME_BASED_LIVES);
     }
 }

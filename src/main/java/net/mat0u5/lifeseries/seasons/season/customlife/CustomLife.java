@@ -1,5 +1,10 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import net.mat0u5.lifeseries.seasons.season.SoulmateControl;
+import net.mat0u5.lifeseries.seasons.season.VoteListControl;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenFinalDeath;
@@ -95,7 +100,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
             Abilities.THROW_END_CRYSTALS);
     public static final String COUNT_LIVES = "count_based_lives";
     public static final String TIME_LIVES = "time_based_lives";
-    public static final String TIME_DILATION = "time_dilation";
+    public static final String TIME_DILATION = TwistIds.TIME_DILATION;
     private static final Set<String> PERSISTENT_ONLY = Set.of(
             CustomLifeObjectives.BOOGEYMAN,
             CustomLifeObjectives.SOCIETY,
@@ -290,12 +295,24 @@ public final class CustomLife extends Season implements InBetweenSeason {
             selectLives(profile);
             prepareRuntime(LifeSeries.currentSession);
             boolean started = super.sessionStart();
-            if (started) AbilityManager.onSessionStart();
+            if (started) {
+                assignMissingLives();
+                AbilityManager.onSessionStart();
+            }
             return started;
         } catch (IOException | RuntimeException failure) {
             server.createCommandSourceStack().sendFailure(Component.literal("Custom Life: " + failure.getMessage()));
             return false;
         }
+    }
+
+    /** Players who joined before a profile was saved have no lives yet. */
+    private void assignMissingLives() {
+        PlayerUtils
+                .getAllFunctioningPlayers()
+                .stream()
+                .filter(player -> !((IPlayer) player).ls$hasAssignedLives())
+                .forEach(this::assignDefaultLives);
     }
 
     @Override
@@ -623,6 +640,7 @@ public final class CustomLife extends Season implements InBetweenSeason {
 
     @Override public void tick(MinecraftServer server) {
         super.tick(server);
+        if (NiceLife.forceSleepTicks > 0) NiceLife.forceSleepTicks--;
         WildLifeTriviaHandler.tickSliding();
         SuperpowersWildcard.onTick();
         //? if >= 1.21.2 {
@@ -897,13 +915,6 @@ public final class CustomLife extends Season implements InBetweenSeason {
     public boolean hasVisit(ServerPlayer player) {
         return visits.find(SummonAbility.getUUIDOrSummonerUUID(player.getUUID())) != null
                 || InBetweenManager.isInInBetween(player);
-    }
-
-    /** Takes a visit's Trivia Bot away without a reward. Its other requirements still apply. */
-    public void cancelVisitTrivia(ServerPlayer player) {
-        var instance = InBetweenManager.getInstance(player);
-        if (instance == null) throw new IllegalStateException(player.getScoreboardName() + " has no open visit");
-        InBetweenTriviaManager.cancel(instance);
     }
 
     @Override public boolean usesInBetween() {
@@ -1236,5 +1247,52 @@ public final class CustomLife extends Season implements InBetweenSeason {
             rotation = new CustomLifeRotationController(owner.getTwistRuntime(), new Random(), DEFAULT_ROTATION_TICKS);
         }
         super.sessionEnd();
+    }
+
+    @Override public boolean hasTwist(String id) { return selects(currentProfile(), id); }
+
+    /** Always available, since activating one is how a profile gains it. */
+    @Override public boolean hasWildcards() { return true; }
+
+    @Override public boolean hasScheduledTrivia() { return hasTwist(TwistIds.TRIVIA_BOT) && triviaFlag("scheduled"); }
+
+    @Override public boolean hasNighttimeTrivia() { return hasTwist(TwistIds.TRIVIA_BOT) && triviaFlag("nighttime"); }
+
+    @Override public boolean supportsManualVotes() { return true; }
+
+    @Override public SoulmateControl soulmates() { return soulmateBinding; }
+
+    @Override public VoteListControl voteLists() { return voting; }
+
+    @Override public void spawnSnail(ServerPlayer player) {
+        if (snailBinding == null) super.spawnSnail(player);
+        else snailBinding.spawnFor(player);
+    }
+
+    @Override public void despawnSnails(ServerPlayer player) {
+        if (snailBinding != null) snailBinding.despawnFor(player.getUUID());
+        super.despawnSnails(player);
+    }
+
+    @Override public boolean randomizeFood() {
+        if (hunger == null || !hunger.active()) return false;
+
+        hunger.reroll();
+        return true;
+    }
+
+    @Override public boolean swapMobs() { return mobSwap != null && mobSwap.trigger(); }
+
+    @Override public void spawnTriviaBot(ServerPlayer player) {
+        if (trivia == null) super.spawnTriviaBot(player);
+        else trivia.visit(player);
+    }
+
+    @Override public void chooseWildcard(Wildcards wildcard) {
+        try {
+            CustomLifeWildcards.setOwnership(() -> true, List.of(wildcard), TwistOwnership.PERSISTENT);
+        } catch (IOException | IllegalArgumentException | IllegalStateException failure) {
+            PlayerUtils.broadcastMessageToAdmins(Component.literal("Custom Life: " + failure.getMessage()));
+        }
     }
 }

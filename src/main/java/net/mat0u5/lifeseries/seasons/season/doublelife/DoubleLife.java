@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.doublelife;
 
+import net.mat0u5.lifeseries.seasons.season.SoulmateControl;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.twist.SoulmatePairs;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.config.StringListConfig;
@@ -46,7 +48,7 @@ import java.util.*;
 import static net.mat0u5.lifeseries.LifeSeries.currentSession;
 import static net.mat0u5.matlib.MatLib.server;
 
-public class DoubleLife extends Season {
+public class DoubleLife extends Season implements SoulmateControl {
     public static final String SOULMATE_DAMAGE_IDENTIFIER_NAME = "soulmate";
     public static final ResourceKey<DamageType> SOULMATE_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE,  IdentifierHelper.lifeseries(SOULMATE_DAMAGE_IDENTIFIER_NAME));
     StringListConfig soulmateConfig;
@@ -888,4 +890,14 @@ public class DoubleLife extends Season {
         super.tryKillLifeGain(killer, victim);
         syncSoulboundLives(killer);
     }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES,
+                TwistIds.SOULMATE_BOND);
+    }
+
+    @Override public SoulmateControl soulmates() { return this; }
+
+    @Override public Map<UUID, UUID> orderedSoulmates() { return soulmatesOrdered; }
 }

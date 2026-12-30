@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
@@ -22,7 +23,7 @@ import java.util.UUID;
 
 /** Hands every living player a superpower through the Wild Life roll, and keeps it for this activation. */
 final class CustomLifeSuperpowers implements Twist {
-    static final String ID = "superpowers";
+    static final String ID = TwistIds.SUPERPOWERS;
     private static final Gson GSON = new Gson();
     private final CustomLife season;
     private final Map<UUID, Assignment> remembered = new HashMap<>();

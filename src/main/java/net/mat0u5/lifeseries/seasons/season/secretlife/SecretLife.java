@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.secretlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -500,5 +501,11 @@ public class SecretLife extends Season {
     public boolean isAllowedToAttack(ServerPlayer attacker, ServerPlayer victim, boolean allowSelfDefense) {
         if (TaskManager.infectedPlayers.contains(SubInManager.getOrSub(attacker))) return true;
         return super.isAllowedToAttack(attacker, victim, allowSelfDefense);
+    }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES,
+                TwistIds.SECRET_TASKS);
     }
 }

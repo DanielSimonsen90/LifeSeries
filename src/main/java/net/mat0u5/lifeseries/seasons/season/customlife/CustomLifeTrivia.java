@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
@@ -40,7 +41,7 @@ import static net.mat0u5.matlib.MatLib.server;
 
 /** Scheduled and nighttime Trivia Bot visits, one active encounter per player. */
 final class CustomLifeTrivia implements Twist {
-    static final String ID = "trivia_bot";
+    static final String ID = TwistIds.TRIVIA_BOT;
     private static final int CHECK_TICKS = 10;
     /** No scheduled visits this close to the end of the session. */
     private static final int QUIET_END_TICKS = 6000;
@@ -224,7 +225,7 @@ final class CustomLifeTrivia implements Twist {
         else visit(player);
     }
 
-    private void visit(ServerPlayer player) {
+    void visit(ServerPlayer player) {
         AbilityManager.endTrials(player, TrialSource.TRIVIA_BOT);
         var position = TriviaBotPathfinding.getBlockPosNearPlayer(player, player.blockPosition().offset(0, 50, 0), 10);
         TriviaWildcard.resetPlayerPunishments(player);

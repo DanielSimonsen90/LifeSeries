@@ -2,7 +2,7 @@ package net.mat0u5.lifeseries.seasons.twist;
 
 /** Callback's accelerated cadence and finale, within the Custom Life concurrency limit. */
 public final class CallbackRotation {
-    public static final String ID = "callback";
+    public static final String ID = TwistIds.CALLBACK;
     private static final int INITIAL_INTERVAL = 6000;
     private static final int ROTATING = 0;
     private static final int HOLD = 1;

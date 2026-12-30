@@ -1,12 +1,13 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
 
 /** Makes granted abilities usable while the Custom Life session runs. Grants outlive this binding. */
 final class CustomLifeAbilities implements Twist {
-    static final String ID = "earned_abilities";
+    static final String ID = TwistIds.EARNED_ABILITIES;
     private final CustomLife season;
     private TwistActivationContext context;
 

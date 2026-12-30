@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.lastlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import java.util.Set;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
@@ -14,5 +16,10 @@ public class LastLife extends Season {
     @Override
     public SeasonConfig createConfig() {
         return new LastLifeConfig();
+    }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES);
     }
 }

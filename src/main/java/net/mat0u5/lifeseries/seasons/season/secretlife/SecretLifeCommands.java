@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.secretlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -29,12 +30,12 @@ public class SecretLifeCommands extends CustomCommand {
 
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.SECRET_LIFE) || CustomSecretTasks.canConfigure();
+        return LifeSeries.currentSeason.hasTwist(TwistIds.SECRET_TASKS);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command requires Secret Life or a Custom Life profile with Secret Tasks.");
+        return Component.nullToEmpty("This command requires the secret tasks twist.");
     }
 
     public List<String> getAdminCommands() {

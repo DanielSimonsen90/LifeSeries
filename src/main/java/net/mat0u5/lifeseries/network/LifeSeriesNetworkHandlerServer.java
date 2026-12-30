@@ -274,7 +274,7 @@ public class LifeSeriesNetworkHandlerServer implements RegistrableServer {
             if (PermissionManager.isAdmin(player)) {
                 Wildcards wildcard = Wildcards.getFromString(payload.value());
                 if (wildcard != null && wildcard != Wildcards.NULL) {
-                    WildcardManager.chosenWildcard(wildcard);
+                    LifeSeries.currentSeason.chooseWildcard(wildcard);
                 }
             }
         });

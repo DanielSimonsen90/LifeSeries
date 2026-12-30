@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaHandler;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
@@ -10,7 +11,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
 /** Sends players who die during the session to the In-Between. Open visits outlive this binding. */
 final class CustomLifeInBetween implements Twist {
-    static final String ID = "in_between";
+    static final String ID = TwistIds.IN_BETWEEN;
     private final CustomLife season;
 
     CustomLifeInBetween(CustomLife season) {

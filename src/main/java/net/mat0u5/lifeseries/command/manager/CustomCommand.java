@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.command.manager;
 
+import java.util.Arrays;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.*;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -43,6 +44,15 @@ public abstract class CustomCommand extends Command {
 	}
 	public List<String> getNonAdminCommands() {
 		return List.of();
+	}
+
+	/** Like {@link #checkBanned}, and also refuses when none of the twists is enabled. */
+	public boolean checkMissingTwist(CommandSourceStack source, String... twists) {
+		if (checkBanned(source)) return true;
+		else if (Arrays.stream(twists).anyMatch(LifeSeries.currentSeason::hasTwist)) return false;
+
+		sendCommandFailure(source, Component.literal("This command requires the " + String.join(" or ", twists) + " twist to be enabled."));
+		return true;
 	}
 
 	public boolean checkBanned(CommandSourceStack source) {

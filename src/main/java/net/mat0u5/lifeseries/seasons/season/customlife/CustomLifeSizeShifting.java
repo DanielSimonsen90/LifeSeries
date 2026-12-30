@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.SizeShifting;
@@ -20,7 +21,7 @@ import java.util.UUID;
 
 /** Owns a scale modifier without replacing another mechanic's scale settings. */
 final class CustomLifeSizeShifting implements Twist {
-    static final String ID = "size_shifting";
+    static final String ID = TwistIds.SIZE_SHIFTING;
     private static final double STEP = 0.0015;
     private static final double MIN = 0.25;
     private static final double MAX = 3.0;

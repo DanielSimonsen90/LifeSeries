@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.nicelife;
 
+import net.minecraft.server.level.ServerLevel;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
@@ -20,12 +22,12 @@ import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
 public class NiceLifeCommands extends CustomCommand {
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.NICE_LIFE);
+        return LifeSeries.currentSeason.hasNighttimeTrivia() || LifeSeries.currentSeason.hasTwist(TwistIds.NICE_NAUGHTY_VOTING);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available when playing Nice Life.");
+        return Component.nullToEmpty("This command requires nighttime trivia or voting.");
     }
 
     public List<String> getAdminCommands() {
@@ -102,25 +104,25 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int niceListEnd(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        if (NiceLifeVotingManager.voteType != NiceLifeVotingManager.VoteType.NICE_LIST_LIFE) {
+        if (checkMissingVoting(source)) return -1;
+        if (!currentSeason.voteLists().niceListOpen()) {
             sendCommandFailure(source, ModifiableText.NICELIFE_NICELIST_ERROR.get());
             return -1;
         }
-        NiceLifeVotingManager.endNiceList();
+        currentSeason.voteLists().endNiceList();
         return 1;
     }
 
     private int niceList(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingVoting(source)) return -1;
 
-        if (NiceLifeVotingManager.voteType != NiceLifeVotingManager.VoteType.NICE_LIST_LIFE) {
+        if (!currentSeason.voteLists().niceListOpen()) {
             sendCommandFailure(source, ModifiableText.NICELIFE_NICELIST_ERROR.get());
             return -1;
         }
 
         List<ServerPlayer> niceListPlayers = new ArrayList<>();
-        for (UUID uuid : NiceLifeVotingManager.niceListMembers) {
+        for (UUID uuid : currentSeason.voteLists().niceMembers()) {
             ServerPlayer player = PlayerUtils.getPlayer(uuid);
             if (player != null) {
                 niceListPlayers.add(player);
@@ -135,15 +137,15 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int niceListAdd(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingVoting(source)) return -1;
 
-        if (NiceLifeVotingManager.voteType != NiceLifeVotingManager.VoteType.NICE_LIST_LIFE) {
+        if (!currentSeason.voteLists().niceListOpen()) {
             sendCommandFailure(source, ModifiableText.NICELIFE_NICELIST_ERROR.get());
             return -1;
         }
 
         for (ServerPlayer player : targets) {
-            NiceLifeVotingManager.manuallyAddNiceListMember(player);
+            currentSeason.voteLists().addNice(player);
         }
 
         if (targets.size() == 1) {
@@ -157,15 +159,15 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int niceListRemove(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingVoting(source)) return -1;
 
-        if (NiceLifeVotingManager.voteType != NiceLifeVotingManager.VoteType.NICE_LIST_LIFE) {
+        if (!currentSeason.voteLists().niceListOpen()) {
             sendCommandFailure(source, ModifiableText.NICELIFE_NICELIST_ERROR.get());
             return -1;
         }
 
         for (ServerPlayer player : targets) {
-            NiceLifeVotingManager.manuallyRemoveNiceListMember(player);
+            currentSeason.voteLists().removeNice(player);
         }
 
         if (targets.size() == 1) {
@@ -179,16 +181,16 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int naughtyListEnd(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        NiceLifeVotingManager.endNaughtyList();
+        if (checkMissingVoting(source)) return -1;
+        currentSeason.voteLists().endNaughtyList();
         return 1;
     }
 
     private int naughtyList(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingVoting(source)) return -1;
 
         List<ServerPlayer> naughtyListPlayers = new ArrayList<>();
-        for (UUID uuid : NiceLifeVotingManager.naughtyListMembers) {
+        for (UUID uuid : currentSeason.voteLists().naughtyMembers()) {
             ServerPlayer player = PlayerUtils.getPlayer(uuid);
             if (player != null) {
                 naughtyListPlayers.add(player);
@@ -203,10 +205,10 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int naughtyListAdd(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingVoting(source)) return -1;
 
         for (ServerPlayer player : targets) {
-            NiceLifeVotingManager.manuallyAddNaughtyListMember(player);
+            currentSeason.voteLists().addNaughty(player);
         }
 
         if (targets.size() == 1) {
@@ -220,10 +222,10 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int naughtyListRemove(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingVoting(source)) return -1;
 
         for (ServerPlayer player : targets) {
-            NiceLifeVotingManager.manuallyRemoveNaughtyListMember(player);
+            currentSeason.voteLists().removeNaughty(player);
         }
 
         if (targets.size() == 1) {
@@ -237,7 +239,7 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int wakeup(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingNighttime(source)) return -1;
         ServerPlayer self = source.getPlayer();
         if (self == null) return -1;
 
@@ -255,7 +257,7 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int wakeup(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingNighttime(source)) return -1;
         for (ServerPlayer player : targets) {
             if (player.isSleeping()) {
                 player.stopSleepInBed(false, true);
@@ -275,35 +277,49 @@ public class NiceLifeCommands extends CustomCommand {
     }
 
     private int skipNight(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        if (currentSeason instanceof NiceLife niceLife) {
-            //? if <= 1.21.4 {
-            /*if (!source.getServer().overworld().isNight()) {
-            *///?} else {
-            if (!source.getServer().overworld().isDarkOutside()) {
-            //?}
-                sendCommandFailure(source, ModifiableText.NICELIFE_NOT_NIGHT.get());
-                return -1;
-            }
-            niceLife.sleepThroughNight();
+        if (checkMissingNighttime(source)) return -1;
+        ServerLevel overworld = source.getServer().overworld();
+        //? if <= 1.21.4 {
+        /*if (!overworld.isNight()) {
+        *///?} else {
+        if (!overworld.isDarkOutside()) {
+        //?}
+            sendCommandFailure(source, ModifiableText.NICELIFE_NOT_NIGHT.get());
+            return -1;
         }
+        currentSeason.sleepThroughNight();
         return 1;
     }
 
     private int forceSleep(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        if (currentSeason instanceof NiceLife niceLife) {
-            //? if <= 1.21.4 {
-            /*if (!source.getServer().overworld().isNight()) {
-             *///?} else {
-            if (!source.getServer().overworld().isDarkOutside()) {
-                //?}
-                sendCommandFailure(source, ModifiableText.NICELIFE_NOT_NIGHT.get());
-                return -1;
-            }
-
-            NiceLife.forceSleepTicks = 5;
+        if (checkMissingNighttime(source)) return -1;
+        ServerLevel overworld = source.getServer().overworld();
+        //? if <= 1.21.4 {
+        /*if (!overworld.isNight()) {
+         *///?} else {
+        if (!overworld.isDarkOutside()) {
+            //?}
+            sendCommandFailure(source, ModifiableText.NICELIFE_NOT_NIGHT.get());
+            return -1;
         }
+
+        NiceLife.forceSleepTicks = 5;
         return 1;
+    }
+
+    private boolean checkMissingNighttime(CommandSourceStack source) {
+        if (checkBanned(source)) return true;
+        else if (currentSeason.hasNighttimeTrivia()) return false;
+
+        sendCommandFailure(source, Component.literal("This command requires nighttime trivia."));
+        return true;
+    }
+
+    private boolean checkMissingVoting(CommandSourceStack source) {
+        if (checkMissingTwist(source, TwistIds.NICE_NAUGHTY_VOTING)) return true;
+        else if (currentSeason.voteLists() != null) return false;
+
+        sendCommandFailure(source, Component.literal("The lists can only be changed while a session is running."));
+        return true;
     }
 }

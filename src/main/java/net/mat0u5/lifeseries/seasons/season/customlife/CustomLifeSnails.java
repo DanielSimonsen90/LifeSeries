@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.entity.snail.Snail;
@@ -19,7 +20,7 @@ import java.util.UUID;
 
 /** Adapts the native snail AI and player lookup to one Custom Life activation. */
 public final class CustomLifeSnails implements Twist {
-    static final String ID = "snails";
+    static final String ID = TwistIds.SNAILS;
     private static final String TAG = "lifeseries_custom_snail";
     private static final Gson GSON = new Gson();
     private final CustomLife season;
@@ -92,6 +93,19 @@ public final class CustomLifeSnails implements Twist {
         }
         pending.remove(id);
         owned.put(id, snail);
+    }
+
+    void spawnFor(ServerPlayer player) {
+        var snail = owned.get(player.getUUID());
+        if (snail != null && snail.isAlive()) return;
+
+        remove(player.getUUID());
+        spawn(player);
+    }
+
+    void despawnFor(UUID player) {
+        remove(player);
+        pending.remove(player);
     }
 
     void onRespawn(ServerPlayer player) {

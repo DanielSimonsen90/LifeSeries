@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.google.gson.Gson;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
@@ -23,7 +24,7 @@ import static net.mat0u5.matlib.MatLib.server;
 
 /** Runs Wild Life's spawn and transform waves with per-activation timers and entity ownership. */
 public final class CustomLifeMobSwap implements Twist {
-    static final String ID = "mob_swap";
+    static final String ID = TwistIds.MOB_SWAP;
     private static final String PREFIX = "lifeseries.custom_mob_swap.";
     private static final Gson GSON = new Gson();
     private final CustomLife season;
@@ -77,6 +78,13 @@ public final class CustomLifeMobSwap implements Twist {
         } else if (now >= nextWave && now + delayEnd() < sessionLength()) {
             startWave(now);
         }
+    }
+
+    boolean trigger() {
+        if (!running) return false;
+
+        if (waveStarted < 0) startWave(context.clock().elapsedTicks());
+        return true;
     }
 
     private void startWave(long now) {

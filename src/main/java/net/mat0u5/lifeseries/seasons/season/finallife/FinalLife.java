@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.finallife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import java.util.Set;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaHandler;
 import net.mat0u5.lifeseries.seasons.season.Season;
@@ -276,4 +278,12 @@ public class FinalLife extends Season implements InBetweenSeason {
 	public void setDeaths(ServerPlayer player, int deaths) {
 		ScoreboardUtils.setScore(player, DEATHS_SCOREBOARD, deaths);
 	}
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES,
+                TwistIds.EARNED_ABILITIES,
+                TwistIds.IN_BETWEEN,
+                TwistIds.FINAL_LIFE_PROGRESSION);
+    }
 }

@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.customlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeLivesManager;
 import net.mat0u5.lifeseries.seasons.twist.CountBasedLives;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
@@ -11,7 +12,7 @@ import java.util.List;
 
 /** Adds Final Life's progression tiers while the Count-Based Lives provider owns the scores. */
 public final class CustomLifeFinalProgression implements Twist {
-    static final String ID = "final_life_progression";
+    static final String ID = TwistIds.FINAL_LIFE_PROGRESSION;
     public static final int STARTING_LIVES = 6;
     private static final String TEAM_PREFIX = "cl_final_";
     private final CustomLife season;
