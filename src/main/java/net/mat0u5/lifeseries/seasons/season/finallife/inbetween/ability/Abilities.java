@@ -9,9 +9,11 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilitie
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeaponManager;
 import net.mat0u5.matlib.config.entry.ConfigurableValue;
 import net.mat0u5.matlib.utils.other.TextUtils;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import org.jetbrains.annotations.Nullable;
@@ -128,6 +130,15 @@ public enum Abilities {
 	@Nullable
 	public Superpowers superpower() {
 		return this.superpower;
+	}
+
+	/** Whether a random offer of this ability would be of any use to the player. */
+	public boolean isUsableBy(ServerPlayer player) {
+		if (superpower != null) return SuperpowersWildcard.isUsableBy(superpower, player);
+		return switch (this) {
+			case HEALTH_VISION, SMOKE_SCREEN, SUMMON_VEXES -> PlayerUtils.hasOtherLivingPlayer(player);
+			default -> true;
+		};
 	}
 
 	public Ability createAbility() {

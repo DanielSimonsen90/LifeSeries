@@ -343,7 +343,7 @@ public class AbilityManager {
 		List<Abilities> available = Arrays
 				.stream(Abilities.values())
 				.filter(ability -> ability != Abilities.EMPTY && ability != Abilities.SUMMON)
-				.filter(ability -> ability.isEnabled() && getStoredAbility(player, ability) == null)
+				.filter(ability -> ability.isEnabled() && ability.isUsableBy(player) && getStoredAbility(player, ability) == null)
 				.toList();
 		if (available.isEmpty()) return;
 		grantTrial(player, available.get(player.getRandom().nextInt(available.size())), source);

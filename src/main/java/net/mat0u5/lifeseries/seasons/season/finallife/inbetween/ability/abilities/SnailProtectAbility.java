@@ -17,6 +17,7 @@ import net.mat0u5.lifeseries.utils.world.AnimationUtils;
 import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -135,7 +136,7 @@ public class SnailProtectAbility extends Ability {
 		if (player == null || healTicks > 0 || amount <= 0) return false;
 		if (snailEntity != null) return false; // Snail already sent out, can't block again now
 		if (source instanceof SnailDamageSource snailSource && snailSource.getSnail().isFromTrivia()) return blockTriviaSnail(player, snailSource.getSnail());
-		if (!(source.getEntity() instanceof ServerPlayer attacker)) return false;
+		if (!(source.getEntity() instanceof LivingEntity attacker) || attacker instanceof Snail) return false;
 		if (attacker == player || source.is(DamageTypes.THORNS)) return false;
 		if (!player.isAlive() || player.getAbilities().invulnerable || ThrownWeaponManager.isBlockedByShield(player, source, amount)) return false;
 

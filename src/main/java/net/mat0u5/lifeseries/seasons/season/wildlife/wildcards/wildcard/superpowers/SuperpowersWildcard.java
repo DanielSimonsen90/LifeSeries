@@ -139,6 +139,7 @@ public class SuperpowersWildcard extends Wildcard {
 
         List<Superpowers> implemented = new ArrayList<>(Superpowers.getImplemented());
         blacklistedPowers.forEach(implemented::remove);
+        implemented.removeIf(power -> !isUsableBy(power, player));
         if (!WildLifeConfig.get().WILDCARD_SUPERPOWERS_GARDEN_RANDOM.get()) {
             implemented.removeIf(Superpowers::isGardenPower);
         }
@@ -234,6 +235,11 @@ public class SuperpowersWildcard extends Wildcard {
         else if (!Superpowers.getImplemented().contains(power) || blacklistedPowers.contains(power)) return false;
         else if (power.isGardenPower() && !WildLifeConfig.get().WILDCARD_SUPERPOWERS_GARDEN_RANDOM.get()) return false;
         return power != Superpowers.NECROMANCY || Necromancy.shouldBeIncluded();
+    }
+
+    /** Whether the power has someone to work on, so it is worth handing to this player at random. */
+    public static boolean isUsableBy(Superpowers power, ServerPlayer player) {
+        return !power.requiresOtherPlayer() || PlayerUtils.hasOtherLivingPlayer(player);
     }
 
     public static Superpower.KeyPressResult pressedSuperpowerKey(ServerPlayer player) {

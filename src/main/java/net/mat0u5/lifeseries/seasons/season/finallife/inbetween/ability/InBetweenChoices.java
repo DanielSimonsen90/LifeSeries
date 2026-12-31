@@ -66,7 +66,7 @@ public class InBetweenChoices {
 		Map<AbilityType, List<Abilities>> pools = new EnumMap<>(AbilityType.class);
 		for (Abilities ability : registered) {
 			if (ability == Abilities.SUMMON && SummonAbility.getFirstWaitingPlayer() == null) continue;
-			if (!ability.isEnabled() || AbilityManager.hasStoredAbility(player, ability)) continue;
+			if (!ability.isEnabled() || !ability.isUsableBy(player) || AbilityManager.hasStoredAbility(player, ability)) continue;
 			pools.computeIfAbsent(ability.abilityType(), type -> new ArrayList<>()).add(ability);
 		}
 

@@ -61,6 +61,7 @@ public final class WildcardPower extends Superpower {
         List<Superpowers> pool = new ArrayList<>(Superpowers.getImplemented());
         pool.removeIf(p -> p == Superpowers.NULL || p == Superpowers.MIMICRY || p == Superpowers.WILDCARD);
         pool.removeAll(SuperpowersWildcard.blacklistedPowers);
+        pool.removeIf(p -> !SuperpowersWildcard.isUsableBy(p, player));
         for (String id : config.SUPERPOWER_WILDCARD_BLACKLIST.get()) pool.remove(Superpowers.fromString(id.trim()));
         if (!CompatibilityManager.voicechatLoaded() || !VoicechatMain.isConnectedToSVC(player.getUUID()))
             pool.remove(Superpowers.LISTENING);

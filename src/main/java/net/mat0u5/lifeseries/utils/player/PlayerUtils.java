@@ -84,6 +84,15 @@ public class PlayerUtils extends net.mat0u5.matlib.utils.player.PlayerUtils {
         return result;
     }
 
+    /** Whether anyone but this player is around to be targeted: living, not watching and not a fake player. */
+    public static boolean hasOtherLivingPlayer(ServerPlayer player) {
+        return getAllFunctioningPlayers()
+                .stream()
+                .anyMatch(other -> !other.getUUID().equals(player.getUUID())
+                        && !isFakePlayer(other)
+                        && ((IPlayer) other).ls$isAlive());
+    }
+
     public static void applyResourcepacks() {
         PlayerUtils.getAllPlayers().forEach(player -> applyResourcepacks(player.getUUID()));
     }

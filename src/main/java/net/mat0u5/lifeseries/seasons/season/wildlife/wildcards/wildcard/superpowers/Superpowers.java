@@ -82,6 +82,14 @@ public enum Superpowers {
         };
     }
 
+    /** Whether the power does nothing unless another living player can be targeted by it. */
+    public boolean requiresOtherPlayer() {
+        return switch (this) {
+            case SUPER_PUNCH, MIMICRY, LISTENING, PLAYER_DISGUISE, LIFE_LINK, CREAKING -> true;
+            default -> false;
+        };
+    }
+
     // Enable each entry only in the same change that adds its factory.
     public boolean isGardenImplemented() {
         return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK || this == WILDCARD;
