@@ -51,6 +51,7 @@ public class TriviaQuestionManager {
     }
 
     public static void createDefaultFiles() {
+        TriviaFolders.createFolders();
         new TriviaQuestionManager("./config/lifeseries/wildlife","easy-trivia.json");
         new TriviaQuestionManager("./config/lifeseries/wildlife","normal-trivia.json");
         new TriviaQuestionManager("./config/lifeseries/wildlife","hard-trivia.json");

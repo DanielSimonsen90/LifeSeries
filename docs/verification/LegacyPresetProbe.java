@@ -183,7 +183,7 @@ final class LegacyPresetProbe {
     private static void verifyGardenSessions(MinecraftServer server) throws Exception {
         // A fresh server has the bundled questions but no custom Garden question pack.
         var questions = TriviaQuestionPacks.WILDLIFE_FOLDER;
-        var gardenPack = questions.resolve("questions").resolve("General Trivia");
+        var gardenPack = questions.resolveSibling("trivia").resolve("packs").resolve("General Trivia");
         Files.createDirectories(gardenPack);
         for (String difficulty : List.of("easy", "normal", "hard")) {
             String name = difficulty + "-trivia.json";

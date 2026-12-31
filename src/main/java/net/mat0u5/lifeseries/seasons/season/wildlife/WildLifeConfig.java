@@ -9,6 +9,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.T
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionPacks;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
 import net.mat0u5.lifeseries.utils.enums.TriviaGuiType;
+import net.mat0u5.lifeseries.utils.enums.TriviaQuestionSource;
 import net.mat0u5.matlib.config.entry.ConfigHeader;
 import net.mat0u5.matlib.config.entry.ConfigGuiEntry;
 import net.mat0u5.matlib.config.entry.ConfigurableValue;
@@ -227,13 +228,19 @@ public class WildLifeConfig extends SeasonConfig {
                 public List<String> options() { return TriviaQuestionPacks.getAvailablePacks(); }
             })
             .name("Trivia Question Pack")
-            .description("Select a question folder from config/lifeseries/wildlife/questions. "
+            .description("Select a question folder from config/lifeseries/trivia/packs. "
                     + "Each pack must contain easy-trivia.json, normal-trivia.json and hard-trivia.json. "
                     + "Save and reopen this screen to edit the newly selected questions.")
             .group("season.trivia")
             .onChange((oldValue, newValue) -> {
                 if (isActive()) TriviaWildcard.refreshQuestionPack();
             });
+
+    public final ConfigurableValue<TriviaQuestionSource> WILDCARD_TRIVIA_QUESTION_SOURCE = ConfigurableValue.register(this, "wildcard_trivia_question_source", TriviaQuestionSource.PACK)
+            .name("Trivia Question Source")
+            .description("PACK asks everyone from the Trivia Question Pack. "
+                    + "PLAYERS asks each player from config/lifeseries/trivia/players/<name>, using the pack for any difficulty they have no questions for.")
+            .group("season.trivia");
 
     public final ConfigurableValue<TriviaGuiType> WILDCARD_TRIVIA_GUI_TYPE = ConfigurableValue.register(this, "gui_type", TriviaGuiType.WILD_LIFE)
             .name("Gui Type")

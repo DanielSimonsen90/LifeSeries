@@ -32,6 +32,9 @@ import net.minecraft.world.entity.Entity;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import org.jetbrains.annotations.Nullable;
+import java.nio.file.Files;
+import net.mat0u5.lifeseries.utils.enums.TriviaQuestionSource;
 import java.util.*;
 
 import static net.mat0u5.lifeseries.LifeSeries.currentSession;
@@ -408,19 +411,42 @@ public class TriviaWildcard extends Wildcard {
         getUsedHardQuestions().save(List.of());
     }
 
+    private static TriviaQuestion pickQuestion(TriviaQuestionManager pack, String fileName, StringListConfig usedQuestions, String playerName) throws IOException {
+        TriviaQuestionManager playerQuestions = findPlayerQuestions(playerName, fileName);
+        TriviaQuestionManager source = playerQuestions == null ? pack : playerQuestions;
+        return source.getRandomQuestion(usedQuestions, rnd, playerName);
+    }
+
+    /** Null when the session targets the pack, or the player has no questions of their own for this difficulty. */
+    @Nullable
+    private static TriviaQuestionManager findPlayerQuestions(String playerName, String fileName) {
+        if (WildLifeConfig.get().WILDCARD_TRIVIA_QUESTION_SOURCE.get() != TriviaQuestionSource.PLAYERS) return null;
+        Path folder = TriviaFolders.findPlayerFolder(playerName);
+        if (folder == null || !Files.isRegularFile(folder.resolve(fileName))) return null;
+
+        TriviaQuestionManager questions = new TriviaQuestionManager(folder.toString(), fileName, false);
+        try {
+            List<TriviaQuestion> loaded = questions.getTriviaQuestions();
+            return loaded == null || loaded.isEmpty() ? null : questions;
+        } catch (Exception e) {
+            LifeSeries.LOGGER.error("Failed to read trivia questions from {}", folder.resolve(fileName), e);
+            return null;
+        }
+    }
+
     public static TriviaQuestion getEasyQuestion(String playerName) throws IOException {
         refreshQuestionPack();
-        return easyTrivia.getRandomQuestion(getUsedEasyQuestions(), rnd, playerName);
+        return pickQuestion(easyTrivia, "easy-trivia.json", getUsedEasyQuestions(), playerName);
     }
 
     public static TriviaQuestion getNormalQuestion(String playerName) throws IOException {
         refreshQuestionPack();
-        return normalTrivia.getRandomQuestion(getUsedNormalQuestions(), rnd, playerName);
+        return pickQuestion(normalTrivia, "normal-trivia.json", getUsedNormalQuestions(), playerName);
     }
 
     public static TriviaQuestion getHardQuestion(String playerName) throws IOException {
         refreshQuestionPack();
-        return hardTrivia.getRandomQuestion(getUsedHardQuestions(), rnd, playerName);
+        return pickQuestion(hardTrivia, "hard-trivia.json", getUsedHardQuestions(), playerName);
     }
 
     public static int getBotsPerPlayer() {
