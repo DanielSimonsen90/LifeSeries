@@ -281,16 +281,19 @@ public final class Wildheart extends Superpower {
                 return true;
             }
             case HEAL -> {
-                Entity aimed = PlayerUtils.getEntityLookingAt(player, 6);
-                LivingEntity target;
-                if (aimed instanceof ServerPlayer other && other != player && other.isAlive() && !other.isSpectator()
-                        && !other.isCreative() && !PlayerUtils.isFakePlayer(other)
-                        && ((IPlayer) other).ls$isAlive() && !((IPlayer) other).ls$isWatcher()
-                        && player.hasLineOfSight(other)) target = other;
-                else if (aimed instanceof LivingEntity living && animal(living) && player.hasLineOfSight(living)) target = living;
-                else { announce("Look at an injured animal or another player"); return false; }
-                if (target.getHealth() >= target.getMaxHealth()) { announce("Target is already healthy"); return false; }
-                target.heal((float) Math.max(1, Math.min(20, config.SUPERPOWER_WILDHEART_HEAL_AMOUNT.get())));
+                int radius = Math.max(1, Math.min(16, config.SUPERPOWER_WILDHEART_HEAL_RADIUS.get()));
+                float amount = Math.max(1, Math.min(20, config.SUPERPOWER_WILDHEART_HEAL_AMOUNT.get()));
+                float selfAmount = (float) (amount * Math.max(0.0, Math.min(1.0, config.SUPERPOWER_WILDHEART_HEAL_SELF_RATIO.get())));
+                List<Mob> injuredAnimals = ((IPlayer) player).ls$getServerLevel().getEntitiesOfClass(Mob.class,
+                        player.getBoundingBox().inflate(radius), mob -> animal(mob)
+                                && mob.distanceTo(player) <= radius && mob.getHealth() < mob.getMaxHealth());
+                boolean healSelf = selfAmount > 0 && player.getHealth() < player.getMaxHealth();
+                if (injuredAnimals.isEmpty() && !healSelf) {
+                    announce("No injured animals nearby"); return false;
+                }
+                // The holder receives a fraction of one animal's heal, never a fraction of the total.
+                for (Mob mob : injuredAnimals) mob.heal(amount);
+                if (healSelf) player.heal(selfAmount);
                 return true;
             }
         }

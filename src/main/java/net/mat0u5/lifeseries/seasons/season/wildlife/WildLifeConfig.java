@@ -553,7 +553,11 @@ public class WildLifeConfig extends SeasonConfig {
     public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_NIGHT_VISION_DURATION = ConfigurableValue.register(this, "superpower_wildheart_night_vision_duration", 30, ConfigTypes.SECONDS)
             .bounded(1, 60).name("Ruddie & Bailey's Night Vision Duration").group("season.superpowers.wildheart");
     public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_HEAL_AMOUNT = ConfigurableValue.register(this, "superpower_wildheart_heal_amount", 6)
-            .bounded(1, 20).name("Veterinarian's Touch Healing (Health Points)").group("season.superpowers.wildheart");
+            .bounded(1, 20).name("Veterinarian's Touch Animal Healing (Health Points)").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_HEAL_RADIUS = ConfigurableValue.register(this, "superpower_wildheart_heal_radius", 6)
+            .bounded(1, 16).name("Veterinarian's Touch Radius (Blocks)").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Double> SUPERPOWER_WILDHEART_HEAL_SELF_RATIO = ConfigurableValue.register(this, "superpower_wildheart_heal_self_ratio", 0.25, ConfigTypes.PERCENTAGE)
+            .name("Veterinarian's Touch Self-Heal Fraction").group("season.superpowers.wildheart");
 
     // Wildcard
     public final ConfigHeader SUPERPOWER_WILDCARD = ConfigHeader.register(this, "superpower_wildcard", "Wildcard")
