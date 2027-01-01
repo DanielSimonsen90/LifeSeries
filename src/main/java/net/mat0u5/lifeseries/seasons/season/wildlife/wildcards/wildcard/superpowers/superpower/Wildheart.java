@@ -283,17 +283,24 @@ public final class Wildheart extends Superpower {
             case HEAL -> {
                 int radius = Math.max(1, Math.min(16, config.SUPERPOWER_WILDHEART_HEAL_RADIUS.get()));
                 float amount = Math.max(1, Math.min(20, config.SUPERPOWER_WILDHEART_HEAL_AMOUNT.get()));
-                float selfAmount = (float) (amount * Math.max(0.0, Math.min(1.0, config.SUPERPOWER_WILDHEART_HEAL_SELF_RATIO.get())));
+                double selfRatio = Math.max(0.0, Math.min(1.0, config.SUPERPOWER_WILDHEART_HEAL_SELF_RATIO.get()));
                 List<Mob> injuredAnimals = ((IPlayer) player).ls$getServerLevel().getEntitiesOfClass(Mob.class,
                         player.getBoundingBox().inflate(radius), mob -> animal(mob)
                                 && mob.distanceTo(player) <= radius && mob.getHealth() < mob.getMaxHealth());
-                boolean healSelf = selfAmount > 0 && player.getHealth() < player.getMaxHealth();
-                if (injuredAnimals.isEmpty() && !healSelf) {
+                if (injuredAnimals.isEmpty()) {
                     announce("No injured animals nearby"); return false;
                 }
-                // The holder receives a fraction of one animal's heal, never a fraction of the total.
-                for (Mob mob : injuredAnimals) mob.heal(amount);
-                if (healSelf) player.heal(selfAmount);
+                // Helping an animal is the prerequisite for the holder's recovery. Use the
+                // largest actual heal rather than the sum to avoid scaling with farm size.
+                float largestHeal = 0;
+                for (Mob mob : injuredAnimals) {
+                    float before = mob.getHealth();
+                    mob.heal(amount);
+                    largestHeal = Math.max(largestHeal, Math.min(amount, mob.getHealth() - before));
+                }
+                if (largestHeal <= 0) { announce("No animals recovered health"); return false; }
+                float selfAmount = (float) (largestHeal * selfRatio);
+                if (selfAmount > 0 && player.getHealth() < player.getMaxHealth()) player.heal(selfAmount);
                 return true;
             }
         }
