@@ -84,6 +84,7 @@ public enum Abilities {
 	,SUPERPOWER_BLOODLUST(Superpowers.BLOODLUST, Items.REDSTONE)
 	,SUPERPOWER_LIFE_LINK(Superpowers.LIFE_LINK, Items.LEAD)
 	,SUPERPOWER_EGGUH(Superpowers.EGGUH, Items.EGG)
+	,SUPERPOWER_WILDHEART(Superpowers.WILDHEART, Items.LEAD)
 	;
 
 	private static final int BROWN_COLOR = 0xA06655;

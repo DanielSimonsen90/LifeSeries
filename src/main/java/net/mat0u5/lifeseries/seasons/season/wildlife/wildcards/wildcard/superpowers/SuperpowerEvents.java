@@ -175,6 +175,12 @@ public final class SuperpowerEvents {
                 && player.getVehicle() instanceof ServerPlayer;
     }
 
+    public static void onAnimalInteraction(ServerPlayer player, net.minecraft.world.InteractionHand hand, Entity entity) {
+        if (SuperpowersWildcard.getSuperpowerInstance(player) instanceof Wildheart wildheart) {
+            wildheart.onAnimalInteraction(player, hand, entity);
+        }
+    }
+
     public static void onRightClickEntity(ServerPlayer player, Entity entity) {
         if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.SUPER_PUNCH)
                 && SuperpowersWildcard.getSuperpowerInstance(player) instanceof SuperPunch punch) punch.tryRideEntity(entity);
