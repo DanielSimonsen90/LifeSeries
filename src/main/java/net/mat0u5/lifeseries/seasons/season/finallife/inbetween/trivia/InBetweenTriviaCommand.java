@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.mat0u5.lifeseries.LifeSeries;
@@ -22,12 +23,12 @@ public class InBetweenTriviaCommand extends CustomCommand {
 
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.FINAL_LIFE);
+        return LifeSeries.currentSeason.hasTwist(TwistIds.IN_BETWEEN);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available in Final Life.");
+        return Component.nullToEmpty("This command requires the In-Between twist.");
     }
 
     public List<String> getAdminCommands() {
@@ -77,7 +78,7 @@ public class InBetweenTriviaCommand extends CustomCommand {
 
     public List<TriviaQuestion> getTriviaQuestions() {
         List<TriviaQuestion> result = new ArrayList<>();
-        TriviaQuestionManager manager = InBetweenTriviaManager.triviaQuestions;
+        TriviaQuestionManager manager = InBetweenTriviaManager.questionPool();
         if (manager != null) {
             try {
                 result.addAll(manager.getTriviaQuestions());

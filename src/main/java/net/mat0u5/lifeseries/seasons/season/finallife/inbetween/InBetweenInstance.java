@@ -25,6 +25,7 @@ public class InBetweenInstance {
 	public final int inBetweenSlot;
 	public final UUID playerUUID;
 	public final int deathNumber;
+	public final boolean triviaReplacesChoices;
 	public int triviaTicks = -1; // Time since trivia intro
 	@Nullable
 	public Vec3 triviaPos = null; // Picked once the lights turn on
@@ -41,25 +42,27 @@ public class InBetweenInstance {
 	public final InBetweenBuilder inBetweenBuilder;
 
 
-	private InBetweenInstance(int inBetweenSlot, ServerPlayer player, ServerLevel level, int deathNumber, List<InBetweenChoice> choices, List<Slice> slices) {
+	private InBetweenInstance(int inBetweenSlot, UUID owner, ServerPlayer player, ServerLevel level, int deathNumber, List<InBetweenChoice> choices, List<Slice> slices) {
+		InBetweenSeason season = InBetweenManager.season();
+		this.triviaReplacesChoices = deathNumber != FINAL_DEATH && season != null && season.replacesChoicesWithTrivia(player);
 		this.particleManager = new InBetweenParticles(this);
-		this.choiceManager = new InBetweenChoiceManager(this, choices);
+		this.choiceManager = new InBetweenChoiceManager(this, triviaReplacesChoices ? List.of() : choices);
 		this.windowManager = new InBetweenWindowManager(player, deathNumber);
 		this.soundManager = new InBetweenSounds(this);
 		this.inBetweenBuilder = new InBetweenBuilder(this, slices, inBetweenSlot, level);
 		this.inBetweenSlot = inBetweenSlot;
-		this.playerUUID = player.getUUID();
+		this.playerUUID = owner;
 		this.deathNumber = deathNumber;
 		this.level = level;
 		if (hasTrivia() && InBetweenTriviaManager.wasDone(playerUUID, deathNumber)) triviaTicks = InBetweenTriviaManager.FIREWORK_FACE;
 	}
 
 	@Nullable
-	public static InBetweenInstance create(int slot, ServerPlayer player, ServerLevel level, int deathNumber, List<InBetweenChoice> choices) {
+	public static InBetweenInstance create(int slot, UUID owner, ServerPlayer player, ServerLevel level, int deathNumber, List<InBetweenChoice> choices) {
 		List<Slice> slices = InBetweenBuilder.loadStructureSlices(level, InBetweenBuilder.STRUCTURE_PREFIX);
 		if (slices.isEmpty()) slices = InBetweenBuilder.loadStructureSlices(level, InBetweenBuilder.DEFAULT_STRUCTURE_PREFIX);
 		if (slices.isEmpty()) return null;
-		return new InBetweenInstance(slot, player, level, deathNumber, choices, slices);
+		return new InBetweenInstance(slot, owner, player, level, deathNumber, choices, slices);
 	}
 
 	public void destroy() {
@@ -70,7 +73,7 @@ public class InBetweenInstance {
 	}
 
 	public boolean hasTrivia() {
-		return InBetweenTriviaManager.hasTrivia(deathNumber);
+		return triviaReplacesChoices || InBetweenTriviaManager.hasTrivia(deathNumber);
 	}
 
 	public boolean isFinalDeath() {

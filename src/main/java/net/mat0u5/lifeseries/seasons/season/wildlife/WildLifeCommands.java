@@ -1,38 +1,35 @@
 package net.mat0u5.lifeseries.seasons.season.wildlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import java.util.function.ToIntFunction;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
-import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.entity.snail.server.SnailServerData;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeWildcards;
+import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Callback;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Hunger;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.MobSwap;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.PreBuiltSnailSkins;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.SnailSkins;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpower;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerGuides;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.ToggleableSuperpower;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Necromancy;
-import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.DungeonMaster;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.other.ActionText;
 import net.mat0u5.matlib.utils.other.TextUtils;
+import net.mat0u5.matlib.utils.player.PermissionManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
@@ -40,28 +37,37 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 
+//? if <= 26.3 {
+/*import static com.mojang.brigadier.arguments.StringArgumentType.getString;
+*///?} else {
+import static net.minecraft.commands.arguments.StringArgument.getString;
+//?}
 
 public class WildLifeCommands extends CustomCommand {
+    private static final String SUPPRESS_ANIMATION_SUFFIX = " suppress";
 
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.WILD_LIFE);
+        return LifeSeries.currentSeason.hasWildcards()
+                || LifeSeries.currentSeason.hasTwist(TwistIds.IN_BETWEEN);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available when playing Wild Life.");
+        return Component.nullToEmpty("This command requires a wildcard twist.");
     }
 
     private boolean checkBannedTexturesAndNames(CommandSourceStack source) {
-        if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && !LifeSeries.modDisabled()) return false;
-        return checkBanned(source);
+        return checkMissingTwist(source, TwistIds.SNAILS, TwistIds.IN_BETWEEN);
     }
 
     public List<String> getAdminCommands() {
@@ -69,61 +75,11 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public List<String> getNonAdminCommands() {
-        return List.of("snail", "superpower");
-    }
-
-    private DungeonMaster getDungeonMaster(CommandSourceStack source) {
-        ServerPlayer player = source.getPlayer();
-        if (!LifeSeries.isSeason(Seasons.WILD_LIFE) || player == null) return null;
-        return SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof DungeonMaster dungeonMaster ? dungeonMaster : null;
-    }
-
-    private int asDungeonMaster(CommandSourceStack source, ToIntFunction<DungeonMaster> action) {
-        DungeonMaster dungeonMaster = getDungeonMaster(source);
-        if (dungeonMaster != null) return action.applyAsInt(dungeonMaster);
-
-        sendCommandFailure(source, Component.literal("Only a Dungeon Master can use this command."));
-        return 0;
-    }
-
-    private int asWildLifePlayer(CommandSourceStack source, ToIntFunction<ServerPlayer> action) {
-        if (checkBanned(source)) return 0;
-
-        ServerPlayer player = source.getPlayer();
-        if (LifeSeries.isSeason(Seasons.WILD_LIFE) && player != null) return action.applyAsInt(player);
-
-        sendCommandFailure(source, Component.literal("Only a Wild Life player can use this command."));
-        return 0;
-    }
-
-    private int reunite(ServerPlayer player, String token) {
-        if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink.tryReunion(player, token)) return 1;
-
-        player.sendSystemMessage(Component.literal("This reunion invitation is no longer available."));
-        return 0;
-    }
-
-    private int destroyLastHeartBook(ServerPlayer player) {
-        boolean isRemoved = SuperpowersWildcard.getAssignedSuperpowerInstance(player) instanceof net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.LifeLink link
-            && link.destroyLastHeartBook(player);
-
-        player.sendSystemMessage(Component.literal(isRemoved ? "Your guide has been destroyed." : "Your guide was not found in your inventory."));
-        return isRemoved ? 1 : 0;
+        return List.of("snail");
     }
 
     @Override
     public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(literal("dungeon")
-                .then(literal("list").executes(context -> asDungeonMaster(context.getSource(), DungeonMaster::commandList)))
-                .then(literal("dismiss").executes(context -> asDungeonMaster(context.getSource(), DungeonMaster::commandDismiss)))
-                .then(literal("summon").then(argument("mob", stringArg())
-                    .suggests(suggestList(Arrays.stream(DungeonMaster.Summon.values()).map(summon -> summon.name().toLowerCase(Locale.ROOT)).toList()))
-                    .executes(context -> asDungeonMaster(context.getSource(), dungeonMaster -> dungeonMaster.commandSummon(StringArgumentType.getString(context,"mob")))))));
-        dispatcher.register(literal("egguh")
-                .then(literal("approve").then(argument("request", stringArg())
-                        .executes(context -> net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.respondToRequest(context.getSource().getPlayer(), StringArgumentType.getString(context,"request"), true))))
-                .then(literal("deny").then(argument("request", stringArg())
-                        .executes(context -> net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.respondToRequest(context.getSource().getPlayer(), StringArgumentType.getString(context,"request"), false)))));
         dispatcher.register(
             literal("wildcard")
                 .requires(requireAdmin())
@@ -141,7 +97,7 @@ public class WildLifeCommands extends CustomCommand {
                     .then(argument("wildcard", greedyStringArg())
                         .suggests(suggestList(this::suggestionsActivateWildcard))
                         .executes(context -> activateWildcard(
-                            context.getSource(), StringArgumentType.getString(context, "wildcard"))
+                            context.getSource(), getString(context, "wildcard"))
                         )
                     )
                 )
@@ -149,7 +105,7 @@ public class WildLifeCommands extends CustomCommand {
                     .then(argument("wildcard", greedyStringArg())
                         .suggests(suggestList(this::suggestionsDeactivateWildcard))
                         .executes(context -> deactivateWildcard(
-                            context.getSource(), StringArgumentType.getString(context, "wildcard"))
+                            context.getSource(), getString(context, "wildcard"))
                         )
                     )
                 )
@@ -192,7 +148,7 @@ public class WildLifeCommands extends CustomCommand {
                         .requires(requireAdmin())
                         .then(argument("player", EntityArgument.player())
                             .then(argument("name", greedyStringArg())
-                                .executes(context -> setSnailName(context.getSource(), EntityArgument.getPlayer(context, "player"), StringArgumentType.getString(context, "name")))
+                                .executes(context -> setSnailName(context.getSource(), EntityArgument.getPlayer(context, "player"), getString(context, "name")))
                             )
                         )
                     )
@@ -209,7 +165,7 @@ public class WildLifeCommands extends CustomCommand {
                     )
                     .then(literal("request")
                         .then(argument("name", greedyStringArg())
-                                .executes(context -> requestSnailName(context.getSource(), StringArgumentType.getString(context, "name")))
+                                .executes(context -> requestSnailName(context.getSource(), getString(context, "name")))
                         )
                     )
                 )
@@ -237,7 +193,7 @@ public class WildLifeCommands extends CustomCommand {
                                     .then(argument("players", EntityArgument.players())
                                             .then(argument("skin", greedyStringArg())
                                                     .suggests(suggestList(PreBuiltSnailSkins.prebuiltSkins))
-                                                    .executes(context -> snailTexturesPreset(context.getSource(), EntityArgument.getPlayers(context, "players"), StringArgumentType.getString(context, "skin")))
+                                                    .executes(context -> snailTexturesPreset(context.getSource(), EntityArgument.getPlayers(context, "players"), getString(context, "skin")))
                                             )
                                     )
                             )
@@ -283,21 +239,12 @@ public class WildLifeCommands extends CustomCommand {
         );
         dispatcher.register(
             literal("superpower")
-                .then(literal("reunion")
-                    .then(argument("token", stringArg())
-                        .executes(context -> asWildLifePlayer(context.getSource(), player -> reunite(player, StringArgumentType.getString(context,"token"))))))
-                .then(literal("lastheart")
-                    .executes(context -> asWildLifePlayer(context.getSource(), SuperpowerGuides::claimLastHeart))
-                    .then(literal("destroy")
-                        .executes(context -> asWildLifePlayer(context.getSource(), this::destroyLastHeartBook))))
-                .then(literal("guide")
-                    .executes(context -> asWildLifePlayer(context.getSource(), SuperpowerGuides::claim)))
                 .then(literal("set")
                         .requires(requireAdmin())
                     .then(argument("player", EntityArgument.players())
                         .then(argument("superpower", stringArg())
                             .suggests(suggestList(Superpowers.getImplementedStr()))
-                            .executes(context -> setSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player"), StringArgumentType.getString(context, "superpower")))
+                            .executes(context -> setSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player"), getString(context, "superpower")))
                         )
                     )
                 )
@@ -341,7 +288,7 @@ public class WildLifeCommands extends CustomCommand {
                     .then(argument("player", EntityArgument.players())
                         .then(argument("superpower", stringArg())
                             .suggests(suggestList(Superpowers.getImplementedStr()))
-                            .executes(context -> assignSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player"), StringArgumentType.getString(context, "superpower")))
+                            .executes(context -> assignSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player"), getString(context, "superpower")))
                         )
                         .then(literal("reset")
                                 .executes(context -> assignSuperpower(context.getSource(), EntityArgument.getPlayers(context, "player"), null))
@@ -382,7 +329,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int spawnZombies(CommandSourceStack source, Collection<ServerPlayer> targets, Vec3 pos) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
 
         boolean singleTarget = targets.size() == 1;
 
@@ -490,18 +437,9 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int despawnSnailFor(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SNAILS)) return -1;
 
-        for (ServerPlayer player : targets) {
-            List<Snail> snails = Snails.snails.remove(player.getUUID());
-            if (snails != null) {
-                for (Snail snail : snails) {
-                    if (snail != null) {
-                        snail.serverData.despawn();
-                    }
-                }
-            }
-        }
+        targets.forEach(LifeSeries.currentSeason::despawnSnails);
 
         if (targets.size() == 1) {
             sendCommandFeedback(source, ModifiableText.WILDLIFE_SNAIL_DESPAWN_SINGLE.get(targets.iterator().next()));
@@ -513,11 +451,11 @@ public class WildLifeCommands extends CustomCommand {
         return 1;
     }
     public int spawnSnailFor(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SNAILS)) return -1;
 
         for (ServerPlayer player : targets) {
             Snails.preventSnails.remove(player.getUUID());
-            Snails.spawnSnailFor(player);
+            LifeSeries.currentSeason.spawnSnail(player);
         }
 
         if (targets.size() == 1) {
@@ -531,7 +469,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int toggleSnailFor(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SNAILS)) return -1;
 
 
         if (targets.size() == 1) {
@@ -588,36 +526,26 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int mobSwapTrigger(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.MOB_SWAP)) return -1;
 
-        if (!WildcardManager.isActiveWildcard(Wildcards.MOB_SWAP)) {
+        if (!LifeSeries.currentSeason.swapMobs()) {
             sendCommandFailure(source, ModifiableText.WILDLIFE_MOBSWAP_INACTIVE.get());
             return -1;
         }
 
         sendCommandFeedback(source, ModifiableText.WILDLIFE_MOBSWAP_SWAP_MANUAL.get());
-
-        if (WildcardManager.activeWildcards.get(Wildcards.MOB_SWAP) instanceof MobSwap mobSwapWildcard) {
-            mobSwapWildcard.mobSwap();
-        }
-
         return 1;
     }
 
     public int randomizeFood(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.HUNGER)) return -1;
 
-        if (!WildcardManager.isActiveWildcard(Wildcards.HUNGER)) {
+        if (!LifeSeries.currentSeason.randomizeFood()) {
             sendCommandFailure(source, ModifiableText.WILDLIFE_HUNGER_INACTIVE.get());
             return -1;
         }
 
         sendCommandFeedback(source, ModifiableText.WILDLIFE_HUNGER_RANDOMIZE_MANUAL.get());
-
-        if (WildcardManager.activeWildcards.get(Wildcards.HUNGER) instanceof Hunger hungerWildcard) {
-            hungerWildcard.newFoodRules();
-        }
-
         return 1;
     }
 
@@ -688,21 +616,82 @@ public class WildLifeCommands extends CustomCommand {
         return 1;
     }
 
+    private static boolean usesCustomLifeWildcards() {
+        return LifeSeries.isSeason(Seasons.CUSTOM_LIFE) && !LifeSeries.modDisabled();
+    }
+
+    private static List<String> names(List<Wildcards> wildcards) {
+        return new ArrayList<>(wildcards
+                .stream()
+                .map(Wildcards::getStringName)
+                .toList());
+    }
+
+    private int setCustomLifeWildcard(CommandSourceStack source, String wildcardName, TwistOwnership mode, boolean suppressed) {
+        boolean activating = mode == TwistOwnership.PERSISTENT;
+        boolean all = wildcardName.equals("*");
+        List<Wildcards> targets = new ArrayList<>(activating
+                ? CustomLifeWildcards.activatable()
+                : CustomLifeWildcards.deactivatable());
+
+        if (all) targets.remove(Wildcards.CALLBACK);
+        else targets.removeIf(wildcard -> !wildcard.getStringName().equalsIgnoreCase(wildcardName));
+
+        if (targets.isEmpty()) {
+            sendCommandFailure(source, activating
+                    ? ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ERROR.get()
+                    : ModifiableText.WILDLIFE_WILDCARD_INVALID.get());
+            return -1;
+        }
+
+        if (!activating) return saveCustomLifeWildcards(source, wildcardName, targets, mode) ? 1 : -1;
+
+        runActivation(suppressed, all, () -> saveCustomLifeWildcards(source, wildcardName, targets, mode));
+        return 1;
+    }
+
+    private boolean saveCustomLifeWildcards(CommandSourceStack source, String wildcardName, List<Wildcards> targets, TwistOwnership mode) {
+        boolean all = wildcardName.equals("*");
+
+        try {
+            CustomLifeWildcards.setOwnership(() -> PermissionManager.isAdmin(source), targets, mode);
+        } catch (IOException | IllegalArgumentException | IllegalStateException failure) {
+            sendCommandFailure(source, Component.literal("Custom Life: " + failure.getMessage()));
+            return false;
+        }
+
+        if (mode == TwistOwnership.PERSISTENT) {
+            sendCommandFeedback(source, all
+                    ? ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL.get()
+                    : ModifiableText.WILDLIFE_WILDCARD_ACTIVATE.get(wildcardName));
+        }
+        else {
+            sendCommandFeedback(source, all
+                    ? ModifiableText.WILDLIFE_WILDCARD_DEACTIVATE_ALL.get()
+                    : ModifiableText.WILDLIFE_WILDCARD_DEACTIVATE.get(wildcardName));
+        }
+        return true;
+    }
+
     public List<String> suggestionsDeactivateWildcard() {
-        List<String> allWildcards = Wildcards.getActiveWildcardsStr();
+        List<String> allWildcards = usesCustomLifeWildcards()
+                ? names(CustomLifeWildcards.deactivatable())
+                : Wildcards.getActiveWildcardsStr();
         allWildcards.add("*");
         return allWildcards;
     }
 
     public List<String> suggestionsActivateWildcard() {
-        List<String> allWildcards = Wildcards.getInactiveWildcardsStr();
+        List<String> allWildcards = usesCustomLifeWildcards()
+                ? names(CustomLifeWildcards.activatable())
+                : Wildcards.getInactiveWildcardsStr();
         allWildcards.remove("empty");
         allWildcards.add("*");
         return allWildcards;
     }
 
     public int assignSuperpower(CommandSourceStack source, Collection<ServerPlayer> targets, String name) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         if (name == null) {
@@ -742,7 +731,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int setSuperpowerCooldown(CommandSourceStack source, Collection<ServerPlayer> targets, Integer cooldown) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         boolean setAny = false;
         for (ServerPlayer player : targets) {
             Superpower superpower = SuperpowersWildcard.getSuperpowerInstance(player);
@@ -788,7 +777,7 @@ public class WildLifeCommands extends CustomCommand {
         return 1;
     }
     public int getSuperpowerCooldown(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         for (ServerPlayer player : targets) {
             Superpower superpower = SuperpowersWildcard.getSuperpowerInstance(player);
             if (superpower == null) {
@@ -802,14 +791,14 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int setRandomSuperpowers(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         SuperpowersWildcard.rollRandomSuperpowers();
         sendCommandFeedback(source, ModifiableText.WILDLIFE_SUPERPOWER_RANDOMIZE.get());
         return 1;
     }
 
     public int triggerSuperpower(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         if (targets.size() == 1) {
             ServerPlayer player = targets.iterator().next();
             Superpower.KeyPressResult result = SuperpowersWildcard.pressedSuperpowerKey(player);
@@ -829,7 +818,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int setRandomSuperpowers(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         SuperpowersWildcard.rollRandomSuperpowers(new ArrayList<>(targets));
         if (targets.size() == 1) {
             sendCommandFeedback(source, ModifiableText.WILDLIFE_SUPERPOWER_RANDOMIZE_SINGLE.get(targets.iterator().next()));
@@ -841,7 +830,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int resetSuperpowers(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         for (ServerPlayer player : targets) {
@@ -858,7 +847,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int getSuperpower(CommandSourceStack source, ServerPlayer player) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         Superpowers superpower = SuperpowersWildcard.getSuperpower(player);
         String name = SuperpowersWildcard.getWildcardAssignment(player) != null
                 ? "wildcard (" + superpower.getString() + ")" : superpower.getString();
@@ -867,7 +856,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int setSuperpower(CommandSourceStack source, Collection<ServerPlayer> targets, String name) {
-        if (checkBanned(source)) return -1;
+        if (checkMissingTwist(source, TwistIds.SUPERPOWERS)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         if (!Superpowers.getImplementedStr().contains(name)) {
@@ -936,6 +925,7 @@ public class WildLifeCommands extends CustomCommand {
     }
 
     public int deactivateWildcard(CommandSourceStack source, String wildcardName) {
+        if (usesCustomLifeWildcards()) return setCustomLifeWildcard(source, wildcardName, TwistOwnership.DISABLED, false);
         if (checkBanned(source)) return -1;
         if (wildcardName.equalsIgnoreCase("*")) {
             WildcardManager.onSessionEnd();
@@ -961,28 +951,27 @@ public class WildLifeCommands extends CustomCommand {
         return 1;
     }
 
-    public int activateWildcard(CommandSourceStack source, String wildcardName) {
+    public int activateWildcard(CommandSourceStack source, String input) {
+        boolean suppressed = input.toLowerCase(Locale.ROOT).endsWith(SUPPRESS_ANIMATION_SUFFIX);
+        String wildcardName = suppressed
+                ? input.substring(0, input.length() - SUPPRESS_ANIMATION_SUFFIX.length()).trim()
+                : input;
+
+        if (usesCustomLifeWildcards()) return setCustomLifeWildcard(source, wildcardName, TwistOwnership.PERSISTENT, suppressed);
         if (checkBanned(source)) return -1;
-        int delay = WildcardManager.INSTANTLY_ACTIVATE_WILDCARDS.get() ? 0 : 90;
         if (wildcardName.equalsIgnoreCase("*")) {
-            List<Wildcards> inactiveWildcards = Wildcards.getInactiveWildcards();
-            for (Wildcards wildcard : inactiveWildcards) {
+            Map<Wildcards, Wildcard> targets = new EnumMap<>(Wildcards.class);
+            for (Wildcards wildcard : Wildcards.getInactiveWildcards()) {
                 if (wildcard == Wildcards.CALLBACK) continue;
                 Wildcard wildcardInstance = wildcard.getInstance();
-                if (wildcardInstance == null) continue;
-                WildcardManager.activeWildcards.put(wildcard, wildcardInstance);
+                if (wildcardInstance != null) targets.put(wildcard, wildcardInstance);
             }
 
-            if (!WildcardManager.INSTANTLY_ACTIVATE_WILDCARDS.get()) WildcardManager.showDots();
-            TaskScheduler.scheduleTask(delay, () -> {
-                for (Wildcard wildcard : WildcardManager.activeWildcards.values()) {
-                    if (wildcard.active) continue;
-                    wildcard.activate();
-                }
-                WildcardManager.showRainbowCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL_TITLE.getString());
+            runActivation(suppressed, true, () -> {
+                targets.forEach(WildcardManager.activeWildcards::putIfAbsent);
+                WildcardManager.activatePendingWildcards();
+                return true;
             });
-            LifeSeriesNetworkHandlerServer.sendUpdatePackets();
-
             sendCommandFeedback(source, ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL.get());
             return 1;
         }
@@ -1000,31 +989,48 @@ public class WildLifeCommands extends CustomCommand {
             sendCommandFailure(source, ModifiableText.WILDLIFE_WILDCARD_IMPLEMENT_ERROR.get());
             return -1;
         }
-        if (WildcardManager.INSTANTLY_ACTIVATE_WILDCARDS.get()) {
-            WildcardManager.activeWildcards.put(wildcard, actualWildcard);
-        }
-        else {
-            TaskScheduler.scheduleTask(delay-1, () -> WildcardManager.activeWildcards.put(wildcard, actualWildcard));
-        }
-        WildcardManager.activateWildcards();
 
+        runActivation(suppressed, false, () -> {
+            WildcardManager.activeWildcards.putIfAbsent(wildcard, actualWildcard);
+            WildcardManager.activatePendingWildcards();
+            return true;
+        });
         sendCommandFeedback(source, ModifiableText.WILDLIFE_WILDCARD_ACTIVATE.get(wildcardName));
         return 1;
     }
 
+    private static void runActivation(boolean suppressed, boolean all, BooleanSupplier activate) {
+        if (suppressed) {
+            activate.getAsBoolean();
+            LifeSeriesNetworkHandlerServer.sendUpdatePackets();
+            return;
+        }
+
+        WildcardManager.playCommandActivation(activate, () -> {
+            if (all) WildcardManager.showRainbowCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_ALL_TITLE.getString());
+            else WildcardManager.showCryptTitle(ModifiableText.WILDLIFE_WILDCARD_ACTIVATE_CRYPT_TITLE.get());
+        });
+    }
+
     public int listWildcards(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_WILDCARD_AVAILABLE.get(Wildcards.getWildcardsStr()));
+        boolean customLife = usesCustomLifeWildcards();
+        if (!customLife && checkBanned(source)) return -1;
+        sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_WILDCARD_AVAILABLE.get(customLife
+                ? names(CustomLifeWildcards.available())
+                : Wildcards.getWildcardsStr()));
         return 1;
     }
 
     public int listActiveWildcards(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        if (Wildcards.getActiveWildcardsStr().isEmpty()) {
+        boolean customLife = usesCustomLifeWildcards();
+        if (!customLife && checkBanned(source)) return -1;
+        List<String> active = customLife ? names(CustomLifeWildcards.active()) : Wildcards.getActiveWildcardsStr();
+
+        if (active.isEmpty()) {
             sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_WILDCARD_ACTIVATED_NONE.get());
             return 1;
         }
-        sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_WILDCARD_ACTIVATED.get(Wildcards.getActiveWildcardsStr()));
+        sendCommandFeedbackQuiet(source, ModifiableText.WILDLIFE_WILDCARD_ACTIVATED.get(active));
         return 1;
     }
 }

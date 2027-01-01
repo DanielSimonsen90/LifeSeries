@@ -1,0 +1,269 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/jump_boost",
+      "sprite": "lifeseries:temporary_air_jump"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/absorption",
+      "sprite": "lifeseries:temporary_blast_resistance"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/speed",
+      "sprite": "lifeseries:temporary_dash"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/rabbit_foot",
+      "sprite": "lifeseries:temporary_extra_reach"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/slow_falling",
+      "sprite": "lifeseries:temporary_feather_falling"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/fire_resistance",
+      "sprite": "lifeseries:temporary_fire_resistance"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/haste",
+      "sprite": "lifeseries:temporary_haste"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/health_vision",
+      "sprite": "lifeseries:temporary_health_vision"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/iron_chestplate",
+      "sprite": "lifeseries:temporary_knockback_resistance"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/luck",
+      "sprite": "lifeseries:temporary_more_drops"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/bow",
+      "sprite": "lifeseries:temporary_projectile_protection"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/resistance",
+      "sprite": "lifeseries:temporary_resistance"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/saturation",
+      "sprite": "lifeseries:temporary_saturation"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/second_wind",
+      "sprite": "lifeseries:temporary_second_wind"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/shield_bash",
+      "sprite": "lifeseries:temporary_shield_bash"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/cake",
+      "sprite": "lifeseries:temporary_smaller"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/snail_protect",
+      "sprite": "lifeseries:temporary_snail_protect"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/speed",
+      "sprite": "lifeseries:temporary_speed"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/summon",
+      "sprite": "lifeseries:temporary_summon"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/diamond_sword",
+      "sprite": "lifeseries:temporary_throw_swords"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/invisibility",
+      "sprite": "lifeseries:temporary_invisibility"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/diamond_axe",
+      "sprite": "lifeseries:temporary_throw_axes"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/throw_end_crystals",
+      "sprite": "lifeseries:temporary_throw_end_crystals"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/smoke_screen",
+      "sprite": "lifeseries:temporary_smoke_screen"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/ground_pound",
+      "sprite": "lifeseries:temporary_ground_pound"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/crossbow_standby",
+      "sprite": "lifeseries:temporary_grappling_crossbow"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/trident",
+      "sprite": "lifeseries:temporary_trident"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/ride_ravager",
+      "sprite": "lifeseries:temporary_ride_ravager"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:mob_effect/strength",
+      "sprite": "lifeseries:temporary_parry"
+    },
+    {
+      "type": "single",
+      "resource": "lifeseries:ability/summon_vexes",
+      "sprite": "lifeseries:temporary_summon_vexes"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/clock_00",
+      "sprite": "lifeseries:temporary_superpower_time_control"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:block/oak_sapling",
+      "sprite": "lifeseries:temporary_superpower_creaking"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/snowball",
+      "sprite": "lifeseries:temporary_superpower_wind_charge"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/ender_eye",
+      "sprite": "lifeseries:temporary_superpower_astral_projection"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:block/piston_side",
+      "sprite": "lifeseries:temporary_superpower_super_punch"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/amethyst_shard",
+      "sprite": "lifeseries:temporary_superpower_mimicry"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/ender_pearl",
+      "sprite": "lifeseries:temporary_superpower_teleportation"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:block/note_block",
+      "sprite": "lifeseries:temporary_superpower_listening"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/ink_sac",
+      "sprite": "lifeseries:temporary_superpower_shadow_play"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/elytra",
+      "sprite": "lifeseries:temporary_superpower_flight"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/name_tag",
+      "sprite": "lifeseries:temporary_superpower_player_disguise"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/leather",
+      "sprite": "lifeseries:temporary_superpower_animal_disguise"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/rabbit_foot",
+      "sprite": "lifeseries:temporary_superpower_triple_jump"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:block/glass",
+      "sprite": "lifeseries:temporary_superpower_invisibility"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/sugar",
+      "sprite": "lifeseries:temporary_superpower_superspeed"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/rotten_flesh",
+      "sprite": "lifeseries:temporary_superpower_necromancy"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/feather",
+      "sprite": "lifeseries:temporary_superpower_fallen_angel"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:block/pink_tulip",
+      "sprite": "lifeseries:temporary_superpower_spirit_blossom"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/compass_16",
+      "sprite": "lifeseries:temporary_superpower_checkpoint"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/book",
+      "sprite": "lifeseries:temporary_superpower_dungeon_master"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/redstone",
+      "sprite": "lifeseries:temporary_superpower_bloodlust"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/lead",
+      "sprite": "lifeseries:temporary_superpower_life_link"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:item/egg",
+      "sprite": "lifeseries:temporary_superpower_egguh"
+    }
+  ]
+}

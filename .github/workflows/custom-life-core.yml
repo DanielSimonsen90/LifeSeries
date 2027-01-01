@@ -1,0 +1,52 @@
+name: Custom Life core checks
+
+on:
+  pull_request:
+    paths:
+      - 'src/main/java/net/mat0u5/lifeseries/seasons/twist/**'
+      - 'src/test/java/net/mat0u5/lifeseries/seasons/twist/**'
+      - '.github/workflows/custom-life-core.yml'
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'src/main/java/net/mat0u5/lifeseries/seasons/twist/**'
+      - 'src/test/java/net/mat0u5/lifeseries/seasons/twist/**'
+      - '.github/workflows/custom-life-core.yml'
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile independent twist core and smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/custom-life-smoke
+          javac -d build/custom-life-smoke \
+            src/main/java/net/mat0u5/lifeseries/seasons/twist/*.java \
+            src/test/java/net/mat0u5/lifeseries/seasons/twist/*.java
+      - name: Execute lifecycle and validation checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistManagerSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistCoreSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistEventSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistSchedulerSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistRuntimeSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistTransitionSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LegacyLivesSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LegacyGameplaySmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.AbilityGrantStateSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.AbilityTierPlannerSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TriviaEncounterSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.LinkedVisitSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.PendingRewardsSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.ProfileEditorSmokeTest
+          java -cp build/custom-life-smoke net.mat0u5.lifeseries.seasons.twist.TwistPersistenceSmokeTest

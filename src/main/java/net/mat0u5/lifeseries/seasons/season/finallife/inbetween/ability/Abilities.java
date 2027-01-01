@@ -1,14 +1,22 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability;
 
+import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.*;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeaponManager;
 import net.mat0u5.matlib.config.entry.ConfigurableValue;
 import net.mat0u5.matlib.utils.other.TextUtils;
+import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ItemLike;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -52,6 +60,30 @@ public enum Abilities {
 	,PARRY(ParryAbility::new, AbilityIcon.effect("strength"), "Parry", ChatFormatting.GRAY, "Press the powerup key whilst holding your weapon to counter an attacker.", "• The attacker takes damage, is knocked back and stunned\n\n§ePress [{}] to activate")
 	,SUMMON_VEXES(SummonVexesAbility::new, AbilityIcon.custom("summon_vexes"), "Summon Vexes", ChatFormatting.GRAY, "Summon 3 vexes that attack your enemies.", "• Vexes target whoever you hit or whoever hits you.\n• Press the key again to dismiss them.\n\n§ePress [{}] to activate")
 
+
+	,SUPERPOWER_TIME_CONTROL(Superpowers.TIME_CONTROL, Items.CLOCK)
+	,SUPERPOWER_CREAKING(Superpowers.CREAKING, Items.OAK_SAPLING)
+	,SUPERPOWER_WIND_CHARGE(Superpowers.WIND_CHARGE, Items.SNOWBALL)
+	,SUPERPOWER_ASTRAL_PROJECTION(Superpowers.ASTRAL_PROJECTION, Items.ENDER_EYE)
+	,SUPERPOWER_SUPER_PUNCH(Superpowers.SUPER_PUNCH, Items.PISTON)
+	,SUPERPOWER_MIMICRY(Superpowers.MIMICRY, Items.AMETHYST_SHARD)
+	,SUPERPOWER_TELEPORTATION(Superpowers.TELEPORTATION, Items.ENDER_PEARL)
+	,SUPERPOWER_LISTENING(Superpowers.LISTENING, Items.NOTE_BLOCK)
+	,SUPERPOWER_SHADOW_PLAY(Superpowers.SHADOW_PLAY, Items.INK_SAC)
+	,SUPERPOWER_FLIGHT(Superpowers.FLIGHT, Items.ELYTRA)
+	,SUPERPOWER_PLAYER_DISGUISE(Superpowers.PLAYER_DISGUISE, Items.PLAYER_HEAD)
+	,SUPERPOWER_ANIMAL_DISGUISE(Superpowers.ANIMAL_DISGUISE, Items.LEATHER)
+	,SUPERPOWER_TRIPLE_JUMP(Superpowers.TRIPLE_JUMP, Items.RABBIT_FOOT)
+	,SUPERPOWER_INVISIBILITY(Superpowers.INVISIBILITY, Items.GLASS)
+	,SUPERPOWER_SUPERSPEED(Superpowers.SUPERSPEED, Items.SUGAR)
+	,SUPERPOWER_NECROMANCY(Superpowers.NECROMANCY, Items.ZOMBIE_HEAD)
+	,SUPERPOWER_FALLEN_ANGEL(Superpowers.FALLEN_ANGEL, Items.FEATHER)
+	,SUPERPOWER_SPIRIT_BLOSSOM(Superpowers.SPIRIT_BLOSSOM, Items.PINK_TULIP)
+	,SUPERPOWER_CHECKPOINT(Superpowers.CHECKPOINT, Items.COMPASS)
+	,SUPERPOWER_DUNGEON_MASTER(Superpowers.DUNGEON_MASTER, Items.BOOK)
+	,SUPERPOWER_BLOODLUST(Superpowers.BLOODLUST, Items.REDSTONE)
+	,SUPERPOWER_LIFE_LINK(Superpowers.LIFE_LINK, Items.LEAD)
+	,SUPERPOWER_EGGUH(Superpowers.EGGUH, Items.EGG)
 	;
 
 	private static final int BROWN_COLOR = 0xA06655;
@@ -63,6 +95,8 @@ public enum Abilities {
 	private final String additionalDescription;
 	private final Supplier<Ability> supplier;
 	private final TextColor choiceColor;
+	@Nullable
+	private final Superpowers superpower;
 
 	Abilities(Supplier<Ability> supplier, AbilityIcon icon, String title, ChatFormatting choiceColor, String description, String additionalDescription) {
 		this(supplier, icon, title, TextColor.fromLegacyFormat(choiceColor), description, additionalDescription);
@@ -73,12 +107,38 @@ public enum Abilities {
 	}
 
 	Abilities(Supplier<Ability> supplier, AbilityIcon icon, String title, TextColor choiceColor, String description, String additionalDescription) {
+		this.superpower = null;
 		this.supplier = supplier;
 		this.icon = icon;
 		this.title = title;
 		this.description = description;
 		this.additionalDescription = additionalDescription;
 		this.choiceColor = choiceColor;
+	}
+
+	Abilities(Superpowers superpower, ItemLike icon) {
+		this.superpower = superpower;
+		this.supplier = () -> new SuperpowerAbility(this);
+		this.icon = AbilityIcon.item(icon);
+		this.title = superpower.title();
+		this.description = superpower.description();
+		this.additionalDescription = "• Uses the superpower key.";
+		this.choiceColor = TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE);
+	}
+
+	/** The superpower this ability lends, or null. */
+	@Nullable
+	public Superpowers superpower() {
+		return this.superpower;
+	}
+
+	/** Whether a random offer of this ability would be of any use to the player. */
+	public boolean isUsableBy(ServerPlayer player) {
+		if (superpower != null) return SuperpowersWildcard.isUsableBy(superpower, player);
+		return switch (this) {
+			case HEALTH_VISION, SMOKE_SCREEN, SUMMON_VEXES -> PlayerUtils.hasOtherLivingPlayer(player);
+			default -> true;
+		};
 	}
 
 	public Ability createAbility() {
@@ -95,6 +155,12 @@ public enum Abilities {
 	}
 
 	public boolean isEnabled() {
+		// The wildcard is the only way to gain a superpower while it runs
+		if (superpower != null) {
+			return LifeSeries.currentSeason instanceof CustomLife custom
+					&& !custom.superpowersActive()
+					&& SuperpowersWildcard.isEarnable(superpower);
+		}
 		FinalLifeConfig config = FinalLifeConfig.get();
 		ConfigurableValue<Boolean> enabled = switch (this) {
 			case AIR_JUMP -> config.ABILITY_AIR_JUMP_ENABLED;
@@ -191,6 +257,7 @@ public enum Abilities {
 	}
 
 	public Ability.AbilityType abilityType() {
+		if (superpower != null) return Ability.AbilityType.YELLOW;
 		FinalLifeConfig config = FinalLifeConfig.get();
 		ConfigurableValue<Ability.AbilityType> type = switch (this) {
 			case AIR_JUMP -> config.ABILITY_AIR_JUMP_TYPE;

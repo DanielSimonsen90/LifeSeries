@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.mixin;
 
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTriviaBots;
 import net.mat0u5.lifeseries.seasons.season.finallife.boogeyman.FinalLifeBoogeymanManager;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -146,9 +147,15 @@ public class ServerGamePacketListenerImplMixin {
                 return true;
             }
         }
-        if (InBetweenTriviaManager.bots.containsKey(player.getUUID())) {
-            TriviaBot bot = InBetweenTriviaManager.bots.get(player.getUUID());
-            if (bot.interactedWith() && !bot.submittedAnswer()) {
+        var customBots = CustomLifeTriviaBots.current();
+        if (customBots != null && customBots.isAnswering(player.getUUID())) {
+            ((IPlayer) player).ls$message(ModifiableText.WILDLIFE_TRIVIA_MUTED.get());
+            ci.cancel();
+            return true;
+        }
+        TriviaBot inBetweenBot = InBetweenTriviaManager.botFor(player);
+        if (inBetweenBot != null) {
+            if (inBetweenBot.interactedWith() && !inBetweenBot.submittedAnswer()) {
                 ((IPlayer) player).ls$message(ModifiableText.FINALLIFE_TRIVIA_MUTED.get());
                 ci.cancel();
                 return true;

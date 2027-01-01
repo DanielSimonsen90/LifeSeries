@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.events;
 
 import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.resources.datapack.DatapackManager;
 import net.mat0u5.lifeseries.resources.datapack.DynamicDatapackManager;
@@ -11,6 +12,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilitie
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.ParryAbility;
+import net.mat0u5.lifeseries.seasons.season.secretlife.CustomSecretTasks;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretKeeper;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretLife;
 import net.mat0u5.lifeseries.seasons.season.wildlife.morph.MorphManager;
@@ -89,6 +91,7 @@ public class Events {
             LifeSkinsManager.onPlayerJoin(player);
             currentSeason.onPlayerJoin(player);
             SessionTranscript.playerJoin(player);
+        CustomSecretTasks.removeExpiredBooks(player);
         MorphManager.onPlayerJoin(player);
         InBetweenManager.onPlayerJoin(player);
         DatapackIntegration.EVENT_PLAYER_JOIN.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
@@ -100,7 +103,7 @@ public class Events {
         try {
             currentSeason.onPlayerFinishJoining(player);
             PlayerReference ref = PlayerReference.of(player);
-            TaskScheduler.scheduleTask(10, () -> PlayerUtils.resendCommandTree(ref.get()));
+            TaskScheduler.schedulePriorityTask(10, () -> PlayerUtils.resendCommandTree(ref.get()));
             MorphManager.onPlayerDisconnect(player);
             MorphManager.syncToPlayer(player);
             if (PermissionManager.isAdmin(player)) DynamicDatapackManager.sendLootTableErrors(player);
@@ -112,6 +115,11 @@ public class Events {
         if (LifeSeries.modDisabled()) return;
         if (isFakePlayer(player)) return;
 
+        try {
+            currentSession.getTwistRuntime().manager().disconnect(player.getUUID());
+        } catch (RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not release player twist resources", failure);
+        }
         currentSeason.onPlayerDisconnect(player);
         SessionTranscript.playerLeave(player);
         DatapackIntegration.EVENT_PLAYER_LEAVE.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
@@ -119,23 +127,31 @@ public class Events {
 
     public static void onServerStopping(MinecraftServer server) {
         try {
-            //ProfileManager.resetAll();
             ThrownWeapon.returnAllWeapons();
             InBetweenManager.onServerStopping();
-            if (LifeSeries.modDisabled()) return;
-            if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) AbilityManager.saveStoredAbilities();
-            currentSession.sessionEnd();
-        } catch (Exception e) {
-            e.printStackTrace();
+            if (!LifeSeries.modDisabled() && (LifeSeries.isSeason(Seasons.FINAL_LIFE) || LifeSeries.isSeason(Seasons.CUSTOM_LIFE))) {
+                AbilityManager.saveStoredAbilities();
+            }
+        } catch (Exception failure) {
+            LifeSeries.LOGGER.error("Could not save legacy gameplay state on server stop", failure);
         } finally {
-            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
-            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
-            net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
-            TaskScheduler.clearTasks();
+            try {
+                if (!LifeSeries.modDisabled()) currentSession.closeWorld(server);
+            } catch (RuntimeException failure) {
+                LifeSeries.LOGGER.error("Could not close the Life Series world session", failure);
+            } finally {
+                CustomLifeProfileConfig.close(server);
+                SeasonChanger.closeWorld();
+                net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.serverStop(server);
+                net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.serverStop(server);
+                net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.stop(server);
+                TaskScheduler.clearTasks();
+            }
         }
     }
 
     public static void onServerStarting(MinecraftServer server) {
+        SeasonChanger.openWorld(server);
         net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService.startServer(server);
     }
 
@@ -148,6 +164,11 @@ public class Events {
         if (LifeSeries.isSeason(Seasons.DOUBLE_LIFE)) {
             ((DoubleLife) currentSeason).loadSoulmates();
         }
+        CustomLifeProfileConfig.open(server);
+        if (currentSeason instanceof net.mat0u5.lifeseries.seasons.season.customlife.CustomLife custom) {
+            custom.initializeProfile(server);
+        }
+        currentSession.restoreTwists(server);
     }
 
     public static void onServerTickEnd(MinecraftServer server) {
@@ -223,7 +244,7 @@ public class Events {
             }
             InteractionResult egguh = net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.useBlock(player, serverLevel, hitResult.getBlockPos());
             if (egguh != InteractionResult.PASS) return egguh;
-            if (currentSeason instanceof SecretLife) {
+            if (currentSeason instanceof SecretLife || CustomSecretTasks.canConfigure()) {
                 SecretKeeper.onBlockUse(player, serverLevel, hitResult);
             }
             if (blacklist == null) return InteractionResult.PASS;
@@ -264,7 +285,8 @@ public class Events {
         if (level.isClientSide()) return InteractionResult.PASS;
         if (InBetweenManager.shouldBlockInteractions(player)) return InteractionResult.FAIL;
         if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Egguh.protectedBlock(level, pos)) return InteractionResult.FAIL;
-        if (currentSeason instanceof SecretLife && SecretKeeper.preventBlockBreak(player, pos)) {
+        if ((currentSeason instanceof SecretLife || CustomSecretTasks.active() != null)
+                && SecretKeeper.preventBlockBreak(player, pos)) {
             return InteractionResult.FAIL;
         }
         if (blacklist == null) return InteractionResult.PASS;

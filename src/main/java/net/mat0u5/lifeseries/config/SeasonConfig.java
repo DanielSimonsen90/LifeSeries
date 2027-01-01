@@ -6,6 +6,7 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableTextManager;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLifeLivesManager;
@@ -58,7 +59,7 @@ public class SeasonConfig extends DefaultConfigValues {
     }
 
     protected SeasonConfig(String folderPath, String filePath) {
-        super(CONFIG_ID, GUI_TITLE, folderPath, filePath);
+        super(CONFIG_ID, GUI_TITLE, WorldOverrides.resolveFolder(folderPath, filePath), filePath);
 
         TICK_FREEZE_NOT_IN_SESSION.onChange((oldValue, newValue) -> {
             if (!isActive() || silentChange) return;
@@ -85,8 +86,17 @@ public class SeasonConfig extends DefaultConfigValues {
         return configClass.cast(fallbackConfigs.computeIfAbsent(configClass, clazz -> fallback.get()));
     }
 
+    public static void clearFallbacks() {
+        fallbackConfigs.clear();
+    }
+
     public boolean isActive() {
         return seasonConfig == this;
+    }
+
+    /** Whether this config shows a value that belongs to another config, so edits to it count as its own. */
+    public boolean borrows(ConfigurableValue<?> value) {
+        return false;
     }
 
     public <T> void setSilently(ConfigurableValue<T> configurableValue, T value) {
@@ -148,7 +158,8 @@ public class SeasonConfig extends DefaultConfigValues {
     @Override
     public <T> void onValueChanged(ConfigurableValue<T> configurableValue, T oldValue, T newValue) {
         super.onValueChanged(configurableValue, oldValue, newValue);
-        if (!isActive() || silentChange) return;
+        if (silentChange) return;
+        else if (!isActive() && (seasonConfig == null || !seasonConfig.borrows(configurableValue))) return;
         ConfigType<T> type = configurableValue.getType();
         String oldString = oldValue == null ? null : type.serialize(oldValue);
         String newString = newValue == null ? null : type.serialize(newValue);
@@ -318,7 +329,7 @@ public class SeasonConfig extends DefaultConfigValues {
     }
 
     private void addSecretTaskEntries(List<DynamicEntry> result) {
-        if (!LifeSeries.isSeason(Seasons.SECRET_LIFE) || TaskManager.easyTasks_all == null || TaskManager.hardTasks_all == null || TaskManager.redTasks_all == null) return;
+        if (!(LifeSeries.isSeason(Seasons.SECRET_LIFE) || LifeSeries.isSeason(Seasons.CUSTOM_LIFE)) || TaskManager.easyTasks_all == null || TaskManager.hardTasks_all == null || TaskManager.redTasks_all == null) return;
         List<String> alreadySelected = SecretLifeUsedTasks.getUsedTasks(TaskManager.usedTasksConfig);
         for (String easyTask : TaskManager.easyTasks_all) {
             result.add(secretTaskEntry("easy", easyTask, alreadySelected.contains(easyTask)));
@@ -343,7 +354,9 @@ public class SeasonConfig extends DefaultConfigValues {
     }
 
     private void addTriviaEntries(List<DynamicEntry> result) {
-        if (LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+        boolean custom = LifeSeries.isSeason(Seasons.CUSTOM_LIFE);
+
+        if (LifeSeries.isSeason(Seasons.WILD_LIFE) || custom) {
             String pack = TriviaWildcard.refreshQuestionPack();
             // The editor sends the difficulty string back unchanged. Include the pack so
             // saving a stale screen or switching packs cannot overwrite the wrong files.
@@ -356,6 +369,18 @@ public class SeasonConfig extends DefaultConfigValues {
         }
         if (LifeSeries.isSeason(Seasons.FINAL_LIFE) && InBetweenTriviaManager.triviaQuestions != null) {
             addTriviaEntries(result, InBetweenTriviaManager.triviaQuestions, "normal", "season.inbetween.trivia.questions");
+        }
+        if (custom) addCustomLifeTriviaEntries(result);
+    }
+
+    /** Custom Life edits two "normal" question files at once, so the type has to name which one. */
+    private void addCustomLifeTriviaEntries(List<DynamicEntry> result) {
+        if (NiceLifeTriviaManager.triviaQuestions != null) {
+            addTriviaEntries(
+                    result,
+                    NiceLifeTriviaManager.triviaQuestions,
+                    CustomLifeConfig.NIGHTTIME_TRIVIA,
+                    CustomLifeConfig.NIGHTTIME_QUESTIONS_GROUP);
         }
     }
 

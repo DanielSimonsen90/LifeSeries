@@ -1,17 +1,21 @@
 package net.mat0u5.lifeseries.command.manager;
 
+import java.util.Arrays;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.*;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.seasons.boogeyman.BoogeymanCommand;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLifeCommands;
-import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeCommands;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenCommands;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityCommands;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaCommand;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeTriviaCommand;
+import net.mat0u5.lifeseries.seasons.season.nicelife.VoteCommands;
 import net.mat0u5.lifeseries.seasons.season.pastlife.PastLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretLifeCommands;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeCommands;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCommands;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeTriviaCommand;
 import net.mat0u5.lifeseries.seasons.secretsociety.SocietyCommands;
 import net.mat0u5.lifeseries.seasons.subin.SubInCommands;
@@ -40,6 +44,16 @@ public abstract class CustomCommand extends Command {
 	}
 	public List<String> getNonAdminCommands() {
 		return List.of();
+	}
+
+	/** Like {@link #checkBanned}, and also refuses when none of the twists is enabled. */
+	public boolean checkMissingTwist(CommandSourceStack source, String... twists) {
+		if (checkBanned(source)) return true;
+		else if (Arrays.stream(twists).anyMatch(LifeSeries.currentSeason::hasTwist)) return false;
+
+		String names = String.join(" or ", twists).replace('_', ' ');
+		sendCommandFailure(source, Component.literal("This command requires the " + names + " twist to be enabled."));
+		return true;
 	}
 
 	public boolean checkBanned(CommandSourceStack source) {
@@ -92,6 +106,7 @@ public abstract class CustomCommand extends Command {
 				new LifeSeriesCommand()
 				,new SessionCommand()
                 ,new GardenEventCommand()
+                ,new CustomLifeProfileCommand()
 				,new LivesCommand()
 				,new ClaimKillCommand()
 				,new BoogeymanCommand()
@@ -102,9 +117,12 @@ public abstract class CustomCommand extends Command {
 				,new DoubleLifeCommands()
 				,new SecretLifeCommands()
 				,new WildLifeCommands()
+				,new SuperpowerCommands()
 				,new PastLifeCommands()
 				,new NiceLifeCommands()
-				,new FinalLifeCommands()
+				,new VoteCommands()
+				,new InBetweenCommands()
+				,new AbilityCommands()
 				,new WildLifeTriviaCommand()
 				,new NiceLifeTriviaCommand()
 				,new InBetweenTriviaCommand()

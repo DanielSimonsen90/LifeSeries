@@ -48,7 +48,7 @@ The [MatLib](https://modrinth.com/mod/matlib) library is a required dependency.
 
 [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) is recommended for social interactions.
 
-The mod is server-side required and optional client-side, with the more complex seasons - Wild Life, Nice Life and Final Life also requiring the mod client-side.
+The mod is server-side required and optional client-side, with the more complex seasons - Wild Life, Nice Life and Final Life also requiring the mod client-side. [Custom Life](docs/custom-life.md#who-needs-the-client-mod) requires it only while a twist that needs the client is enabled.
 
 #### Client-side features
 While having the mod client-side is not required, having it adds a lot of cool features, such as:

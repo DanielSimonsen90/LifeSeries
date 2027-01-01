@@ -19,6 +19,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.*;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenSeason;
 
 //? if <= 26.1 {
 /*import net.minecraft.world.entity.EntityType;
@@ -122,7 +123,11 @@ public class InBetweenChoiceManager {
 	}
 
 	public void checkChoices(ServerPlayer player) {
-		int inside = InBetweenTriviaManager.blocksExit(inBetween) ? -1 : getChoiceInside(player);
+		InBetweenSeason season = InBetweenManager.season();
+		boolean shared = season != null && season.sharesVisit(inBetween.playerUUID);
+		List<ServerPlayer> soulmates = shared ? season.agreeingSoulmates(inBetween.playerUUID) : null;
+		boolean blocked = InBetweenTriviaManager.blocksExit(inBetween, player) || shared && soulmates == null;
+		int inside = blocked ? -1 : getChoiceInside(shared ? soulmates : List.of(player));
 		if (inside < 0) {
 			if (choosing >= 0) InBetweenManager.onChoiceLeft(player);
 			choosing = -1;
@@ -133,8 +138,19 @@ public class InBetweenChoiceManager {
 		choosing = inside;
 		if (++choiceTicks >= CHOICE_EXIT_DELAY) {
 			inBetween.finished = true;
-			InBetweenManager.exitInBetween(player, choices.get(inside));
+
+			if (!shared) InBetweenManager.exitInBetween(player, choices.get(inside));
+			else if (!InBetweenManager.commitSharedChoice(soulmates, player, choices.get(inside))) {
+				inBetween.finished = false;
+				choiceTicks = 0;
+			}
 		}
+	}
+
+	/** The ring every one of the players stands in, or -1. */
+	private int getChoiceInside(List<ServerPlayer> players) {
+		int inside = getChoiceInside(players.get(0));
+		return players.stream().allMatch(player -> getChoiceInside(player) == inside) ? inside : -1;
 	}
 
 	private int getChoiceInside(ServerPlayer player) {

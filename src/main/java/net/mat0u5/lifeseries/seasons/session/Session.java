@@ -1,12 +1,20 @@
 package net.mat0u5.lifeseries.seasons.session;
 
+import net.mat0u5.matlib.MatLib;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.events.Events;
 import net.mat0u5.lifeseries.mixin.MobEffectInstanceAccessor;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.limitedlife.LimitedLife;
+import net.mat0u5.lifeseries.seasons.twist.CustomLifeRotationController;
+import net.mat0u5.lifeseries.seasons.twist.TwistCheckpoint;
+import net.mat0u5.lifeseries.seasons.twist.TwistRuntime;
+import net.mat0u5.lifeseries.seasons.twist.TwistResourceScope;
+import net.mat0u5.lifeseries.seasons.twist.TwistWorldCheckpoint;
+import net.mat0u5.lifeseries.seasons.twist.TwistRegistry;
 import net.mat0u5.lifeseries.utils.enums.SessionTimerStates;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.other.OtherUtils;
@@ -24,14 +32,101 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.*;
 
 import static net.mat0u5.lifeseries.LifeSeries.*;
 
 public class Session {
+    // Dormant for legacy presets; provides a real session lifecycle boundary for future twist adapters.
+    private final TwistRuntime twistRuntime = new TwistRuntime(new TwistRegistry());
+    private TwistWorldCheckpoint worldTwistCheckpoint;
+    private boolean awaitingRecoveryResume;
+    private boolean closingWorld;
+    private boolean pausedBySchedule;
+    private int ticksUntilCheckpoint = 200;
+
+    private TwistWorldCheckpoint worldCheckpoint(MinecraftServer server) {
+        if (worldTwistCheckpoint == null) {
+            Path path = server.getWorldPath(LevelResource.ROOT).resolve("lifeseries")
+                    .resolve(currentSeason.getSeason().getId() + "-twists.properties");
+            worldTwistCheckpoint = new TwistWorldCheckpoint(path);
+        }
+        return worldTwistCheckpoint;
+    }
+
+    public void restoreTwists(MinecraftServer server) {
+        TwistWorldCheckpoint checkpoint = worldCheckpoint(server);
+        try {
+            CustomLife custom = currentSeason instanceof CustomLife mode ? mode : null;
+            var saved = custom != null && java.nio.file.Files.exists(checkpoint.path())
+                    ? custom.prepareRecovery(server, this) : null;
+            var restoredTime = checkpoint.restore(twistRuntime, data -> {
+                if (custom != null) CustomLifeRotationController.requireCompatibleCheckpoint(custom.effectiveProfile(saved), data);
+            });
+            if (restoredTime.isEmpty()) return;
+            if (custom != null) custom.recoverComposition(saved);
+            TwistCheckpoint.SessionTime time = restoredTime.get();
+            passedTime = Time.micros(time.elapsedMicros());
+            fullPassedTime = Time.micros(time.totalElapsedMicros());
+            DatapackIntegration.setSessionTimePassed(getPassedTime());
+            addSessionActionIfTime(endWarning1);
+            addSessionActionIfTime(endWarning2);
+            awaitingRecoveryResume = true;
+            changeStatus(SessionStatus.PAUSED);
+        } catch (IOException | RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not recover twist session from {}", checkpoint.path(), failure);
+        }
+    }
+
+    public void closeWorld(MinecraftServer server) {
+        try {
+            saveTwists(server);
+        } finally {
+            worldTwistCheckpoint = null;
+            ticksUntilCheckpoint = 200;
+            closingWorld = true;
+            try {
+                sessionEnd();
+            } finally {
+                closingWorld = false;
+            }
+        }
+    }
+
+    /** Saves ahead of the checkpoint interval, so a crash cannot replay what was just resolved. */
+    public void saveTwistsNow() {
+        if (MatLib.server != null && (statusStarted() || statusPaused())) saveTwists(MatLib.server);
+    }
+
+    private void saveTwists(MinecraftServer server) {
+        TwistWorldCheckpoint checkpoint = worldCheckpoint(server);
+        try {
+            checkpoint.save(twistRuntime,
+                    new TwistCheckpoint.SessionTime(passedTime.getMicros(), fullPassedTime.getMicros()));
+        } catch (IOException | RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not save twist session to {}", checkpoint.path(), failure);
+        }
+    }
+
+    private void clearTwistCheckpoint() {
+        if (worldTwistCheckpoint == null) return;
+        try {
+            worldTwistCheckpoint.finish();
+            worldTwistCheckpoint = null;
+        } catch (IOException failure) {
+            LifeSeries.LOGGER.error("Could not remove finished twist session checkpoint", failure);
+        }
+    }
+
+    public TwistRuntime getTwistRuntime() {
+        return twistRuntime;
+    }
     public Map<UUID, Integer> playerNaturalDeathLog = new HashMap<>();
     private List<SessionAction> activeActions = new ArrayList<>();
     public List<UUID> displayTimer = new ArrayList<>();
@@ -51,6 +146,7 @@ public class Session {
 
     private SessionStatus status = SessionStatus.NOT_STARTED;
     private int sessionStartInProgress = 0;
+    private TwistResourceScope countdownResources;
 
     SessionAction endWarning1 = new SessionAction.Invisible(Time.minutes(-5), "Session end 5 minute warning") {
         @Override
@@ -79,33 +175,65 @@ public class Session {
     }
 
     public boolean sessionStart() {
-        if (!canStartSession()) return false;
+        if (!canStartSession() || sessionStartInProgress > 0) return false;
         clearSessionActions();
         if (!currentSeason.sessionStart()) return false;
-        if (sessionStartInProgress > 0) return false;
+        closeCountdown();
         if (!SESSION_START_COUNTDOWN.get()) {
-            startSession();
+            return startSession();
         }
         else {
             sessionStartInProgress = 150;
+            countdownResources = new TwistResourceScope();
             PlayerUtils.sendTitleToPlayers(PlayerUtils.getAllPlayers(), ModifiableText.COUNTDOWN_COLOR_3.get(), 15, 35, 15);
-            TaskScheduler.schedulePriorityTask(50, () -> {
+            TaskScheduler.schedulePriorityTask(50, countdownResources.guardTask(() -> {
                 PlayerUtils.sendTitleToPlayers(PlayerUtils.getAllPlayers(), ModifiableText.COUNTDOWN_COLOR_2.get(), 15, 35, 15);
-            });
-            TaskScheduler.schedulePriorityTask(100, () -> {
+            }));
+            TaskScheduler.schedulePriorityTask(100, countdownResources.guardTask(() -> {
                 PlayerUtils.sendTitleToPlayers(PlayerUtils.getAllPlayers(), ModifiableText.COUNTDOWN_COLOR_1.get(), 15, 35, 15);
-            });
-            TaskScheduler.schedulePriorityTask(150, () -> {
+            }));
+            TaskScheduler.schedulePriorityTask(150, countdownResources.guardTask(() -> {
                 PlayerUtils.sendTitleToPlayers(PlayerUtils.getAllPlayers(), ModifiableText.SESSION_START_TITLE.get(), 15, 35, 15);
                 startSession();
-            });
+            }));
             checkTickFreeze();
         }
         return true;
     }
 
-    private void startSession() {
-        changeStatus(SessionStatus.STARTED);
+    private void closeCountdown() {
+        if (countdownResources != null) {
+            countdownResources.close();
+            countdownResources = null;
+        }
+        sessionStartInProgress = 0;
+    }
+
+    public boolean isStarting() {
+        return countdownResources != null;
+    }
+
+    private boolean startSession() {
+        closeCountdown();
+        if (currentSeason instanceof CustomLife custom) {
+            twistRuntime.start();
+            try {
+                custom.startComposition();
+            } catch (RuntimeException failure) {
+                try {
+                    twistRuntime.stop();
+                } catch (RuntimeException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+                clearSessionActions();
+                LifeSeries.LOGGER.error("Could not start Custom Life composition", failure);
+                return false;
+            }
+            changeStatus(SessionStatus.STARTED);
+        } else {
+            changeStatus(SessionStatus.STARTED);
+            twistRuntime.start();
+        }
         passedTime = Time.zero();
         fullPassedTime = Time.zero();
         net.mat0u5.lifeseries.garden.GardenEventService.resetStartingWorld();
@@ -124,6 +252,7 @@ public class Session {
 
         SessionTranscript.sessionStart();
         SessionTranscript.logPlayers();
+        return true;
     }
 
     public void resetPassedTime() {
@@ -149,6 +278,24 @@ public class Session {
     }
 
     public void sessionEnd() {
+        awaitingRecoveryResume = false;
+        pausedBySchedule = false;
+        closeCountdown();
+        try {
+            if (!closingWorld && currentSeason instanceof CustomLife custom) {
+                custom.finishObjectives();
+                custom.finishTrivia();
+            }
+        } catch (RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not finish Custom Life objectives", failure);
+        }
+        try {
+            twistRuntime.stop();
+        } catch (RuntimeException failure) {
+            LifeSeries.LOGGER.error("Could not release all session twist resources", failure);
+        } finally {
+            clearTwistCheckpoint();
+        }
         boolean garden=net.mat0u5.lifeseries.garden.GardenEventService.active();
         SessionTranscript.sessionEnd();
         if (status != SessionStatus.FINISHED && status != SessionStatus.NOT_STARTED) {
@@ -169,9 +316,12 @@ public class Session {
     }
 
     public void sessionPause() {
+        pausedBySchedule = false;
         if (statusPaused()) {
+            awaitingRecoveryResume = false;
             PlayerUtils.broadcastMessage(ModifiableText.SESSION_UNPAUSING.get());
             changeStatus(SessionStatus.STARTED);
+            twistRuntime.resume();
             if (isInQueuedPause()) {
                 discardCurrentQueuedPause();
             }
@@ -179,6 +329,7 @@ public class Session {
         else {
             PlayerUtils.broadcastMessage(ModifiableText.SESSION_PAUSED.get());
             changeStatus(SessionStatus.PAUSED);
+            twistRuntime.pause();
         }
     }
 
@@ -323,6 +474,12 @@ public class Session {
     }
 
     public void tick(MinecraftServer server) {
+        twistRuntime.tick();
+        if (currentSeason instanceof CustomLife custom) custom.tickComposition();
+        if (--ticksUntilCheckpoint == 0) {
+            ticksUntilCheckpoint = 200;
+            saveTwists(server);
+        }
         if (sessionStartInProgress > 0) sessionStartInProgress--;
 
         if (statusPaused()) {
@@ -340,7 +497,10 @@ public class Session {
         }
         discardQueuedPauses();
         boolean inQueuedPause = isInQueuedPause();
-        if ((statusStarted() && inQueuedPause) || (statusPaused() && !inQueuedPause)) {
+        if (!awaitingRecoveryResume && statusStarted() && inQueuedPause) {
+            sessionPause();
+            pausedBySchedule = true;
+        } else if (statusPaused() && pausedBySchedule && !inQueuedPause) {
             sessionPause();
         }
 

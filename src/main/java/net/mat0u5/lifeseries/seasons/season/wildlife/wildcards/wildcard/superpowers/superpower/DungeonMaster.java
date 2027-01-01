@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpo
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.wildlife.WildLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.*;
+import net.mat0u5.lifeseries.seasons.twist.TwistResourceScope;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.matlib.utils.world.LevelUtils;
@@ -51,6 +52,7 @@ public class DungeonMaster extends Superpower {
     private final Map<Summon, Long> readyAt = new EnumMap<>(Summon.class);
     private final UUID ownerId;
     private Mob companion;
+    private TwistResourceScope companionResources;
     private Summon selected;
     private long expiresAt, nextAttack, nextAbility, nextFeedback;
     private LivingEntity target;
@@ -248,6 +250,16 @@ public class DungeonMaster extends Superpower {
         mob.setCustomNameVisible(true);
         companion = mob;
         selected = choice;
+        companionResources = new TwistResourceScope();
+        companionResources.ownEntity(mob::discard);
+        companionResources.own(this::clearSummonColor);
+        companionResources.own(() -> LIVE.remove(mob.getUUID(), this));
+        companionResources.own(() -> {
+            ServerPlayer rider = getPlayer();
+            if (rider != null && rider.getVehicle() == mob) rider.stopRiding();
+        });
+        companionResources.ownEffect(this::clearSquidGrace);
+        companionResources.own(() -> endFlight(true));
         expiresAt = now + millis(WildLifeConfig.get().SUPERPOWER_DUNGEON_MASTER_DURATION.get());
         nextAttack = nextAbility = nextFeedback = 0;
         abilityNotice = "";
@@ -842,19 +854,14 @@ public class DungeonMaster extends Superpower {
     }
 
     @Override public void deactivate() {
-        ServerPlayer player = getPlayer();
-        endFlight(true);
-        clearSquidGrace();
-        if (companion != null) {
-            if (player != null && player.getVehicle() == companion) player.stopRiding();
-            LIVE.remove(companion.getUUID());
-            clearSummonColor();
-            companion.discard();
-            readyAt.put(selected, SuperpowerCooldownService.now() + getCooldownMillis());
+        try (TwistResourceScope resources = companionResources) {
+            if (resources != null) readyAt.put(selected, SuperpowerCooldownService.now() + getCooldownMillis());
+        } finally {
+            companionResources = null;
             companion = null;
             selected = null;
+            target = null;
+            super.deactivate();
         }
-        target = null;
-        super.deactivate();
     }
 }

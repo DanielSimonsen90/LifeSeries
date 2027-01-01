@@ -94,7 +94,7 @@ public class SnailProtectEntity extends Snail {
 		setPos(owner.getX(), owner.getEyeY() - getBbHeight() / 2, owner.getZ());
 	}
 
-	public SnailProtectEntity(ServerPlayer owner, ServerPlayer target) {
+	public SnailProtectEntity(ServerPlayer owner, LivingEntity target) {
 		this(owner, owner.level());
 		serverData.setBoundPlayerUUID(target.getUUID());
 		lookDirection(target.position().subtract(position()), 360);
@@ -162,13 +162,23 @@ public class SnailProtectEntity extends Snail {
 		}
 
 		@Override
+		public LivingEntity getBoundEntity() {
+			LivingEntity player = super.getBoundEntity();
+			if (player != null) return player;
+
+			UUID target = getBoundPlayerUUID();
+			if (target == null || !(level() instanceof ServerLevel level)) return null;
+			return level.getEntity(target) instanceof LivingEntity mob ? mob : null;
+		}
+
+		@Override
 		public boolean isNerfed() {
 			return false;
 		}
 
 		@Override
 		public boolean shouldPathfind() {
-			return bedPos != null || getBoundPlayer() != null;
+			return bedPos != null || getBoundEntity() != null;
 		}
 
 		@Override
@@ -204,15 +214,15 @@ public class SnailProtectEntity extends Snail {
 		withoutOwnerTicks = 0;
 		if (isPaused()) return false;
 
-		if (!returningToOwner && !canChaseTarget(serverData.getBoundPlayer())) {
+		if (!returningToOwner && !canChaseTarget(chaseTarget())) {
 			startReturning();
 		}
 
-		ServerPlayer target = returningToOwner ? owner : serverData.getBoundPlayer();
+		LivingEntity target = returningToOwner ? owner : chaseTarget();
 
 		if (getBoundingBox().inflate(returningToOwner ? RETURN_DISTANCE : HIT_DISTANCE).intersects(target.getBoundingBox())) {
 			if (returningToOwner) return true;
-			attackPlayer(target);
+			attackTarget(target);
 			startReturning();
 			return false;
 		}
@@ -222,7 +232,14 @@ public class SnailProtectEntity extends Snail {
 		return false;
 	}
 
-	private boolean canChaseTarget(ServerPlayer target) {
+	/** The attacking player or mob. A player is preferred over their astral projection. */
+	@Nullable
+	private LivingEntity chaseTarget() {
+		ServerPlayer player = serverData.getBoundPlayer();
+		return player != null ? player : serverData.getBoundEntity();
+	}
+
+	private boolean canChaseTarget(LivingEntity target) {
 		return target != null && target.isAlive() && !target.isSpectator() && target.level() == level();
 	}
 
@@ -296,8 +313,8 @@ public class SnailProtectEntity extends Snail {
 		}
 	}
 
-	private void attackPlayer(ServerPlayer player) {
-		Vec3 movement = player.getDeltaMovement();
+	private void attackTarget(LivingEntity target) {
+		Vec3 movement = target.getDeltaMovement();
 		float damage = SnailProtectAbility.DAMAGE.get().floatValue() * 2;
 		DamageSource source = new DamageSource(damageSources().mobAttack(this).typeHolder(), this) {
 			@Override
@@ -306,21 +323,21 @@ public class SnailProtectEntity extends Snail {
 			}
 		};
 		//? if <= 1.21 {
-		/*player.hurt(source, damage);
+		/*target.hurt(source, damage);
 		*///?} else {
-		player.hurtServer((ServerLevel) level(), source, damage);
+		target.hurtServer((ServerLevel) level(), source, damage);
 		//?}
-		player.setDeltaMovement(movement);
-		Vec3 away = player.position().subtract(position());
+		target.setDeltaMovement(movement);
+		Vec3 away = target.position().subtract(position());
 		//? if <= 26.1 {
-		/*player.knockback(KNOCKBACK, -away.x, -away.z);
+		/*target.knockback(KNOCKBACK, -away.x, -away.z);
 		*///?} else {
-		player.knockback(KNOCKBACK, -away.x, -away.z, damageSources().mobAttack(this), 0);
+		target.knockback(KNOCKBACK, -away.x, -away.z, damageSources().mobAttack(this), 0);
 		//?}
 		//? if <= 26.2 {
-		/*player.hurtMarked = true;
+		/*target.hurtMarked = true;
 		*///?} else {
-		player.syncVelocity = true;
+		target.syncVelocity = true;
 		//?}
 		ModifiableSound.FINALLIFE_SNAIL_PROTECT_HIT.playFromEntity(this, 1, 1);
 	}
@@ -351,7 +368,7 @@ public class SnailProtectEntity extends Snail {
 	public boolean shouldGiveUp(ServerPlayer owner) {
 		if (isPaused()) return false;
 		if (isStuck()) return true;
-		ServerPlayer target = serverData.getBoundPlayer();
+		LivingEntity target = chaseTarget();
 		boolean targetTooFar = canChaseTarget(target) && distanceTo(target) > MAX_DISTANCE;
 		return targetTooFar || owner.level() != level() || distanceTo(owner) > MAX_OWNER_DISTANCE;
 	}

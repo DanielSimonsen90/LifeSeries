@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.secretsociety;
 
+import net.mat0u5.lifeseries.seasons.twist.SessionObjective;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -24,7 +25,17 @@ import java.util.*;
 import static net.mat0u5.lifeseries.LifeSeries.*;
 import static net.mat0u5.matlib.MatLib.server;
 
-public class SecretSociety {
+public class SecretSociety implements SessionObjective {
+    @Override
+    public String id() {
+        return "secret_society";
+    }
+
+    @Override
+    public void resetForSession() {
+        resetMembers();
+    }
+
     public final ConfigRef<Boolean> SOCIETY_ENABLED = ConfigRef.of(() -> LifeSeries.seasonConfig.SECRET_SOCIETY);
     public final ConfigRef<Double> START_TIME = ConfigRef.of(() -> LifeSeries.seasonConfig.SECRET_SOCIETY_START_TIME);
     public final ConfigRef<Integer> MEMBER_COUNT = ConfigRef.of(() -> LifeSeries.seasonConfig.SECRET_SOCIETY_MEMBER_AMOUNT);
@@ -102,7 +113,7 @@ public class SecretSociety {
     @Nullable
     public SocietyMember getMember(ServerPlayer player) {
         for (SocietyMember member : members) {
-            if (member.uuid == player.getUUID()) {
+            if (member.uuid.equals(player.getUUID())) {
                 return member;
             }
         }
@@ -133,7 +144,7 @@ public class SecretSociety {
 
         PlayerUtils.broadcastMessage(memberPlayers, ModifiableText.SOCIETY_DONT_READ.get());
 
-        TaskScheduler.scheduleTask(50, () -> {
+        scheduleIntroduction(50, () -> {
             if (!SOUND_ONLY_MEMBERS.get()) {
                 ModifiableSound.PASTLIFE_SOCIETY.play(nonMemberRef.get());
             }
@@ -141,18 +152,22 @@ public class SecretSociety {
             PlayerUtils.sendTitleToPlayers(ref.get(), ModifiableText.SOCIETY_CALLS_PT1.get(), 0, 30, 0);
         });
 
-        TaskScheduler.scheduleTask(65, () -> {
+        scheduleIntroduction(65, () -> {
             PlayerUtils.sendTitleToPlayers(ref.get(), ModifiableText.SOCIETY_CALLS_PT2.get(), 0, 30, 0);
         });
-        TaskScheduler.scheduleTask(85, () -> {
+        scheduleIntroduction(85, () -> {
             PlayerUtils.sendTitleToPlayers(ref.get(), ModifiableText.SOCIETY_CALLS_PT3.get(), 0, 30, 0);
         });
-        TaskScheduler.scheduleTask(105, () -> {
+        scheduleIntroduction(105, () -> {
             PlayerUtils.sendTitleToPlayers(ref.get(), ModifiableText.SOCIETY_CALLS_PT4.get(), 0, 45, 30);
         });
-        TaskScheduler.scheduleTask(191, () -> {
+        scheduleIntroduction(191, () -> {
             PlayerUtils.sendTitleWithSubtitleToPlayers(ref.get(), ModifiableText.SOCIETY_CALLS_PT5_TITLE.get(), ModifiableText.SOCIETY_CALLS_PT5_SUBTITLE.get(), 20, 60, 20);
         });
+    }
+
+    protected void scheduleIntroduction(int ticks, Runnable action) {
+        TaskScheduler.scheduleTask(ticks, action);
     }
 
     public List<ServerPlayer> getRandomMembers(List<ServerPlayer> allowedPlayers) {
@@ -282,7 +297,7 @@ public class SecretSociety {
     }
 
     public void removeMember(ServerPlayer player) {
-        members.removeIf(member -> member.uuid == player.getUUID());
+        members.removeIf(member -> member.uuid.equals(player.getUUID()));
         player.removeTag("society_member");
     }
 

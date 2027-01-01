@@ -5,11 +5,11 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.util.LivesManager;
+import net.mat0u5.lifeseries.seasons.twist.TimeBasedLives;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.matlib.utils.other.Time;
 import net.mat0u5.lifeseries.utils.player.LifeSkinsManager;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
-import net.mat0u5.matlib.utils.player.ScoreboardUtils;
 import net.mat0u5.lifeseries.utils.world.AnimationUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -25,6 +25,26 @@ import net.minecraft.world.scores.TeamColor;
  //?}
 
 public class LimitedLifeLivesManager extends LivesManager {
+    public LimitedLifeLivesManager() {
+        super(TimeBasedLives::new);
+    }
+
+    protected LimitedLifeLivesManager(String objective) {
+        super(objective, TimeBasedLives::new);
+    }
+
+    protected TimeBasedLives timeLives() {
+        return (TimeBasedLives) lifeScores;
+    }
+
+    public boolean chargeSecond() {
+        return ((TimeBasedLives) lifeScores).chargeSecond();
+    }
+
+    public void chargeOfflinePlayers() {
+        ((TimeBasedLives) lifeScores).chargeOfflinePlayers(name -> PlayerUtils.getPlayer(name) != null);
+    }
+
     public static final ConfigRef<Integer> DEFAULT_TIME = ConfigRef.of(() -> LimitedLifeConfig.get().TIME_DEFAULT);
     public static final ConfigRef<Integer> YELLOW_TIME = ConfigRef.of(() -> LimitedLifeConfig.get().TIME_YELLOW);
     public static final ConfigRef<Integer> RED_TIME = ConfigRef.of(() -> LimitedLifeConfig.get().TIME_RED);
@@ -73,7 +93,7 @@ public class LimitedLifeLivesManager extends LivesManager {
             //?}
         }
         SessionTranscript.addRecordIfMissing(player);
-        if (!LIVES_SYSTEM_DISABLED.get()) ScoreboardUtils.setScore(getLivesScoreboardName(player), LivesManager.SCOREBOARD_NAME, lives);
+        if (!LIVES_SYSTEM_DISABLED.get()) lifeScores.setScore(getLivesScoreboardName(player), lives);
         if (lives <= 0 && !ignoreFinalDeath) {
             playerLostAllLives(player, livesBefore);
         }
@@ -107,18 +127,20 @@ public class LimitedLifeLivesManager extends LivesManager {
     }
 
     public static Integer getEquivalentLives(Integer limitedLifeLives) {
-        if (limitedLifeLives == null) return null;
-        if (limitedLifeLives <= 0) return 0;
-        if (limitedLifeLives <= RED_TIME.get()) return 1;
-        if (limitedLifeLives <= YELLOW_TIME.get()) return 2;
-        if (limitedLifeLives <= DEFAULT_TIME.get()) return 3;
-        return limitedLifeLives;
+        if (limitedLifeLives == null || limitedLifeLives <= 0) {
+            return limitedLifeLives == null ? null : 0;
+        }
+        return TimeBasedLives.equivalentLives(limitedLifeLives, RED_TIME.get(), YELLOW_TIME.get(), DEFAULT_TIME.get());
+    }
+
+    protected int giftSeconds() {
+        return -LimitedLife.NEW_DEATH_NORMAL.getSeconds();
     }
 
     @Override
     public void receiveLifeFromOtherPlayer(Component playerName, ServerPlayer target, boolean isRevive) {
         ModifiableSound.LIVES_RECEIVE.play(target, 10, 1);
-        Component amount = Component.literal(LimitedLife.NEW_DEATH_NORMAL.copy().multiply(-1).formatLong());
+        Component amount = Component.literal(Time.seconds(giftSeconds()).formatLong());
 
         if (seasonConfig.GIVELIFE_BROADCAST.get()) {
             PlayerUtils.broadcastMessageExcept(ModifiableText.GIVELIFE_RECEIVE_OTHER.get(target, amount, playerName), target);

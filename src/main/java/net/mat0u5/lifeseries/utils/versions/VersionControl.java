@@ -55,7 +55,7 @@ public class VersionControl implements VersionTrackedMod {
             case NEVER -> false;
             case ALWAYS -> true;
             case LOGIN -> !LifeSeriesNetworkHandlerServer.wasPreLoginHandshakeSuccessful(playerUUID);
-            case SEASON -> currentSeason == null || !currentSeason.getSeason().requiresClient();
+            case SEASON -> currentSeason == null || !currentSeason.requiresClient();
         };
     }
 

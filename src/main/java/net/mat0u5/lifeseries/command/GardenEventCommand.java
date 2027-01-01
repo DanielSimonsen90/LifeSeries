@@ -1,9 +1,9 @@
 package net.mat0u5.lifeseries.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
 import net.mat0u5.lifeseries.garden.GardenEventService;
+import net.mat0u5.matlib.utils.player.PermissionManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import java.util.List;
@@ -11,13 +11,15 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
+
 public final class GardenEventCommand extends CustomCommand {
     @Override public boolean isAllowed() { return true; }
     @Override public Component getBannedText() { return Component.literal("Garden Event unavailable"); }
     @Override public List<String> getAdminCommands() { return List.of("garden-event"); }
     @FunctionalInterface private interface Action { String run() throws Exception; }
     private int execute(CommandSourceStack source,Action action) {
-        if(checkBanned(source)) return 0;
+        if(!PermissionManager.isAdmin(source) || checkBanned(source)) return 0;
         try {
             String result=action.run();
             if(result!=null) {

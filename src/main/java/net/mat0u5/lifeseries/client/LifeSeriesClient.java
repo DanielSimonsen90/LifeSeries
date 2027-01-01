@@ -47,6 +47,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     public static long MIMICRY_COOLDOWN_REMAINING_MS = 0;
     public static long CURSE_SLIDING = 0;
     public static boolean NICELIFE_SNOWY_NETHER = true;
+    public static boolean customLifeWinter;
     public static boolean NICELIFE_DISABLE_SNOW = false;
     public static boolean SERVER_MINIMAL_ARMOR = false;
     public static boolean RECEIVED_SNOWY_NETHER = false;
@@ -72,6 +73,12 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     public static long limitedLifeTimeLastUpdated = 0;
     public static long limitedLifeLives = 0;
     public static Component sideTitle = null;
+    /** The server only hides sleep darkness while a nighttime Trivia Bot visit is on. */
+    public static boolean nighttimeTrivia() {
+        return LifeSeries.isSeason(Seasons.NICE_LIFE)
+                || LifeSeries.isSeason(Seasons.CUSTOM_LIFE) && hideSleepDarkness;
+    }
+
     public static boolean hideSleepDarkness = false;
     public static Vec3 skyColor = null;
     public static boolean skyColorSetMode = false;
@@ -145,7 +152,7 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
     @Override
     public boolean isDungeonPhasing(net.minecraft.world.entity.player.Player player) {
         return dungeonPhase && player == net.minecraft.client.Minecraft.getInstance().player
-                && clientCurrentSeason == Seasons.WILD_LIFE && !modDisabledServerSide && player.isAlive();
+                && net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents.runsIn(clientCurrentSeason) && !modDisabledServerSide && player.isAlive();
     }
 
     @Override
@@ -206,7 +213,9 @@ public class LifeSeriesClient implements MultiplatformClientModInitializer, Life
         SPIRIT_HUD_UPDATED_AT = 0;
         MIMICRY_COOLDOWN_REMAINING_MS = 0;
         CURSE_SLIDING = 0;
+        hideSleepDarkness = false;
         NICELIFE_SNOWY_NETHER = true;
+        customLifeWinter = false;
         NICELIFE_DISABLE_SNOW = false;
         SERVER_MINIMAL_ARMOR = false;
         RECEIVED_SNOWY_NETHER = false;

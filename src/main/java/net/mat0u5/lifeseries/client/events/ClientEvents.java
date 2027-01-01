@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.client.events;
 
+import net.mat0u5.lifeseries.client.features.abilities.AbilitiesClient;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.utils.ClientSeasonChanger;
 import net.mat0u5.lifeseries.client.LifeSeriesClient;
@@ -11,6 +12,7 @@ import net.mat0u5.lifeseries.client.features.abilities.InvisibilityClient;
 import net.mat0u5.lifeseries.client.features.abilities.TridentClient;
 import net.mat0u5.lifeseries.client.features.abilities.SummonClient;
 import net.mat0u5.lifeseries.client.features.abilities.ThrowEndCrystalsClient;
+import net.mat0u5.lifeseries.client.compatibilities.ShaderCompatibility;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenChoicesClient;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenCreditsClient;
 import net.mat0u5.lifeseries.client.features.inbetween.InBetweenEffectsClient;
@@ -112,6 +114,7 @@ public class ClientEvents {
         InBetweenTransition.stopTransition();
         InBetweenMemoryCache.clear();
         InBetweenCreditsClient.clear();
+        ShaderCompatibility.restore();
         ClientSeasonChanger.restoreLocalSeasonConfig();
         if (LifeSeries.modDisabled()) return;
     }
@@ -151,6 +154,7 @@ public class ClientEvents {
                 player.noPhysics = true;
             }
             ClientTaskScheduler.onClientTick();
+            ShaderCompatibility.tick(player);
             if (LifeSeries.modFullyDisabled()) return;
             Minecraft client = Minecraft.getInstance();
 
@@ -196,7 +200,7 @@ public class ClientEvents {
     }
 
     public static void spawnInvisibilityParticles(Minecraft client) {
-        if (!LifeSeriesClient.powerInvisParticles || LifeSeries.isSeason(Seasons.FINAL_LIFE)) return;
+        if (!LifeSeriesClient.powerInvisParticles || AbilitiesClient.seasonHasAbilities()) return;
         if (client.level == null) return;
         //? if <= 1.20.3 {
         /*if (client.level.random.nextInt(30) != 0) return;

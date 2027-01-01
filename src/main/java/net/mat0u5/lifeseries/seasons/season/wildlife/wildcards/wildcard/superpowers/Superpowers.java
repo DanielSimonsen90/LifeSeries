@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpo
 
 import net.mat0u5.lifeseries.compatibilities.CompatibilityManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.*;
+import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
@@ -81,6 +82,14 @@ public enum Superpowers {
         };
     }
 
+    /** Whether the power does nothing unless another living player can be targeted by it. */
+    public boolean requiresOtherPlayer() {
+        return switch (this) {
+            case SUPER_PUNCH, MIMICRY, LISTENING, PLAYER_DISGUISE, LIFE_LINK, CREAKING -> true;
+            default -> false;
+        };
+    }
+
     // Enable each entry only in the same change that adds its factory.
     public boolean isGardenImplemented() {
         return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK || this == WILDCARD;
@@ -88,6 +97,39 @@ public enum Superpowers {
 
     public String getString() {
         return this.toString().toLowerCase(Locale.ROOT);
+    }
+
+    public String title() {
+        if (this == EGGUH) return "Egguh Sanctuary";
+        return OtherUtils.titleCase(getString());
+    }
+
+    public String description() {
+        return switch (this) {
+            case TIME_CONTROL -> "Press power to briefly slow the world.";
+            case CREAKING -> "Press power to summon friendly Creakings.";
+            case WIND_CHARGE -> "Toggle a wind-charge and mace kit with fall protection.";
+            case ASTRAL_PROJECTION -> "Toggle a spectator projection while leaving your body behind.";
+            case SUPER_PUNCH -> "Toggle powerful knockback and the ability to ride other players.";
+            case TELEPORTATION -> "Look at a destination to teleport, or a player to swap places.";
+            case LISTENING -> "Toggle and look toward a distant location to listen through voice chat.";
+            case SHADOW_PLAY -> "Press power to blind nearby players and briefly become invisible.";
+            case FLIGHT -> "Press power to launch into elytra-style flight.";
+            case PLAYER_DISGUISE -> "Look at another player and activate to copy their appearance.";
+            case ANIMAL_DISGUISE -> "Toggle an animal disguise; look at a mob to choose its form.";
+            case TRIPLE_JUMP -> "Toggle the ability to jump again in midair.";
+            case INVISIBILITY -> "Toggle invisibility.";
+            case SUPERSPEED -> "Toggle increased movement speed at the cost of hunger.";
+            case NECROMANCY -> "Press power to temporarily resurrect eliminated players as allies.";
+            case FALLEN_ANGEL -> "Transform randomly into a healing Angel or a flying Demon.";
+            case SPIRIT_BLOSSOM -> "Call the spirit suited to your current situation.";
+            case CHECKPOINT -> "Create a checkpoint and recall before it expires.";
+            case DUNGEON_MASTER -> "Open the summon menu; defeat supported mobs to unlock companions.";
+            case BLOODLUST -> "Kill mobs and justified players to fill your passive blood meter.";
+            case LIFE_LINK -> "Look at a player and bond to protect, heal and travel toward them.";
+            case EGGUH -> "Summon a recovery sanctuary, or sneak and activate for a portable blessing.";
+            default -> "Use your superpower key to activate your current power.";
+        };
     }
 
     public int getIndex() {

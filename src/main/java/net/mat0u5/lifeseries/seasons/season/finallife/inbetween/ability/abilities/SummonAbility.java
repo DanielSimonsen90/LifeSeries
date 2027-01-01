@@ -1,6 +1,8 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities;
 
 import com.google.gson.JsonObject;
+import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.events.Events;
@@ -79,6 +81,7 @@ public class SummonAbility extends Ability {
 	@Nullable
 	private UUID soulmateUUID;
 	private boolean summoned;
+	private boolean spent; // The soulmate who shares this ability already used it
 	private float lastHealth = -1;
 	private float lastSoulmateHealth;
 	@Nullable
@@ -88,8 +91,19 @@ public class SummonAbility extends Ability {
 		super(Abilities.SUMMON);
 	}
 
+	@Nullable
+	public UUID summonedUUID() {
+		return summoned ? getSoulmateUUID() : null;
+	}
+
+	/** Uses up the activation without linking anyone. */
+	public void spend() {
+		spent = true;
+	}
+
 	@Override
 	public void saveExtraData(JsonObject json) {
+		if (spent) json.addProperty("spent", true);
 		if (type != null) {
 			json.addProperty("summon_type", type.name());
 		}
@@ -101,6 +115,7 @@ public class SummonAbility extends Ability {
 
 	@Override
 	public void loadExtraData(JsonObject json) {
+		spent = json.has("spent") && json.get("spent").getAsBoolean();
 		if (json.has("summon_type")) {
 			type = SummonType.valueOf(json.get("summon_type").getAsString());
 		}
@@ -116,6 +131,8 @@ public class SummonAbility extends Ability {
 		ServerPlayer player = getPlayer();
 		ServerPlayer soulmate = summoned ? getSoulmatePlayer() : null;
 		syncLives(player, soulmate);
+		// A bonded summoner's health belongs to the whole Soulmate Bond group
+		if (LifeSeries.currentSeason instanceof CustomLife custom && custom.isBonded(getPlayerUUID())) return;
 		if (!isAliveInSurvival(player) || !isAliveInSurvival(soulmate)) { // Also does null checks
 			lastHealth = -1;
 			return;
@@ -190,10 +207,12 @@ public class SummonAbility extends Ability {
 
 	@Override
 	public void trigger(ServerPlayer player) {
-		if (summoned) return; // Already summoned this session
+		if (summoned || spent) return; // Already summoned this session
+		CustomLife custom = LifeSeries.currentSeason instanceof CustomLife season ? season : null;
+		if (custom != null && isSummoned(player.getUUID())) return;
 		if (!isAliveInSurvival(player) || InBetweenManager.isInInBetween(player)) return;
 		ServerPlayer soulmate = soulmateUUID == null ? getFirstWaitingPlayer() : getSoulmatePlayer();
-		if (soulmate == null || !soulmate.isAlive()) {
+		if (soulmate == null || !soulmate.isAlive() || custom != null && custom.isBonded(soulmate.getUUID())) {
 			Component message = soulmateUUID == null ? ModifiableText.FINALLIFE_ABILITIES_SUMMON_NONE_ONLINE.get() : ModifiableText.FINALLIFE_ABILITIES_SUMMON_SOULMATE_OFFLINE.get(SubInManager.getNameFromUUID(soulmateUUID));
 			PlayerUtils.displayMessageToPlayer(player, message, 80);
 			return;
@@ -209,6 +228,7 @@ public class SummonAbility extends Ability {
 		type = summonType;
 		soulmateUUID = SubInManager.subOrSubout(soulmate.getUUID());
 		summoned = true;
+		if (custom != null) custom.onSummoned(player);
 		waitingPlayers.remove(soulmateUUID);
 		forcedTypes.remove(soulmateUUID);
 		AbilityManager.saveStoredAbilities();
@@ -432,6 +452,7 @@ public class SummonAbility extends Ability {
 	}
 
 	public void onSessionStart() {
+		spent = false;
 		if (soulmateUUID == null || !summoned) return;
 		summoned = false;
 		lastHealth = -1;
@@ -445,7 +466,8 @@ public class SummonAbility extends Ability {
 	public static ServerPlayer getFirstWaitingPlayer() {
 		for (UUID uuid : waitingPlayers) {
 			ServerPlayer player = PlayerUtils.getPlayer(SubInManager.subOrSubout(uuid));
-			if (player != null && player.isAlive()) {
+			boolean bonded = LifeSeries.currentSeason instanceof CustomLife custom && player != null && custom.isBonded(player.getUUID());
+			if (player != null && player.isAlive() && !bonded) {
 				return player;
 			}
 		}

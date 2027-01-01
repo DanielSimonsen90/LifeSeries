@@ -11,6 +11,7 @@ import net.minecraft.world.damagesource.DamageSource;
 
 public class AirJumpAbility extends ChargeAbility {
 	public static final ConfigRef<Integer> RECHARGE_TICKS = ConfigRef.of(() -> FinalLifeConfig.get().ABILITY_AIR_JUMP_RECHARGE_TICKS);
+	public static final ConfigRef<Integer> HEIGHT = ConfigRef.of(() -> FinalLifeConfig.get().ABILITY_AIR_JUMP_HEIGHT);
 	private static final double SAFE_FALL_DISTANCE = 5;
 	private static final int LANDED_TICKS = 10;
 
@@ -51,6 +52,6 @@ public class AirJumpAbility extends ChargeAbility {
 		ServerPlayer player = getPlayer();
 		if (!airJumped || player == null || !source.is(DamageTypeTags.IS_FALL)) return false;
 		airJumped = false;
-		return player.fallDistance < SAFE_FALL_DISTANCE;
+		return player.fallDistance < SAFE_FALL_DISTANCE + HEIGHT.get() - 1;
 	}
 }

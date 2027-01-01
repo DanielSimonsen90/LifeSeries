@@ -49,6 +49,11 @@ tasks.withType<net.fabricmc.loom.task.RunGameTask>().configureEach {
 	jvmArgs("-XX:+AllowEnhancedClassRedefinition")
 }
 
+// CLARIFICATION: src/test holds main() smoke tests run by custom-life-core.yml, so Gradle discovers none
+tasks.withType<Test>().configureEach {
+	failOnNoDiscoveredTests = false
+}
+
 repositories {
 	mavenLocal()
 	mavenCentral()

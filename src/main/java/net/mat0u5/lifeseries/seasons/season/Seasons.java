@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.seasons.season;
 
 import net.mat0u5.lifeseries.seasons.season.aprilfools.reallife.RealLife;
 import net.mat0u5.lifeseries.seasons.season.aprilfools.simplelife.SimpleLife;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.doublelife.DoubleLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
 import net.mat0u5.lifeseries.seasons.season.lastlife.LastLife;
@@ -32,7 +33,8 @@ public enum Seasons {
     FINAL_LIFE("Final Life", "finallife"),
 
     REAL_LIFE("Real Life", "reallife"),
-    SIMPLE_LIFE("Simple Life", "simplelife");
+    SIMPLE_LIFE("Simple Life", "simplelife"),
+    CUSTOM_LIFE("Custom Life", "customlife");
 
     private String name;
     private String id;
@@ -63,10 +65,12 @@ public enum Seasons {
 
         if (this == REAL_LIFE) return new RealLife();
         if (this == SIMPLE_LIFE) return new SimpleLife();
+        if (this == CUSTOM_LIFE) return new CustomLife();
         return new UnassignedSeason();
     }
 
     public Identifier getLogo() {
+        if (this == CUSTOM_LIFE) return THIRD_LIFE.getLogo();
         return IdentifierHelper.lifeseries("textures/gui/" + this.getId() + ".png");
     }
 

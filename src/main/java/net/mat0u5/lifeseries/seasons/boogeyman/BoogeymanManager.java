@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.boogeyman;
 
+import net.mat0u5.lifeseries.seasons.twist.SessionObjective;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
@@ -26,7 +27,17 @@ import java.util.*;
 import static net.mat0u5.lifeseries.LifeSeries.*;
 import static net.mat0u5.matlib.MatLib.server;
 
-public class BoogeymanManager {
+public class BoogeymanManager implements SessionObjective {
+    @Override
+    public String id() {
+        return "boogeyman";
+    }
+
+    @Override
+    public void resetForSession() {
+        resetBoogeymen();
+    }
+
     public final ConfigRef<Boolean> BOOGEYMAN_ENABLED = ConfigRef.of(() -> LifeSeries.seasonConfig.BOOGEYMAN);
     public final ConfigRef<Double> BOOGEYMAN_CHANCE_MULTIPLIER = ConfigRef.of(() -> LifeSeries.seasonConfig.BOOGEYMAN_CHANCE_MULTIPLIER);
     public final ConfigRef<Integer> BOOGEYMAN_AMOUNT_MIN = ConfigRef.of(() -> LifeSeries.seasonConfig.BOOGEYMAN_MIN_AMOUNT);
@@ -518,7 +529,7 @@ public class BoogeymanManager {
         if (boogeymen.size() >= BOOGEYMAN_AMOUNT_MAX.get()) return;
         if (currentSession.statusNotStarted() || currentSession.statusFinished()) return;
         PlayerReference ref = PlayerReference.of(player);
-        TaskScheduler.scheduleTask(Time.seconds(2), () -> {
+        TaskScheduler.schedulePriorityTask(Time.seconds(2), () -> {
             ServerPlayer playerNew = ref.get();
             ((IPlayer) playerNew).ls$message(ModifiableText.BOOGEYMAN_LATEJOIN.get());
             chooseBoogeymen(new ArrayList<>(List.of(playerNew)), BoogeymanRollType.LATE_JOIN);

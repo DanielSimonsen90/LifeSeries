@@ -187,7 +187,8 @@ public class Hunger extends Wildcard {
     }
     @Override
     public void activate() {
-        TaskScheduler.scheduleTask(Time.seconds(5), () -> {
+        renewCallbacks();
+        scheduleOwned(Time.seconds(5).getTicks(), () -> {
             shuffleVersion = rnd.nextInt(0,100);
             shuffledBefore = false;
             lastVersion = -1;
@@ -217,9 +218,9 @@ public class Hunger extends Wildcard {
         if (shuffledBefore) {
             ModifiableSound.WILDLIFE_HUNGER_NEW_RULES_START.play(players);
             PlayerUtils.sendTitleWithSubtitleToPlayers(players, ModifiableText.WILDLIFE_HUNGER_RANDOMIZE_TITLE.get(), ModifiableText.WILDLIFE_HUNGER_RANDOMIZE_SUBTITLE.get(), 0, 140, 0);
-            TaskScheduler.scheduleTask(Time.seconds(2), WildcardManager::showDots);
+            scheduleOwned(Time.seconds(2).getTicks(), WildcardManager::showDots);
             PlayerListReference ref = PlayerListReference.of(players);
-            TaskScheduler.scheduleTask(Time.seconds(7), () -> {
+            scheduleOwned(Time.seconds(7).getTicks(), () -> {
                 addHunger();
                 updateInventories();
                 ModifiableSound.WILDLIFE_HUNGER_NEW_RULES.play(ref.get(), 0.2f, 1);
@@ -227,12 +228,12 @@ public class Hunger extends Wildcard {
             });
         }
         else {
-            TaskScheduler.scheduleTask(10, Hunger::updateInventories);
+            scheduleOwned(10, Hunger::updateInventories);
             shuffleVersion++;
         }
         shuffledBefore = true;
         addHunger();
-        TaskScheduler.scheduleTask(1, OtherUtils::reloadServerNoUpdate);
+        scheduleOwned(1, OtherUtils::reloadServerNoUpdate);
         LifeSeriesNetworkHandlerServer.sendUpdatePackets();
     }
 
@@ -312,14 +313,16 @@ public class Hunger extends Wildcard {
     *///?} else {
     public static void finishUsing(Item item, DataComponentMap normalComponents, LivingEntity entity) {
     //?}
-        if (!(entity instanceof ServerPlayer player)) return;
-        if (item == null) return;
-        if (bannedFoodItems.contains(item)) return;
         if (nonEdible.contains(item)) return;
-
         //? if >= 1.20.5 {
         boolean isNormallyEdible = normalComponents.has(DataComponents.FOOD);
         //?}
+        finishUsing(item, isNormallyEdible, entity, shuffleVersion);
+    }
+
+    public static void finishUsing(Item item, boolean isNormallyEdible, LivingEntity entity, int foodVersion) {
+        if (!(entity instanceof ServerPlayer player)) return;
+        if (item == null || bannedFoodItems.contains(item)) return;
 
         int nutrition = 0;
         int saturation = 0;
@@ -330,7 +333,7 @@ public class Hunger extends Wildcard {
         }
         else {
             //Random effect
-            int hash = getHash(item);
+            int hash = getHash(item, foodVersion);
             Random random = new Random(hash); // Use hash as seed for consistent results
 
             if (random.nextDouble() < EFFECT_CHANCE.get()) {
@@ -397,8 +400,8 @@ public class Hunger extends Wildcard {
         }
     }
 
-    private static int getHash(Item item) {
+    private static int getHash(Item item, int foodVersion) {
         String itemId = BuiltInRegistries.ITEM.getKey(item).toString();
-        return Math.abs((itemId.hashCode() + shuffleVersion) * 31);
+        return Math.abs((itemId.hashCode() + foodVersion) * 31);
     }
 }

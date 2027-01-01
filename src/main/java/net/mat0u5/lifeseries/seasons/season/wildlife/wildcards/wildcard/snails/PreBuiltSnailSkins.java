@@ -57,7 +57,7 @@ public class PreBuiltSnailSkins {
 	public static void onPlayerJoin(ServerPlayer player) {
 		if (SNAILS_RANDOM_PRESET_SKIN.get() && !hasPrebuiltSkinOrReset(player)) {
 			assignNextAvailableSnailPreset(player);
-			TaskScheduler.scheduleTask(1, PreBuiltSnailSkins::sendPrebuiltSkins);
+			TaskScheduler.schedulePriorityTask(1, PreBuiltSnailSkins::sendPrebuiltSkins);
 		}
 	}
 

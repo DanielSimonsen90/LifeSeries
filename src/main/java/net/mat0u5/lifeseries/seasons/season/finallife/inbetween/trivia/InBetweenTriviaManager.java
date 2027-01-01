@@ -4,6 +4,7 @@ import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.StringListConfig;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
+import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaEncounter;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.registries.MobRegistry;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
@@ -11,6 +12,7 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenInstanc
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestion;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestionManager;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
@@ -23,11 +25,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenSeason;
+import net.minecraft.network.chat.Component;
 
 import static net.mat0u5.matlib.MatLib.server;
 
@@ -54,7 +60,8 @@ public class InBetweenTriviaManager {
 	private static StringListConfig usedQuestions;
 
 	public static boolean isEnabled()  {
-		return InBetweenManager.ENABLED.get() && TRIVIA_ENABLED.get();
+		InBetweenSeason season = InBetweenManager.season();
+		return season != null && season.usesInBetweenTrivia();
 	}
 
 	public static boolean hasTrivia(int deathNumber) {
@@ -73,6 +80,7 @@ public class InBetweenTriviaManager {
 
 	public static void tick(ServerPlayer player, InBetweenInstance inBetween) {
 		if (player == null || inBetween == null) return;
+		respawnLostBot(player, inBetween);
 		if (inBetween.triviaTicks >= FIREWORK_FACE || !inBetween.hasTrivia()) return;
 		if (inBetween.triviaTicks < 0) {
 			if (inBetween.loadedTicks < INTRO_DELAY && inBetween.age < INTRO_TIMEOUT) return;
@@ -92,12 +100,53 @@ public class InBetweenTriviaManager {
 				sendPacketInfo(player, "firework", "small_ball");
 			}
 			case SPOTLIGHT_BOT_TRACK -> {
-				TriviaBot bot = bots.get(player.getUUID());
+				TriviaBot bot = bots.get(inBetween.playerUUID);
 				if (bot != null && bot.isAlive()) sendPacketInfo(player, "track", String.valueOf(bot.getId()));
 			}
 			case FIREWORK_LARGE_BALL -> sendPacketInfo(player, "firework", "large_ball");
 			case FIREWORK_FACE -> sendPacketInfo(player, "firework", "face");
 		}
+	}
+
+	/** A shared question survives disconnects and restarts, so its bot is brought back until it is answered. */
+	private static void respawnLostBot(ServerPlayer player, InBetweenInstance inBetween) {
+		InBetweenSeason season = InBetweenManager.season();
+		boolean expected = season != null
+				&& inBetween.hasTrivia()
+				&& inBetween.triviaTicks >= BOT_SPAWN
+				&& season.sharedTriviaPending(inBetween.playerUUID);
+		if (!expected || inBetween.age % 20 != 0) return;
+		TriviaBot bot = bots.get(inBetween.playerUUID);
+		if (bot != null && bot.isAlive()) return;
+
+		Vec3 pos = inBetween.triviaPos != null ? inBetween.triviaPos : pickSpawnPos(player, inBetween);
+		spawnBotFor(player, BlockPos.containing(pos.add(0, BOT_DROP_HEIGHT, 0)), getSceneYaw(pos, player, inBetween));
+	}
+
+	/** Takes the bot away without a reward, which opens the exit. */
+	public static void cancel(InBetweenInstance inBetween) {
+		InBetweenSeason season = InBetweenManager.season();
+		if (season != null) season.resolveSharedTrivia(inBetween.playerUUID);
+		ScoreboardUtils.setScore(inBetween.playerUUID.toString(), LAST_TRIVIA_VISIT_SCOREBOARD, inBetween.deathNumber);
+		TriviaBot bot = bots.remove(inBetween.playerUUID);
+		if (bot != null) bot.serverData.despawn();
+
+		ServerPlayer player = PlayerUtils.getPlayer(inBetween.playerUUID);
+		if (inBetween.triviaTicks >= 0 && player != null) {
+			SimplePackets.STOP_TRIVIA_SOUNDS.sendToClient(InBetweenManager.withSoulmate(player));
+			SimplePackets.RESET_TRIVIA.sendToClient(InBetweenManager.withSoulmate(player));
+			sendPacketInfo(player, "stop");
+		}
+		inBetween.triviaTicks = FIREWORK_FACE;
+	}
+
+	/** The bot the player may answer. In a shared visit that is the pair's one bot. */
+	@Nullable
+	public static TriviaBot botFor(ServerPlayer player) {
+		InBetweenSeason season = InBetweenManager.season();
+		boolean shared = season != null && season.sharesVisit(player.getUUID());
+		InBetweenInstance inBetween = shared ? InBetweenManager.getInstance(player) : null;
+		return bots.get(inBetween == null ? player.getUUID() : inBetween.playerUUID);
 	}
 
 	public static boolean wasDone(UUID uuid, int deathNumber) {
@@ -115,9 +164,44 @@ public class InBetweenTriviaManager {
 		return bot == null || !bot.isAlive();
 	}
 
-	public static boolean blocksExit(InBetweenInstance inBetween) {
+	public static boolean blocksExit(InBetweenInstance inBetween, ServerPlayer player) {
+		if (awaitsAnswer(inBetween)) return true;
+		else if (!inBetween.hasTrivia()) return false;
+		return isLootPending(inBetween) || hasUncollectedLoot(inBetween, player);
+	}
+
+	private static boolean awaitsAnswer(InBetweenInstance inBetween) {
 		TriviaBot bot = bots.get(inBetween.playerUUID);
-		return bot != null && bot.isAlive() && !bot.submittedAnswer();
+		if (bot != null && bot.isAlive()) return !bot.submittedAnswer();
+		else if (inBetween.triviaReplacesChoices && inBetween.triviaTicks < BOT_SPAWN) return true;
+		InBetweenSeason season = InBetweenManager.season();
+		return season != null
+				&& inBetween.hasTrivia()
+				&& inBetween.triviaTicks >= BOT_SPAWN
+				&& season.sharedTriviaPending(inBetween.playerUUID);
+	}
+
+	private static boolean isLootPending(InBetweenInstance inBetween) {
+		TriviaBot bot = bots.get(inBetween.playerUUID);
+		return bot != null
+				&& bot.isAlive()
+				&& bot.triviaHandler instanceof InBetweenTriviaHandler handler
+				&& handler.isLootPending();
+	}
+
+	/** Items nobody has room for do not count, they follow the player out instead. */
+	private static boolean hasUncollectedLoot(InBetweenInstance inBetween, ServerPlayer player) {
+		List<ServerPlayer> group = InBetweenManager.withSoulmate(player);
+		return !inBetween.level
+				.getEntitiesOfClass(
+						ItemEntity.class,
+						inBetween.inBetweenBuilder.getRegion(),
+						item -> group.stream().anyMatch(member -> hasRoomFor(member, item.getItem())))
+				.isEmpty();
+	}
+
+	private static boolean hasRoomFor(ServerPlayer player, ItemStack stack) {
+		return player.getInventory().getFreeSlot() >= 0 || player.getInventory().getSlotWithRemainingSpace(stack) >= 0;
 	}
 
 	public static void sendPacketInfo(ServerPlayer player, String... values) {
@@ -153,12 +237,12 @@ public class InBetweenTriviaManager {
 	}
 
 	public static void handleAnswer(ServerPlayer player, int answer) {
-		if (bots.containsKey(player.getUUID())) {
-			TriviaBot bot = bots.get(player.getUUID());
-			if (bot.isAlive()) {
-				bot.triviaHandler.handleAnswer(answer);
-			}
-		}
+		InBetweenSeason season = InBetweenManager.season();
+		TriviaBot bot = botFor(player);
+		if (season == null || bot == null || !bot.isAlive()) return;
+		OptionalInt agreed = season.agreeOnAnswer(player.getUUID(), answer);
+		if (agreed.isPresent()) bot.triviaHandler.handleAnswer(agreed.getAsInt());
+		else player.sendSystemMessage(Component.literal("Your soulmate has to pick the same answer. Use the Trivia Bot again to change yours."));
 	}
 
 	@Nullable
@@ -173,7 +257,8 @@ public class InBetweenTriviaManager {
 		if (bot != null) {
 			SessionTranscript.newTriviaBot(player);
 			bot.serverData.setBoundPlayer(player);
-			bots.put(player.getUUID(), bot);
+			InBetweenInstance inBetween = InBetweenManager.getInstance(player);
+			bots.put(inBetween == null ? player.getUUID() : inBetween.playerUUID, bot);
 			DatapackIntegration.EVENT_TRIVIA_BOT_SPAWN.trigger(List.of(
 					new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()),
 					new DatapackIntegration.Events.MacroEntry("TriviaBot", bot.getStringUUID())
@@ -183,6 +268,7 @@ public class InBetweenTriviaManager {
 	}
 
 	private static void prepareBot(TriviaBot bot, float yaw) {
+		bot.triviaHandler = TriviaEncounter.IN_BETWEEN.attachTo(bot); // The season preset picks another strategy outside Final Life
 		setYaw(bot, yaw);
 		bot.setGliding(true);
 	}
@@ -235,13 +321,26 @@ public class InBetweenTriviaManager {
 		}
 
 		try {
-			return Tuple.of(1, getQuestion(player.getScoreboardName()));
+			String name = player.getScoreboardName();
+			return Tuple.of(1, usesWildLifeTrivia() ? TriviaWildcard.getEasyQuestion(name) : getQuestion(name));
 		} catch(Exception e) {
 			LifeSeries.LOGGER.error(e.toString());
 			return Tuple.of(1, TriviaQuestion.getDefault());
 		}
 	}
 
+
+	/** The questions the running season's In-Between Trivia Bot picks from. */
+	public static TriviaQuestionManager questionPool() {
+		if (!usesWildLifeTrivia()) return triviaQuestions;
+		TriviaWildcard.refreshQuestionPack();
+		return TriviaWildcard.easyTrivia;
+	}
+
+	public static boolean usesWildLifeTrivia() {
+		InBetweenSeason season = InBetweenManager.season();
+		return season != null && season.usesWildLifeTrivia();
+	}
 
 	public static TriviaQuestion getQuestion(String playerName) throws IOException {
 		if (triviaQuestions == null) {

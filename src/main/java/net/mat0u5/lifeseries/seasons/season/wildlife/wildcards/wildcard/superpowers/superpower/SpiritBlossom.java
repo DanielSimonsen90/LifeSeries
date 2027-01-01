@@ -22,11 +22,6 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-//? if <= 26.1 {
-/*import net.minecraft.world.entity.EntityType;
-*///?} else {
-import net.minecraft.world.entity.EntityTypes;
-//?}
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -36,6 +31,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
+//~ if <= 26.1 'EntityTypes' -> 'EntityType' {
+import static net.minecraft.world.entity.EntityTypes.WOLF;
+//~}
 
 public class SpiritBlossom extends Superpower {
     private enum Spirit {
@@ -202,7 +201,7 @@ public class SpiritBlossom extends Superpower {
 
     private void summonBeegs(ServerPlayer player) {
         ServerLevel level = ((IPlayer) player).ls$getServerLevel();
-        Entity entity = LevelUtils.spawnEntity(EntityTypes.WOLF, level, player.blockPosition());
+        Entity entity = LevelUtils.spawnEntity(WOLF, level, player.blockPosition());
         if (entity instanceof TamableAnimal wolf) {
             wolf.addTag("garden_summon");
             wolf.addTag(BEEGS_TAG);
@@ -219,7 +218,7 @@ public class SpiritBlossom extends Superpower {
 
     // Called on the logical server from the living entity tick hook.
     public static boolean tickBeegs(LivingEntity entity) {
-        if (!(entity instanceof TamableAnimal) || entity.getType() != EntityTypes.WOLF
+        if (!(entity instanceof TamableAnimal) || entity.getType() != WOLF
                 || !(entity.level() instanceof ServerLevel level)) return false;
         //? if <= 1.21.11 {
         //if (!entity.getTags().contains(BEEGS_TAG)) return false;

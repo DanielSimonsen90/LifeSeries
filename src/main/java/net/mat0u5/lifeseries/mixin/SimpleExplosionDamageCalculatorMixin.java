@@ -13,9 +13,9 @@ public interface SimpleExplosionDamageCalculatorMixin {
 *///?} else {
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
-import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretKeeper;
 import net.mat0u5.lifeseries.seasons.season.secretlife.SecretLife;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.WindCharge;
@@ -39,7 +39,7 @@ public class SimpleExplosionDamageCalculatorMixin {
     public void getKnockbackModifier(Entity entity, CallbackInfoReturnable<Float> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
         if (entity instanceof ServerPlayer player) {
-            if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) return;
+            if (!SuperpowerEvents.runsInCurrentSeason()) return;
             if (player.getAbilities().flying) return;
             if (SuperpowersWildcard.hasActivatedPower(player, Superpowers.WIND_CHARGE)) {
                 cir.setReturnValue((float) (double) WindCharge.EXPLOSION_POWER.get()); // Default is 1.22f

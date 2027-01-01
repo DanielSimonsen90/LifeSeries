@@ -868,7 +868,13 @@ public enum ModifiableText {
             }
             */
 
-            if (!modifiableText.requiredSeasons.isEmpty() && currentSeason != null && !modifiableText.requiredSeasons.contains(currentSeason.getSeason())) continue;
+            boolean borrowedByCustomLife = currentSeason != null && currentSeason.getSeason() == Seasons.CUSTOM_LIFE
+                    && (modifiableText.requiredSeasons.contains(Seasons.SECRET_LIFE)
+                    || modifiableText.requiredSeasons.contains(Seasons.FINAL_LIFE)
+                    || modifiableText.requiredSeasons.contains(Seasons.WILD_LIFE)
+                    || modifiableText.requiredSeasons.contains(Seasons.NICE_LIFE));
+            if (!borrowedByCustomLife && !modifiableText.requiredSeasons.isEmpty() && currentSeason != null
+                    && !modifiableText.requiredSeasons.contains(currentSeason.getSeason())) continue;
             ModifiableTextManager.register(modifiableText.name, defaultValue, modifiableText.getRegisterArgs());
         }
     }

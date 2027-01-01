@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.secretlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -29,12 +30,12 @@ public class SecretLifeCommands extends CustomCommand {
 
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.SECRET_LIFE);
+        return LifeSeries.currentSeason.hasTwist(TwistIds.SECRET_TASKS);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available when playing Secret Life.");
+        return Component.nullToEmpty("This command requires the secret tasks twist.");
     }
 
     public List<String> getAdminCommands() {
@@ -250,7 +251,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int guessTaskDecision(CommandSourceStack source, ServerPlayer target, boolean decision) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
         final ServerPlayer self = source.getPlayer();
         if (self == null) return -1;
         if (target == null) return -1;
@@ -302,7 +303,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int guessTask(CommandSourceStack source, ServerPlayer target, String guessedTaskStr) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
         final ServerPlayer self = source.getPlayer();
         if (self == null) return -1;
         if (target == null) return -1;
@@ -391,7 +392,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int getTask(CommandSourceStack source, ServerPlayer player) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
         if (player == null) return -1;
 
         if (!SecretKeeper.checkSecretLifePositions()) return -1;
@@ -448,7 +449,8 @@ public class SecretLifeCommands extends CustomCommand {
         for (ServerPlayer player : targets) {
             UUID uuid = SubInManager.getOrSub(player);
 
-            boolean inSession = TaskManager.tasksChosen && !currentSession.statusFinished();
+            boolean inSession = TaskManager.tasksChosen && !currentSession.statusFinished()
+                    && (LifeSeries.isSeason(Seasons.SECRET_LIFE) || CustomSecretTasks.active() != null);
             TaskTypes taskType = TaskManager.getPlayersTaskType(player);
             if (inSession && TaskManager.assignedTasks.containsKey(uuid) && TaskManager.removePlayersTaskBook(player)) {
                 Task task = TaskManager.assignedTasks.get(uuid);
@@ -484,7 +486,8 @@ public class SecretLifeCommands extends CustomCommand {
             UUID uuid = SubInManager.getOrSub(player);
             TaskManager.preAssignedTasks.put(uuid, new Task(task, taskType));
 
-            boolean inSession = TaskManager.tasksChosen && !currentSession.statusFinished();
+            boolean inSession = TaskManager.tasksChosen && !currentSession.statusFinished()
+                    && (LifeSeries.isSeason(Seasons.SECRET_LIFE) || CustomSecretTasks.active() != null);
             if (TaskManager.removePlayersTaskBook(player) || inSession) {
                 TaskManager.assignRandomTaskToPlayer(player, taskType);
                 AnimationUtils.playSecretLifeTotemAnimation(player, (taskType == TaskTypes.RED || taskType == TaskTypes.FINALE));
@@ -521,7 +524,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int clearTask(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
 
         if (!SecretKeeper.checkSecretLifePositions()) return -1;
         List<ServerPlayer> affected = new ArrayList<>();
@@ -545,7 +548,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int assignTask(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
 
         if (!SecretKeeper.checkSecretLifePositions()) return -1;
 
@@ -574,7 +577,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int succeedTask(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         if (!SecretKeeper.checkSecretLifePositions()) return -1;
@@ -594,7 +597,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int failTask(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         if (!SecretKeeper.checkSecretLifePositions()) return -1;
@@ -614,7 +617,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int rerollTask(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkTaskPlay(source)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         if (!SecretKeeper.checkSecretLifePositions()) return -1;
@@ -634,8 +637,23 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public static final List<UUID> playersGiven = new ArrayList<>();
+    private boolean checkTaskPlay(CommandSourceStack source) {
+        if (checkBanned(source)) return true;
+        if (LifeSeries.isSeason(Seasons.SECRET_LIFE)
+                || CustomSecretTasks.active() != null && currentSession.statusStarted()) return false;
+        sendCommandFailure(source, Component.literal("Secret Tasks actions require an active session."));
+        return true;
+    }
+
+    private boolean checkPresetHealthCommand(CommandSourceStack source) {
+        if (checkBanned(source)) return true;
+        if (LifeSeries.isSeason(Seasons.SECRET_LIFE)) return false;
+        sendCommandFailure(source, Component.literal("This health command is available in Secret Life."));
+        return true;
+    }
+
     public int resetGift(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkPresetHealthCommand(source)) return -1;
 
         for (ServerPlayer player : targets) {
             playersGiven.remove(player.getUUID());
@@ -651,7 +669,7 @@ public class SecretLifeCommands extends CustomCommand {
         return 1;
     }
     public int gift(CommandSourceStack source, ServerPlayer target) {
-        if (checkBanned(source)) return -1;
+        if (checkPresetHealthCommand(source)) return -1;
         final ServerPlayer self = source.getPlayer();
         if (self == null) return -1;
         if (target == null) return -1;
@@ -690,7 +708,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int showHealth(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkPresetHealthCommand(source)) return -1;
 
         final ServerPlayer self = source.getPlayer();
 
@@ -710,7 +728,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int getHealthFor(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkPresetHealthCommand(source)) return -1;
         if (targets == null) return -1;
 
         if (targets.size() > 1) {
@@ -732,14 +750,14 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int syncHealth(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkPresetHealthCommand(source)) return -1;
         SecretLife secretLife = (SecretLife) currentSeason;
         secretLife.syncAllPlayerHealth();
         return 1;
     }
 
     public int healthManager(CommandSourceStack source, Collection<ServerPlayer> targets, double amount, boolean setNotGive) {
-        if (checkBanned(source)) return -1;
+        if (checkPresetHealthCommand(source)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         SecretLife secretLife = (SecretLife) currentSeason;
@@ -772,7 +790,7 @@ public class SecretLifeCommands extends CustomCommand {
     }
 
     public int resetHealth(CommandSourceStack source, Collection<ServerPlayer> targets) {
-        if (checkBanned(source)) return -1;
+        if (checkPresetHealthCommand(source)) return -1;
         if (targets == null || targets.isEmpty()) return -1;
 
         for (ServerPlayer player : targets) {

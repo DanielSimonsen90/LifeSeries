@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.pastlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import java.util.Set;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
@@ -47,5 +49,10 @@ public class PastLife extends Season {
                 ((IPlayer) player).ls$message(ModifiableText.PASTLIFE_SESSION_START.get());
             }
         }
+    }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES);
     }
 }

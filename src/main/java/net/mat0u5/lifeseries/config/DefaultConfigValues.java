@@ -168,17 +168,20 @@ public abstract class DefaultConfigValues extends GuiConfig {
             .description("Makes players only lose hunger while a session is active.")
             .setNew(true)
             .group("global.session");
-    public final ConfigurableValue<Boolean> ONLY_ADVANCE_TIME_IN_SESSION = ConfigurableValue.register(this, "only_advance_time_in_session", false)
+    public final ConfigurableValue<Boolean> ONLY_ADVANCE_TIME_IN_SESSION = ConfigurableValue.register(this, "only_advance_time_in_session", true)
             .name("Only Advance Time In Session")
-            .description("Makes the day time freeze when not in session.")
+            .description("Makes the day time and weather freeze when not in session.")
             .setNew(true)
             .group("global.session")
-            .onChange((oldValue, newValue) -> LifeSeries.currentSeason().checkAdvanceTime());
+            .onChange((oldValue, newValue) -> {
+                LifeSeries.currentSeason().checkAdvanceTime();
+                LifeSeries.currentSeason().checkAdvanceWeather();
+            });
     public final ConfigurableValue<Boolean> SESSION_START_COUNTDOWN = ConfigurableValue.register(this, "session_start_countdown", false)
             .name("Session Start Countdown")
             .description("Shows a countdown when the session is starting.")
             .group("global.session");
-    public final ConfigurableValue<Boolean> TICK_FREEZE_NOT_IN_SESSION = ConfigurableValue.register(this, "tick_freeze_not_in_session", false)
+    public final ConfigurableValue<Boolean> TICK_FREEZE_NOT_IN_SESSION = ConfigurableValue.register(this, "tick_freeze_not_in_session", true)
             .name("Tick Freeze When Not In Session")
             .description("Automatically freezes the game when the session is paused or ended or not started.")
             .group("global.session");

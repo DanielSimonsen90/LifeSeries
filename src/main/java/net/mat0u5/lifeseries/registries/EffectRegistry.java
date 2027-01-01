@@ -1,6 +1,7 @@
 package net.mat0u5.lifeseries.registries;
 
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.utils.other.IdentifierHelper;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleTypes;
@@ -16,6 +17,10 @@ import net.minecraft.world.entity.LivingEntity;
 //? if > 1.20.3
 import net.minecraft.core.Holder;
 
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
+
 public class EffectRegistry {
 	public static final float STICKY_FEET_JUMP_SPEED_FACTOR = 0.4f;
 	public static final float STICKY_FEET_SPEED_FACTOR = 0.15f;
@@ -29,7 +34,24 @@ public class EffectRegistry {
 	public static final Holder<MobEffect> POISON_ATTACK = Registry.registerForHolder(BuiltInRegistries.MOB_EFFECT, IdentifierHelper.lifeseries("poison_attack"), new MobEffect(MobEffectCategory.BENEFICIAL, 0x87A363) {});
 	//?}
 
+	/** Marker effects that only show which abilities a player holds on a trial. */
+	//? if <= 1.20.3 {
+	/*public static final Map<Abilities, MobEffect> TEMPORARY_ABILITIES = new EnumMap<>(Abilities.class);
+	*///?} else {
+	public static final Map<Abilities, Holder<MobEffect>> TEMPORARY_ABILITIES = new EnumMap<>(Abilities.class);
+	//?}
+
 	public static void registerEffects() {
+		for (Abilities ability : Abilities.values()) {
+			if (ability == Abilities.EMPTY) continue;
+			String name = "temporary_" + ability.name().toLowerCase(Locale.ROOT);
+
+			//? if <= 1.20.3 {
+			/*TEMPORARY_ABILITIES.put(ability, Registry.register(BuiltInRegistries.MOB_EFFECT, IdentifierHelper.lifeseries(name), new MobEffect(MobEffectCategory.BENEFICIAL, 0x55FFFF) {}));
+			*///?} else {
+			TEMPORARY_ABILITIES.put(ability, Registry.registerForHolder(BuiltInRegistries.MOB_EFFECT, IdentifierHelper.lifeseries(name), new MobEffect(MobEffectCategory.BENEFICIAL, 0x55FFFF) {}));
+			//?}
+		}
 	}
 
 	public static boolean hasStickyFeet(LivingEntity entity) {

@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.seasons.season.doublelife;
 
+import net.mat0u5.lifeseries.seasons.season.SoulmateControl;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import com.mojang.brigadier.CommandDispatcher;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
@@ -20,12 +22,12 @@ public class DoubleLifeCommands extends CustomCommand {
 
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.DOUBLE_LIFE);
+        return LifeSeries.currentSeason.hasTwist(TwistIds.SOULMATE_BOND);
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available when playing Double Life.");
+        return Component.nullToEmpty("This command requires the soulmate bond twist.");
     }
 
     public List<String> getAdminCommands() {
@@ -103,7 +105,7 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int preventSoulmate(CommandSourceStack source, ServerPlayer player, ServerPlayer soulmate) {
-        if (checkBanned(source)) return -1;
+        if (checkUnavailable(source)) return -1;
 
         if (player == null && soulmate == null) {
             sendCommandFeedback(source, ModifiableText.DOUBLELIFE_SOULMATE_PREVENT_RESET.get());
@@ -112,7 +114,7 @@ public class DoubleLifeCommands extends CustomCommand {
 
         if (player == null) return -1;
 
-        DoubleLife season = ((DoubleLife) currentSeason);
+        SoulmateControl season = currentSeason.soulmates();
 
         if (season.hasSoulmate(player)) {
             sendCommandFailure(source, ModifiableText.DOUBLELIFE_SOULMATE_ERROR_EXISTS.get(player));
@@ -135,7 +137,7 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int forceSoulmate(CommandSourceStack source, ServerPlayer player, ServerPlayer soulmate) {
-        if (checkBanned(source)) return -1;
+        if (checkUnavailable(source)) return -1;
 
         if (player == null && soulmate == null) {
             sendCommandFeedback(source, ModifiableText.DOUBLELIFE_SOULMATE_FORCE_RESET.get());
@@ -144,7 +146,7 @@ public class DoubleLifeCommands extends CustomCommand {
 
         if (player == null) return -1;
 
-        DoubleLife season = ((DoubleLife) currentSeason);
+        SoulmateControl season = currentSeason.soulmates();
 
         if (season.hasSoulmate(player)) {
             sendCommandFailure(source, ModifiableText.DOUBLELIFE_SOULMATE_ERROR_EXISTS.get(player));
@@ -177,7 +179,7 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int setSoulmate(CommandSourceStack source, ServerPlayer player, ServerPlayer soulmate) {
-        if (checkBanned(source)) return -1;
+        if (checkUnavailable(source)) return -1;
         if (player == null) return -1;
         if (soulmate == null) return -1;
 
@@ -186,7 +188,7 @@ public class DoubleLifeCommands extends CustomCommand {
             return -1;
         }
 
-        DoubleLife season = ((DoubleLife) currentSeason);
+        SoulmateControl season = currentSeason.soulmates();
 
         if (season.hasSoulmate(player)) {
             sendCommandFailure(source, ModifiableText.DOUBLELIFE_SOULMATE_ERROR_EXISTS.get(player));
@@ -206,10 +208,10 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int getSoulmate(CommandSourceStack source, ServerPlayer player) {
-        if (checkBanned(source)) return -1;
+        if (checkUnavailable(source)) return -1;
         if (player == null) return -1;
 
-        DoubleLife season = ((DoubleLife) currentSeason);
+        SoulmateControl season = currentSeason.soulmates();
 
         if (!season.hasSoulmate(player)) {
             sendCommandFailure(source, ModifiableText.DOUBLELIFE_SOULMATE_ERROR_MISSING.get(player));
@@ -227,11 +229,11 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int resetSoulmate(CommandSourceStack source, Collection<ServerPlayer> players) {
-        if (checkBanned(source)) return -1;
+        if (checkUnavailable(source)) return -1;
         if (players == null) return -1;
         if (players.isEmpty()) return -1;
 
-        DoubleLife season = ((DoubleLife) currentSeason);
+        SoulmateControl season = currentSeason.soulmates();
 
         List<ServerPlayer> affected = new ArrayList<>();
         for (ServerPlayer player : players) {
@@ -255,9 +257,9 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int resetAllSoulmates(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkUnavailable(source)) return -1;
 
-        DoubleLife season = ((DoubleLife) currentSeason);
+        SoulmateControl season = currentSeason.soulmates();
 
         season.resetAllSoulmates();
 
@@ -266,12 +268,12 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int listSoulmates(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
+        if (checkUnavailable(source)) return -1;
 
-        DoubleLife season = ((DoubleLife) currentSeason);
+        SoulmateControl season = currentSeason.soulmates();
 
         boolean noSoulmates = true;
-        for (Map.Entry<UUID, UUID> entry : season.soulmatesOrdered.entrySet()) {
+        for (Map.Entry<UUID, UUID> entry : season.orderedSoulmates().entrySet()) {
             noSoulmates = false;
             sendCommandFeedbackQuiet(source, ModifiableText.DOUBLELIFE_SOULMATE_GET.get(
                     PlayerUtils.getDisplayNameFromUUID(entry.getKey()),
@@ -286,10 +288,18 @@ public class DoubleLifeCommands extends CustomCommand {
     }
 
     public int rollSoulmates(CommandSourceStack source) {
-        if (checkBanned(source)) return -1;
-        DoubleLife season = ((DoubleLife) currentSeason);
+        if (checkUnavailable(source)) return -1;
+        SoulmateControl season = currentSeason.soulmates();
         sendCommandFeedback(source, ModifiableText.DOUBLELIFE_SOULMATE_ROLLING.get());
         season.rollSoulmates();
         return 1;
+    }
+
+    private boolean checkUnavailable(CommandSourceStack source) {
+        if (checkBanned(source)) return true;
+        else if (currentSeason.soulmates() != null) return false;
+
+        sendCommandFailure(source, Component.literal("Soulmates can only be changed while a session is running."));
+        return true;
     }
 }

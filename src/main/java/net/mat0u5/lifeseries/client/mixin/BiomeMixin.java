@@ -21,7 +21,8 @@ public class BiomeMixin {
     @Inject(method = "getTemperature", at = @At(value = "HEAD"), cancellable = true)
     public void render(BlockPos blockPos, int i, CallbackInfoReturnable<Float> cir) {
     //?}
-        if (!LifeSeries.modDisabled() && LifeSeries.isSeason(Seasons.NICE_LIFE) && !LifeSeriesClient.NICELIFE_DISABLE_SNOW) {
+        if (!LifeSeries.modDisabled() && (LifeSeries.isSeason(Seasons.NICE_LIFE) && !LifeSeriesClient.NICELIFE_DISABLE_SNOW
+                || LifeSeries.isSeason(Seasons.CUSTOM_LIFE) && LifeSeriesClient.customLifeWinter)) {
             cir.setReturnValue(0.0f);
         }
     }

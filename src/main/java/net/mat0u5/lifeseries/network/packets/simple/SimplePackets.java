@@ -46,6 +46,9 @@ public class SimplePackets {
     public static final SimpleStringListPacket TRIDENT_COOLDOWN = new SimpleStringListPacket("TRIDENT_COOLDOWN");
     public static final SimpleStringListPacket THROW_WEAPON_COOLDOWN = new SimpleStringListPacket("THROW_WEAPON_COOLDOWN");
     public static final SimpleStringListPacket PARRY = new SimpleStringListPacket("PARRY");
+    public static final SimpleStringListPacket CUSTOM_LIFE_EDITOR_STATE = new SimpleStringListPacket("CUSTOM_LIFE_EDITOR_STATE");
+    public static final SimpleStringListPacket CUSTOM_LIFE_EDITOR_REVIEW = new SimpleStringListPacket("CUSTOM_LIFE_EDITOR_REVIEW");
+    public static final SimpleStringListPacket CUSTOM_LIFE_EDITOR_REQUEST = new SimpleStringListPacket("CUSTOM_LIFE_EDITOR_REQUEST");
 
     public static final SimpleStringPacket CURRENT_SEASON = new SimpleStringPacket("CURRENT_SEASON");
     public static final SimpleStringPacket SESSION_STATUS = new SimpleStringPacket("SESSION_STATUS");
@@ -79,6 +82,7 @@ public class SimplePackets {
     public static final SimpleBooleanPacket POWER_INVISIBILITY_PARTICLES = new SimpleBooleanPacket("POWER_INVISIBILITY_PARTICLES");
     public static final SimpleBooleanPacket NICELIFE_LIVE_VOTING_ENABLED = new SimpleBooleanPacket("NICELIFE_LIVE_VOTING_ENABLED");
     public static final SimpleBooleanPacket LIMITED_LIFE_ACTIONBAR_TIME = new SimpleBooleanPacket("LIMITED_LIFE_ACTIONBAR_TIME");
+    public static final SimpleBooleanPacket CUSTOM_LIFE_WINTER = new SimpleBooleanPacket("CUSTOM_LIFE_WINTER");
     public static final SimpleBooleanPacket NICELIFE_DISABLE_SNOW = new SimpleBooleanPacket("NICELIFE_DISABLE_SNOW");
     public static final SimpleBooleanPacket SERVER_MINIMAL_ARMOR = new SimpleBooleanPacket("SERVER_MINIMAL_ARMOR");
     public static final SimpleBooleanPacket BOOGEYMAN_HEARTBEAT = new SimpleBooleanPacket("BOOGEYMAN_HEARTBEAT");

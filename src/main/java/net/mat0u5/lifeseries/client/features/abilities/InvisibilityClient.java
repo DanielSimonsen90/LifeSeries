@@ -40,7 +40,7 @@ public class InvisibilityClient {
 			}
 		}
 		ReverbEffect.setEnabled(invisible);
-		ReverbEffect.setInvisiblePlayers(LifeSeries.isSeason(Seasons.FINAL_LIFE) ? Set.copyOf(LifeSeriesClient.invisiblePlayers.keySet()) : Set.of());
+		ReverbEffect.setInvisiblePlayers(AbilitiesClient.seasonHasAbilities() ? Set.copyOf(LifeSeriesClient.invisiblePlayers.keySet()) : Set.of());
 	}
 
 	public static void onInvisible(UUID uuid) {
@@ -50,7 +50,7 @@ public class InvisibilityClient {
 	// 0 to 1
 	public static float getAlpha(Entity entity) {
 		if (!(entity instanceof Player) || !LifeSeriesClient.isInvisible(entity.getUUID())) return 1;
-		if (!LifeSeries.isSeason(Seasons.FINAL_LIFE)) return 0;
+		if (!AbilitiesClient.seasonHasAbilities()) return 0;
 
 		LocalPlayer self = Minecraft.getInstance().player;
 		float endAlpha = self != null && LifeSeriesClient.isInvisible(self.getUUID()) ? GHOST_PLAYER_ALPHA : 0;

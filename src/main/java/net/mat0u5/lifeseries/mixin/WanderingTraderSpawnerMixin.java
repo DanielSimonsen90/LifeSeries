@@ -3,9 +3,11 @@ package net.mat0u5.lifeseries.mixin;
 import dev.kikugie.fletching_table.annotation.MixinEnvironment;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTraderSpawner;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
@@ -22,7 +24,7 @@ public class WanderingTraderSpawnerMixin {
     //? if <= 1.21.4 {
     /*public void spawn(ServerLevel level, boolean spawnMonsters, boolean spawnAnimals, CallbackInfoReturnable<Integer> cir) {
         if (LifeSeries.isClientOrDisabled()) return;
-        if (LifeSeries.isSeason(Seasons.SIMPLE_LIFE)) {
+        if (ls$hasTraderOverride()) {
             cir.setReturnValue(0);
         }
     }
@@ -33,9 +35,14 @@ public class WanderingTraderSpawnerMixin {
     public void spawn(ServerLevel level, boolean spawnMonsters, CallbackInfo ci) {
     //?}
         if (LifeSeries.isClientOrDisabled()) return;
-        if (LifeSeries.isSeason(Seasons.SIMPLE_LIFE)) {
+        if (ls$hasTraderOverride()) {
             ci.cancel();
         }
     }
     //?}
+    @Unique
+    private static boolean ls$hasTraderOverride() {
+        return LifeSeries.isSeason(Seasons.SIMPLE_LIFE)
+                || currentSeason instanceof CustomLife custom && custom.hasSimpleTraders();
+    }
 }

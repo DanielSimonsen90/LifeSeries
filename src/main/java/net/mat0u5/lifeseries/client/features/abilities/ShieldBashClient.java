@@ -73,7 +73,7 @@ public class ShieldBashClient {
 	}
 
 	private static boolean hasAbility() {
-		return !LifeSeries.modDisabled() && LifeSeries.isSeason(Seasons.FINAL_LIFE) && AbilitiesClient.isActive(Abilities.SHIELD_BASH);
+		return !LifeSeries.modDisabled() && AbilitiesClient.seasonHasAbilities() && AbilitiesClient.isActive(Abilities.SHIELD_BASH);
 	}
 
 	public static void onKeyPress() {

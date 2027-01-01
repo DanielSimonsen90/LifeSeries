@@ -1,7 +1,14 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability;
 
+import net.mat0u5.lifeseries.LifeSeries;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Ability.AbilityType;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.SummonAbility;
+import net.mat0u5.lifeseries.seasons.twist.AbilityTierPlanner;
+import net.mat0u5.lifeseries.seasons.twist.AbilityTierPlanner.Plan;
+import net.mat0u5.lifeseries.seasons.twist.AbilityTierPlanner.Progress;
+import net.mat0u5.lifeseries.seasons.twist.AbilityTierPlanner.Scaling;
+import net.mat0u5.lifeseries.seasons.twist.AbilityTierPlanner.Span;
 import net.mat0u5.matlib.utils.other.IntegerRange;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -45,6 +52,10 @@ public class InBetweenChoices {
 		register(Abilities.THROW_AXES);
 		register(Abilities.THROW_END_CRYSTALS);
 		register(Abilities.TRIDENT);
+		Arrays
+				.stream(Abilities.values())
+				.filter(ability -> ability.superpower() != null)
+				.forEach(InBetweenChoices::register);
 	}
 
 	public static void register(Abilities ability) {
@@ -55,7 +66,7 @@ public class InBetweenChoices {
 		Map<AbilityType, List<Abilities>> pools = new EnumMap<>(AbilityType.class);
 		for (Abilities ability : registered) {
 			if (ability == Abilities.SUMMON && SummonAbility.getFirstWaitingPlayer() == null) continue;
-			if (!ability.isEnabled() || AbilityManager.hasStoredAbility(player, ability)) continue;
+			if (!ability.isEnabled() || !ability.isUsableBy(player) || AbilityManager.hasStoredAbility(player, ability)) continue;
 			pools.computeIfAbsent(ability.abilityType(), type -> new ArrayList<>()).add(ability);
 		}
 
@@ -73,101 +84,43 @@ public class InBetweenChoices {
 	}
 
 	private static List<AbilityType> getAllowedTypes(ServerPlayer player, int deathNum, Map<AbilityType, List<Abilities>> pools) {
-		Map<AbilityType, Integer> playerCounts = new EnumMap<>(AbilityType.class);
+		Map<AbilityType, Integer> available = new EnumMap<>(AbilityType.class);
+		pools.forEach((type, pool) -> available.put(type, pool.size()));
+
+		Map<AbilityType, Span> spans = new EnumMap<>(AbilityType.class);
+		Map<AbilityType, Integer> targets = new EnumMap<>(AbilityType.class);
+		for (AbilityType type : AbilityType.values()) {
+			IntegerRange deaths = type.deathsRange();
+			spans.put(type, new Span(deaths.min(), deaths.max()));
+			targets.put(type, type.targetCount());
+		}
+		Plan<AbilityType> finalLifePlan = new Plan<>(spans, targets);
+		boolean custom = LifeSeries.currentSeason instanceof CustomLife;
+
+		Map<AbilityType, Integer> held = new EnumMap<>(AbilityType.class);
 		for (Ability ability : AbilityManager.getPlayerAbilities(player)) {
-			playerCounts.merge(ability.ability().abilityType(), 1, Integer::sum);
-		}
-		Map<AbilityType, Integer> neededCounts = new EnumMap<>(AbilityType.class);
-		for (Map.Entry<AbilityType, List<Abilities>> entry : pools.entrySet()) {
-			AbilityType type = entry.getKey();
-			int need = Math.min(type.targetCount() - playerCounts.getOrDefault(type, 0), entry.getValue().size());
-			if (need > 0) {
-				neededCounts.put(type, need);
-			}
+			if (custom && !ability.grant().owned()) continue;
+			held.merge(ability.ability().abilityType(), 1, Integer::sum);
 		}
 
-		List<AbilityType> inRange = new ArrayList<>();
-		for (AbilityType type : pools.keySet()) {
-			if (type.deathsRange().contains(deathNum)) inRange.add(type);
-		}
-		Collections.shuffle(inRange);
-
-		Map<AbilityType, Long> paths = new EnumMap<>(AbilityType.class);
-		Map<String, Long> memo = new HashMap<>();
-		for (AbilityType type : neededCounts.keySet()) {
-			if (!inRange.contains(type)) continue;
-			Map<AbilityType, Integer> after = new EnumMap<>(neededCounts);
-			after.merge(type, -1, Integer::sum);
-			long count = countPaths(after, deathNum + 1, memo);
-			if (count > 0) paths.put(type, count);
-		}
-		if (!paths.isEmpty()) {
-			List<AbilityType> allowed = new ArrayList<>(paths.keySet());
-			Collections.shuffle(allowed);
-			allowed.sort(Comparator.comparingLong(paths::get).reversed());
-			return allowed;
+		if (!(LifeSeries.currentSeason instanceof CustomLife customLife)) {
+			return AbilityTierPlanner.allowedTiers(finalLifePlan, new Progress<>(held, available, deathNum), new Random());
 		}
 
-		// Targets cannot be reached / are already reached.
-		List<AbilityType> allowed = new ArrayList<>();
-		for (AbilityType type : inRange) {
-			if (neededCounts.containsKey(type)) allowed.add(type);
-		}
-		if (!allowed.isEmpty()) {
-			return allowed;
-		}
-		if (!inRange.isEmpty()) {
-			return inRange;
-		}
-		allowed.addAll(pools.keySet());
-		Collections.shuffle(allowed);
-		return allowed;
-	}
-
-	private static long countPaths(Map<AbilityType, Integer> needed, int death, Map<String, Long> memo) {
-		if (!canFillTargets(needed, death)) return 0;
-		if (needed.values().stream().allMatch(count -> count <= 0)) return 1;
-		String key = death + needed.toString();
-		Long cached = memo.get(key);
-		if (cached != null) return cached;
-
-		long paths = 0;
-		boolean anyInRange = false;
-		for (Map.Entry<AbilityType, Integer> entry : needed.entrySet()) {
-			if (entry.getValue() <= 0 || !entry.getKey().deathsRange().contains(death)) continue;
-			anyInRange = true;
-			Map<AbilityType, Integer> after = new EnumMap<>(needed);
-			after.merge(entry.getKey(), -1, Integer::sum);
-			long count = countPaths(after, death + 1, memo);
-			paths = paths + count < 0 ? Long.MAX_VALUE : paths + count;
-		}
-		if (!anyInRange) paths = countPaths(needed, death + 1, memo);
-		memo.put(key, paths);
-		return paths;
-	}
-
-	private static boolean canFillTargets(Map<AbilityType, Integer> needed, int firstDeath) {
-		List<IntegerRange> remaining = new ArrayList<>();
-		for (Map.Entry<AbilityType, Integer> entry : needed.entrySet()) {
-			IntegerRange range = entry.getKey().deathsRange();
-			for (int i = 0; i < entry.getValue(); i++) remaining.add(range);
-		}
-		remaining.sort(Comparator.comparingInt(IntegerRange::max));
-		int death = firstDeath;
-		while (!remaining.isEmpty()) {
-			IntegerRange next = null;
-			for (IntegerRange range : remaining) {
-				if (range.max() < death) return false;
-				if (range.min() <= death) {
-					next = range;
-					break;
-				}
-			}
-			if (next != null) {
-				remaining.remove(next);
-			}
-			death++;
-		}
-		return true;
+		int heldCount = held
+				.values()
+				.stream()
+				.mapToInt(Integer::intValue)
+				.sum();
+		Progress<AbilityType> progress = new Progress<>(held, available, heldCount + 1);
+		Scaling<AbilityType> scaling = new Scaling<>(
+				finalLifePlan,
+				AbilityType.GREEN,
+				AbilityType.DARK_RED,
+				heldCount + customLife.abilityPicksLeft(player, heldCount),
+				customLife.darkRedRepeatPercent());
+		// Seeded per player, so their plan stays the same from one death to the next
+		Plan<AbilityType> scaled = AbilityTierPlanner.scale(scaling, progress, new Random(player.getUUID().hashCode()));
+		return AbilityTierPlanner.allowedTiers(scaled, progress, new Random());
 	}
 }

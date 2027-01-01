@@ -18,6 +18,7 @@ import net.mat0u5.lifeseries.utils.other.OtherUtils;
 import net.mat0u5.lifeseries.utils.player.NicknameManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -81,14 +82,14 @@ public abstract class PlayerMixin implements IPlayerUsername {
                 doubleLife.canFoodHeal(serverPlayer, cir);
             }
         }
-        if (currentSeason instanceof FinalLife && (Object) this instanceof ServerPlayer serverPlayer && SummonAbility.preventsFoodHeal(serverPlayer)) {
+        if (InBetweenManager.season() != null && (Object) this instanceof ServerPlayer serverPlayer && SummonAbility.preventsFoodHeal(serverPlayer)) {
             cir.setReturnValue(false);
         }
     }
 
     @WrapOperation(method = "actuallyHurt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setHealth(F)V"))
     private void preventHealthLoss(Player player, float health, Operation<Void> original, @Local(argsOnly = true) DamageSource source) {
-        if (!LifeSeries.isClientOrDisabled() && currentSeason instanceof FinalLife && player instanceof ServerPlayer serverPlayer) {
+        if (!LifeSeries.isClientOrDisabled() && AbilityManager.isAvailable() && player instanceof ServerPlayer serverPlayer) {
             if (health < player.getHealth() && AbilityManager.preventHealthLoss(serverPlayer, source, health)) {
                 return;
             }

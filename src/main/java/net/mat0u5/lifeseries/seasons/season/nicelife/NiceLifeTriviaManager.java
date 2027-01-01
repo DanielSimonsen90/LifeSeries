@@ -8,6 +8,7 @@ import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.entity.angrysnowman.AngrySnowman;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
 import net.mat0u5.lifeseries.entity.triviabot.server.trivia.NiceLifeTriviaHandler;
+import net.mat0u5.lifeseries.entity.triviabot.server.trivia.TriviaEncounter;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.registries.MobRegistry;
@@ -104,36 +105,8 @@ public class NiceLifeTriviaManager {
         for (ServerPlayer player : triviaPlayers) {
             SimplePackets.HIDE_SLEEP_DARKNESS.sendToClient(true, player);
             SimplePackets.EMPTY_SCREEN.sendToClient(true, player);
-            BlockPos bedPos = player.getSleepingPos().orElse(null);
-            if (bedPos == null) {
-                continue;
-            }
-
-            ServerLevel level = ((IPlayer) player).ls$getServerLevel();
-            BlockState bedState = level.getBlockState(bedPos);
-
-            //? if <= 26.2 {
-            /*if (bedState.getBlock() instanceof BedBlock) {
-                Direction bedDirection = BedBlock.getConnectedDirection(bedState);
-            *///?} else {
-            if (bedState.getBlock() instanceof AbstractBedBlock) {
-                Direction bedDirection = AbstractBedBlock.getConnectedDirection(bedState);
-            //?}
-
-                BlockPos headPos = bedPos.relative(bedDirection);
-                BlockPos frontBedPos = headPos.relative(bedDirection);
-                BlockPos spawnBotPos = frontBedPos;
-                int maxDistance = 7 - rnd.nextInt(longIntro ? 3 : 5);
-                for (int i = 0; i <= maxDistance; i++) {
-                    BlockPos newPos = frontBedPos.relative(bedDirection, i);
-                    if (!level.getBlockState(newPos.below()).isFaceSturdy(level, newPos, Direction.UP)) {
-                        break;
-                    }
-                    spawnBotPos = newPos;
-                }
-
-                triviaSpawns.add(new TriviaSpawn(player.getUUID(), spawnBotPos, frontBedPos, bedDirection));
-            }
+            TriviaSpawn spawn = findSpawn(player, longIntro);
+            if (spawn != null) triviaSpawns.add(spawn);
         }
 
 
@@ -159,6 +132,36 @@ public class NiceLifeTriviaManager {
             }
         }
         firstTriviaInSession = false;
+    }
+
+    /** Where a bot lands for a sleeping player, or null if they are not in a bed. */
+    public static TriviaSpawn findSpawn(ServerPlayer player, boolean longIntro) {
+        BlockPos bedPos = player.getSleepingPos().orElse(null);
+        if (bedPos == null) return null;
+
+        ServerLevel level = ((IPlayer) player).ls$getServerLevel();
+        BlockState bedState = level.getBlockState(bedPos);
+
+        //? if <= 26.2 {
+        /*if (!(bedState.getBlock() instanceof BedBlock)) return null;
+        Direction bedDirection = BedBlock.getConnectedDirection(bedState);
+        *///?} else {
+        if (!(bedState.getBlock() instanceof AbstractBedBlock)) return null;
+        Direction bedDirection = AbstractBedBlock.getConnectedDirection(bedState);
+        //?}
+
+        BlockPos headPos = bedPos.relative(bedDirection);
+        BlockPos frontBedPos = headPos.relative(bedDirection);
+        BlockPos spawnBotPos = frontBedPos;
+        int maxDistance = 7 - rnd.nextInt(longIntro ? 3 : 5);
+        for (int i = 0; i <= maxDistance; i++) {
+            BlockPos newPos = frontBedPos.relative(bedDirection, i);
+            if (!level.getBlockState(newPos.below()).isFaceSturdy(level, newPos, Direction.UP)) {
+                break;
+            }
+            spawnBotPos = newPos;
+        }
+        return new TriviaSpawn(player.getUUID(), spawnBotPos, frontBedPos, bedDirection);
     }
 
     public static void endTrivia() {
@@ -199,6 +202,10 @@ public class NiceLifeTriviaManager {
         if (!triviaInProgress) return;
         ServerPlayer player = PlayerUtils.getPlayer(triviaSpawnInfo.uuid());
         if (player == null) return;
+        clearBotPath(player, triviaSpawnInfo, overTicks, botSpawnHeight);
+    }
+
+    public static void clearBotPath(ServerPlayer player, TriviaSpawn triviaSpawnInfo, int overTicks, int botSpawnHeight) {
         BlockPos spawnBotPos = triviaSpawnInfo.spawnPos().offset(0, botSpawnHeight, 0);
         ServerLevel level = ((IPlayer) player).ls$getServerLevel();
         int maxY = level.getMaxY();
@@ -228,13 +235,21 @@ public class NiceLifeTriviaManager {
         if (!triviaInProgress) return;
         ServerPlayer player = PlayerUtils.getPlayer(triviaSpawnInfo.uuid());
         if (player == null) return;
+        TriviaBot bot = spawnBot(player, triviaSpawnInfo, soundDelay, botSpawnHeight);
+        if (bot != null) bots.put(player.getUUID(), bot);
+        preparingForSpawn = false;
+    }
+
+    public static TriviaBot spawnBot(ServerPlayer player, TriviaSpawn triviaSpawnInfo, int soundDelay, int botSpawnHeight) {
         BlockPos spawnBotPos = triviaSpawnInfo.spawnPos().offset(0, botSpawnHeight, 0);
         TriviaBot bot = LevelUtils.spawnEntity(MobRegistry.TRIVIA_BOT, ((IPlayer) player).ls$getServerLevel(), spawnBotPos);
         if (bot != null) {
+            if (!(bot.triviaHandler instanceof NiceLifeTriviaHandler)) {
+                bot.triviaHandler = TriviaEncounter.NIGHTTIME.attachTo(bot);
+            }
             bot.sounds.delay = soundDelay;
             SessionTranscript.newTriviaBot(player);
             bot.serverData.setBoundPlayer(player);
-            bots.put(player.getUUID(), bot);
             DatapackIntegration.EVENT_TRIVIA_BOT_SPAWN.trigger(List.of(
                     new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()),
                     new DatapackIntegration.Events.MacroEntry("TriviaBot", bot.getStringUUID())
@@ -243,7 +258,7 @@ public class NiceLifeTriviaManager {
                 triviaHandler.spawnInfo = triviaSpawnInfo;
             }
         }
-        preparingForSpawn = false;
+        return bot;
     }
 
     public static void breakBlocksAround(ServerLevel level, BlockPos pos, int bedYPos) {

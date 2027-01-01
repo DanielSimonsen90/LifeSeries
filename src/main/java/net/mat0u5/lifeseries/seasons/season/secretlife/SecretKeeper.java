@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.seasons.season.secretlife;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLife;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.subin.SubInManager;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
@@ -18,6 +19,7 @@ import net.mat0u5.matlib.utils.other.ActionText;
 import net.mat0u5.matlib.utils.other.TextUtils;
 import net.mat0u5.matlib.utils.other.Time;
 import net.mat0u5.matlib.utils.player.PlayerReference;
+import net.mat0u5.matlib.utils.player.PermissionManager;
 import net.mat0u5.matlib.utils.world.ItemStackUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -54,6 +56,16 @@ public class SecretKeeper {
 
 	public static void rewardHealth(ServerPlayer player, int addHealth, TaskTypes taskType) {
 		if (server == null) return;
+        CustomSecretTasks custom = CustomSecretTasks.active();
+        if (custom != null) {
+            if (addHealth <= 0 || !player.isAlive()) return;
+            float missing = Math.max(0, player.getMaxHealth() - player.getHealth());
+            float applied = Math.min(addHealth, missing);
+            showHeartTitle(player, (int) Math.ceil(applied));
+            player.setHealth(player.getHealth() + applied);
+            spawnRewardItems(player, taskType, (int) ((addHealth - applied) / 2), custom.loot(), true);
+            return;
+        }
 		if (addHealth == 0) {
 			secretKeeperBeingUsed = false;
 			return;
@@ -77,7 +89,11 @@ public class SecretKeeper {
 	public static void rewardHealthAndItems(ServerPlayer player, int addHealth, TaskTypes taskType, int remainderToMax) {
 		SecretLife season = (SecretLife) currentSeason;
 		if (remainderToMax != 0) season.setPlayerHealth(player, SecretLife.MAX_HEALTH.get());
-		int itemsNum = (addHealth - remainderToMax)/2;
+        spawnRewardItems(player, taskType, (addHealth - remainderToMax) / 2, season.itemSpawner, false);
+    }
+
+    private static void spawnRewardItems(ServerPlayer player, TaskTypes taskType, int itemsNum,
+                                         ItemSpawner itemSpawner, boolean immediate) {
 		if (itemsNum == 0) {
 			secretKeeperBeingUsed = false;
 			return;
@@ -86,8 +102,8 @@ public class SecretKeeper {
 		for (int i = 0; i <= itemsNum; i++) {
 			if (i == 0) continue;
 			PlayerReference ref = PlayerReference.of(player);
-			TaskScheduler.scheduleTask(3*i, () -> {
-				ServerPlayer playerNew = ref.get();
+			Runnable spawnReward = () -> {
+				ServerPlayer playerNew = immediate ? player : ref.get();
 				if (playerNew != null) {
 					ModifiableSound.SECRETLIFE_ITEM_SPAWN.playFromWorld(server.overworld(), spawnPos.x(), spawnPos.y(), spawnPos.z(), SoundSource.PLAYERS, 1.0F, 1.0F);
 
@@ -110,13 +126,16 @@ public class SecretKeeper {
 						}
 					}
 					else {
-						ItemStack randomItem = season.itemSpawner.getRandomItem();
+						ItemStack randomItem = itemSpawner.getRandomItem();
 						ItemStackUtils.spawnItemForPlayer(server.overworld(), spawnPos, randomItem, playerNew);
 					}
 				}
-			});
+            };
+            if (immediate) spawnReward.run();
+            else TaskScheduler.scheduleTask(3 * i, spawnReward);
 		}
-		TaskScheduler.scheduleTask(3*itemsNum+20, () -> secretKeeperBeingUsed = false);
+        if (immediate) secretKeeperBeingUsed = false;
+        else TaskScheduler.scheduleTask(3 * itemsNum + 20, () -> secretKeeperBeingUsed = false);
 	}
 
 	public static boolean preventSecretKeeper(ServerPlayer player) {
@@ -161,6 +180,8 @@ public class SecretKeeper {
 	}
 
 	public static void clickSucceed(ServerPlayer player, boolean fromCommand) {
+        if (currentSeason instanceof CustomLife
+                && (CustomSecretTasks.active() == null || !currentSession.statusStarted())) return;
 		if (server == null) return;
 		if (!fromCommand) {
 			if (!hasSessionStarted(player)) return;
@@ -197,6 +218,20 @@ public class SecretKeeper {
 		UUID uuid = SubInManager.getOrSub(player);
 		submittedOrFailed.add(uuid);
 		secretKeeperBeingUsed = true;
+        if (CustomSecretTasks.active() != null) {
+            int amount = switch (type) {
+                case EASY -> EASY_SUCCESS.get();
+                case HARD -> HARD_SUCCESS.get();
+                case RED -> RED_SUCCESS.get();
+                default -> 0;
+            };
+            rewardHealth(player, amount, type);
+            if (currentSeason instanceof CustomLife custom) custom.rollSecretTaskTrial(player);
+            secretKeeperBeingUsed = false;
+            DatapackIntegration.EVENT_TASK_SUCCEED.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
+            chooseNewTaskForPlayerIfNecessary(player);
+            return;
+        }
 
 		Vec3 centerPos = OtherUtils.getCenter(itemSpawnerPos);
 		ModifiableSound.SECRETLIFE_TASK_SUCCEED.playFromWorld(server.overworld(), centerPos.x(), centerPos.y(), centerPos.z(), SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -228,6 +263,8 @@ public class SecretKeeper {
 	}
 
 	public static void clickReroll(ServerPlayer player, boolean fromCommand) {
+        if (currentSeason instanceof CustomLife
+                && (CustomSecretTasks.active() == null || !currentSession.statusStarted())) return;
 		if (!fromCommand) {
 			if (!hasSessionStarted(player)) return;
 			if (preventSecretKeeper(player)) return;
@@ -263,6 +300,11 @@ public class SecretKeeper {
 		SessionTranscript.rerollTask(player);
 		secretKeeperBeingUsed = true;
 		TaskTypes newType = TaskTypes.HARD;
+        if (CustomSecretTasks.active() != null) {
+            chooseTasks(List.of(player), ((IPlayer) player).ls$isOnLastLife(false) ? TaskTypes.RED : newType);
+            DatapackIntegration.EVENT_TASK_REROLL.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
+            return;
+        }
 		if (((IPlayer) player).ls$isOnLastLife(false)) {
 			chooseTasks(List.of(player), TaskTypes.RED);
 			return;
@@ -300,12 +342,13 @@ public class SecretKeeper {
 	}
 
 	public static void clickFail(ServerPlayer player, boolean fromCommand) {
+        if (currentSeason instanceof CustomLife
+                && (CustomSecretTasks.active() == null || !currentSession.statusStarted())) return;
 		if (server == null) return;
 		if (!fromCommand) {
 			if (!hasSessionStarted(player)) return;
 			if (preventSecretKeeper(player)) return;
 		}
-		SecretLife season = (SecretLife) currentSeason;
 		TaskTypes type = getPlayersTaskType(player);
 		if (!hasFinalTaskCheck(player, !fromCommand, type)) return;
 		if (!hasTaskBookCheck(player, !fromCommand)) return;
@@ -319,12 +362,27 @@ public class SecretKeeper {
 	}
 
 	public static void failTask(ServerPlayer player, TaskTypes type) {
-		SecretLife season = (SecretLife) currentSeason;
 		SessionTranscript.failTask(player);
 		removePlayersTaskBook(player);
 		UUID uuid = SubInManager.getOrSub(player);
 		submittedOrFailed.add(uuid);
 		secretKeeperBeingUsed = true;
+
+        if (CustomSecretTasks.active() != null) {
+            int amount = switch (type) {
+                case EASY -> EASY_FAIL.get();
+                case HARD -> HARD_FAIL.get();
+                case RED -> RED_FAIL.get();
+                default -> 0;
+            };
+            showHeartTitle(player, amount);
+            CustomSecretTasks.penalize(player, amount);
+            secretKeeperBeingUsed = false;
+            DatapackIntegration.EVENT_TASK_FAIL.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
+            if (player.isAlive()) chooseNewTaskForPlayerIfNecessary(player);
+            return;
+        }
+        SecretLife season = (SecretLife) currentSeason;
 
 		Vec3 centerPos = OtherUtils.getCenter(itemSpawnerPos);
 
@@ -387,6 +445,10 @@ public class SecretKeeper {
 	public static void chooseNewTaskForPlayerIfNecessary(ServerPlayer player) {
 		if (currentSession.statusFinished() || currentSession.isFinale()) return;
 		if (((IPlayer) player).ls$isOnLastLife(false) || CONSTANT_TASKS.get()) {
+            if (CustomSecretTasks.active() != null) {
+                chooseTasks(List.of(player), ((IPlayer) player).ls$isOnLastLife(false) ? TaskTypes.RED : TaskTypes.EASY);
+                return;
+            }
 			PlayerReference ref = PlayerReference.of(player);
 			TaskScheduler.scheduleTask(Time.seconds(6), () -> {
 				ServerPlayer playerNew = ref.get();
@@ -400,16 +462,17 @@ public class SecretKeeper {
 
 	public static void showHeartTitle(ServerPlayer player, int amount) {
 		if (amount == 0) return;
-		SecretLife season = (SecretLife) currentSeason;
-		if (amount > 0 && season.getPlayerHealth(player) >= SecretLife.MAX_HEALTH.get()) return;
-		int healthBefore = Mth.ceil(season.getPlayerHealth(player));
+        SecretLife preset = currentSeason instanceof SecretLife secret ? secret : null;
+        double health = preset == null ? player.getHealth() : preset.getPlayerHealth(player);
+        double cap = preset == null ? player.getMaxHealth() : SecretLife.MAX_HEALTH.get();
+        if (amount > 0 && health >= cap) return;
+        int healthBefore = Mth.ceil(health);
 		int finalAmount = amount;
 		if (healthBefore + amount <= 0) {
-			finalAmount = -healthBefore+1;
-			if (healthBefore == 1) finalAmount = 0;
+            finalAmount = preset == null ? -healthBefore : -healthBefore + 1;
 		}
-		if (healthBefore + amount > SecretLife.MAX_HEALTH.get()) {
-			if (amount > 0) finalAmount = (int) (SecretLife.MAX_HEALTH.get()-healthBefore);
+		if (healthBefore + amount > cap) {
+			if (amount > 0) finalAmount = (int) (cap - healthBefore);
 			else finalAmount = amount;
 		}
 		double finalHearts = Math.abs(finalAmount) / 2.0;
@@ -574,6 +637,9 @@ public class SecretKeeper {
 	}
 
 	public static void onBlockUse(ServerPlayer player, ServerLevel level, BlockHitResult hitResult) {
+        if (currentSeason instanceof CustomLife
+                && (server == null || level != server.overworld()
+                || searchingForLocations && !PermissionManager.isAdmin(player))) return;
 		BlockPos pos = hitResult.getBlockPos();
 		BlockState state = level.getBlockState(pos);
 		Block block = state.getBlock();

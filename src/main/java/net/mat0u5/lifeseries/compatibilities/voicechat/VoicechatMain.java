@@ -26,6 +26,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Listening;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.minecraft.server.level.ServerPlayer;
@@ -147,7 +148,7 @@ public class VoicechatMain implements VoicechatPlugin {
         }
     }
     private void roboticVoice(MicrophonePacketEvent event) {
-        if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+        if (!LifeSeries.isSeason(Seasons.WILD_LIFE) && !LifeSeries.isSeason(Seasons.CUSTOM_LIFE)) {
             return;
         }
         try {
@@ -168,7 +169,7 @@ public class VoicechatMain implements VoicechatPlugin {
     }
 
     private void listeningPower(MicrophonePacketEvent event) {
-        if (!LifeSeries.isSeason(Seasons.WILD_LIFE)) {
+        if (!SuperpowerEvents.runsInCurrentSeason()) {
             return;
         }
         if (Listening.listeningPlayers.isEmpty()) {

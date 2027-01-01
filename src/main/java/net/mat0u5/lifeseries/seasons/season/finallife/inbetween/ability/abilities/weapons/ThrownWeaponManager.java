@@ -2,7 +2,6 @@ package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abiliti
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
-import net.mat0u5.lifeseries.seasons.season.finallife.FinalLife;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Abilities;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
@@ -36,7 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static net.mat0u5.lifeseries.LifeSeries.currentSeason;
 
 //? if <= 1.20.3 {
 /*import net.minecraft.world.entity.MobType;
@@ -126,7 +124,7 @@ public class ThrownWeaponManager {
 	}
 
 	public static boolean areWeaponsActive() {
-		return !LifeSeries.modDisabled() && currentSeason instanceof FinalLife;
+		return !LifeSeries.modDisabled() && AbilityManager.usesAbilities();
 	}
 
 	private static boolean hasThrowAbility(ServerPlayer player, ItemStack stack) {
@@ -228,7 +226,7 @@ public class ThrownWeaponManager {
 	}
 
 	public static int getChargeTicks(ItemStack stack) {
-		if (!(currentSeason instanceof FinalLife)) return 0;
+		if (!AbilityManager.usesAbilities()) return 0;
 		double seconds = isAxe(stack) ? AXE_CHARGE_TIME.get() : SWORD_CHARGE_TIME.get();
 		return Math.max(0, (int) Math.round(seconds * 20));
 	}

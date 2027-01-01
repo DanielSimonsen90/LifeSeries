@@ -19,13 +19,9 @@ public final class TriviaQuestionPacks {
     private TriviaQuestionPacks() {}
 
     public static List<String> getAvailablePacks() {
-        return getAvailablePacks(WILDLIFE_FOLDER);
-    }
-
-    static List<String> getAvailablePacks(Path wildlifeFolder) {
         List<String> options = new ArrayList<>();
         options.add(DEFAULT);
-        validFolders(wildlifeFolder).stream()
+        validFolders().stream()
                 .map(path -> path.getFileName().toString())
                 .sorted(Comparator.naturalOrder())
                 .forEach(options::add);
@@ -34,19 +30,15 @@ public final class TriviaQuestionPacks {
 
     /** Returns null for an unknown or incomplete pack. Never resolves a user-supplied path. */
     public static Path getFolder(String pack) {
-        return getFolder(WILDLIFE_FOLDER, pack);
-    }
-
-    static Path getFolder(Path wildlifeFolder, String pack) {
-        if (DEFAULT.equals(pack)) return wildlifeFolder;
+        if (DEFAULT.equals(pack)) return WILDLIFE_FOLDER;
         if (pack == null) return null;
-        return validFolders(wildlifeFolder).stream()
+        return validFolders().stream()
                 .filter(path -> path.getFileName().toString().equals(pack))
                 .findFirst().orElse(null);
     }
 
-    private static List<Path> validFolders(Path wildlifeFolder) {
-        Path root = wildlifeFolder.resolve("questions");
+    private static List<Path> validFolders() {
+        Path root = TriviaFolders.PACKS;
         List<Path> result = new ArrayList<>();
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return result;
         File[] children = root.toFile().listFiles();

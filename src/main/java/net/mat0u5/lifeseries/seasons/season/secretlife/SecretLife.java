@@ -1,11 +1,11 @@
 package net.mat0u5.lifeseries.seasons.season.secretlife;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.SeasonConfig;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.seasons.season.Season;
 import net.mat0u5.lifeseries.seasons.season.Seasons;
-import net.mat0u5.lifeseries.seasons.session.SessionAction;
 import net.mat0u5.lifeseries.seasons.session.SessionStatus;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
 import net.mat0u5.lifeseries.seasons.subin.SubInManager;
@@ -17,7 +17,6 @@ import net.mat0u5.lifeseries.utils.world.ItemSpawner;
 import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.mat0u5.matlib.events.EventResult;
 import net.mat0u5.matlib.events.server.ServerEntityEvents;
-import net.mat0u5.matlib.utils.other.ActionText;
 import net.mat0u5.matlib.utils.other.TextUtils;
 import net.mat0u5.matlib.utils.other.Time;
 import net.mat0u5.matlib.utils.player.AttributeUtils;
@@ -68,18 +67,7 @@ public class SecretLife extends Season {
     public static final ConfigRef<Boolean> ONLY_LOSE_HEARTS_IN_SESSION = ConfigRef.of(() -> SecretLifeConfig.get().ONLY_LOSE_HEARTS_IN_SESSION);
 
     public ItemSpawner itemSpawner;
-    SessionAction taskWarningAction = new SessionAction.Invisible(Time.minutes(-5).add(Time.seconds(1)), "Task end 5 minute warning") {
-        @Override
-        public void trigger() {
-            PlayerUtils.broadcastMessage(ModifiableText.SECRETLIFE_TASK_WARNING_5MIN.get());
-        }
-    };
-    SessionAction taskWarningAction2 = new SessionAction.Invisible(Time.minutes(-30).add(Time.seconds(1)), "Task end 30 minute warning") {
-        @Override
-        public void trigger() {
-            PlayerUtils.broadcastMessage(ModifiableText.SECRETLIFE_TASK_WARNING_30MIN.get());
-        }
-    };
+    private final SecretTasks secretTasks = new SecretTasks();
 
     public static void registerSecretLifeEvents() {
         ServerEntityEvents.PRE_HEAL.register((entity, amount) -> {
@@ -139,7 +127,11 @@ public class SecretLife extends Season {
     }
 
     public void initializeItemSpawner() {
-        itemSpawner = new ItemSpawner();
+        itemSpawner = createTaskItemSpawner();
+    }
+
+    static ItemSpawner createTaskItemSpawner() {
+        ItemSpawner itemSpawner = new ItemSpawner();
         itemSpawner.addItem(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), 10);
         itemSpawner.addItem(new ItemStack(Items.ANCIENT_DEBRIS), 10);
         itemSpawner.addItem(new ItemStack(Items.EXPERIENCE_BOTTLE, 16), 10);
@@ -281,6 +273,7 @@ public class SecretLife extends Season {
         );
         itemSpawner.addItem(patat, 1);
         //?}
+        return itemSpawner;
     }
 
     @Override
@@ -307,7 +300,7 @@ public class SecretLife extends Season {
         UUID uuid = SubInManager.getOrSub(player);
         if (TaskManager.tasksChosen && !TaskManager.tasksChosenFor.contains(uuid)) {
             PlayerReference ref = PlayerReference.of(player);
-            TaskScheduler.scheduleTask(Time.seconds(5), () -> {
+            TaskScheduler.schedulePriorityTask(Time.seconds(5), () -> {
                 ServerPlayer playerNew = ref.get();
                 if (playerNew != null) TaskManager.chooseTasks(List.of(playerNew), null);
             });
@@ -329,17 +322,10 @@ public class SecretLife extends Season {
 
     @Override
     public boolean sessionStart() {
-        TaskManager.infectedPlayers.clear();
-        TaskScheduler.scheduleTask(200, () -> {
-            PlayerUtils.broadcastMessageToAdmins(ModifiableText.SECRETLIFE_SESSION_START_INFO.get(ActionText.hereTextOpenURL("https://mat0u5.github.io/LifeSeries-docs/seasons/secret-life.html#task-selection")));
-        });
+        secretTasks.prepareSession();
         if (SecretKeeper.checkSecretLifePositions()) {
             super.sessionStart();
-            SecretLifeCommands.playersGiven.clear();
-            TaskManager.tasksChosen = false;
-            TaskManager.tasksChosenFor.clear();
-            TaskManager.submittedOrFailed.clear();
-            TaskManager.taskGuesses.clear();
+            secretTasks.resetForSession();
             TaskScheduler.scheduleTask(1, this::heartsTranscript);
             return true;
         }
@@ -349,36 +335,14 @@ public class SecretLife extends Season {
     @Override
     public void addSessionActions() {
         super.addSessionActions();
-        currentSession.addSessionAction(new SessionAction(Time.minutes(TaskManager.ASSIGN_TASKS_MINUTE.get()), ModifiableText.SESSION_ACTION_TASKS.getString()) {
-            @Override
-            public void trigger() {
-                TaskManager.chooseTasks(livesManager.getAlivePlayers(), null);
-                TaskManager.tasksChosen = true;
-            }
-        });
-        currentSession.addSessionActionIfTime(taskWarningAction);
-        currentSession.addSessionActionIfTime(taskWarningAction2);
+        secretTasks.addSessionActions();
     }
 
 
     @Override
     public void sessionEnd() {
         super.sessionEnd();
-        List<String> playersWithTaskBooks = new ArrayList<>();
-        for (ServerPlayer player : livesManager.getNonRedPlayers()) {
-            UUID uuid = SubInManager.getOrSub(player);
-            if (((IPlayer) player).ls$isDead()) continue;
-            if (TaskManager.submittedOrFailed.contains(uuid)) continue;
-            if (TaskManager.infectedPlayers.contains(uuid)) continue;
-            if (TaskManager.CONSTANT_TASKS.get()) continue;
-            playersWithTaskBooks.add(player.getScoreboardName());
-        }
-        if (!playersWithTaskBooks.isEmpty()) {
-            boolean isOne = playersWithTaskBooks.size() == 1;
-            String playerNames = String.join(", ", playersWithTaskBooks);
-            PlayerUtils.broadcastMessageToAdmins(ModifiableText.SECRETLIFE_TASK_NOT_SUBMITTED.get(playerNames, (isOne?"has":"have")));
-        }
-        TaskManager.infectedPlayers.clear();
+        secretTasks.sessionEnd();
     }
 
     public void heartsTranscript() {
@@ -537,5 +501,11 @@ public class SecretLife extends Season {
     public boolean isAllowedToAttack(ServerPlayer attacker, ServerPlayer victim, boolean allowSelfDefense) {
         if (TaskManager.infectedPlayers.contains(SubInManager.getOrSub(attacker))) return true;
         return super.isAllowedToAttack(attacker, victim, allowSelfDefense);
+    }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES,
+                TwistIds.SECRET_TASKS);
     }
 }

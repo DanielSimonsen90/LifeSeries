@@ -1,5 +1,16 @@
 package net.mat0u5.lifeseries.seasons.season;
 
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.WildcardManager;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.Hunger;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.MobSwap;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaWildcard;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.snails.Snails;
+import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLife;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.InBetweenManager;
+import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.trivia.InBetweenTriviaManager;
+import net.mat0u5.lifeseries.seasons.twist.KillCredit;
 import com.mojang.datafixers.util.Pair;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.command.manager.CustomCommand;
@@ -233,6 +244,7 @@ public abstract class Season {
         checkIncorrectSpawn();
 
         checkAdvanceTime();
+        checkAdvanceWeather();
         if (overworld != null) {
             OtherUtils.setBooleanGameRule(overworld, GameRules.KEEP_INVENTORY, seasonConfig.KEEP_INVENTORY.get());
             OtherUtils.setBooleanGameRule(overworld, GameRules.SHOW_ADVANCEMENT_MESSAGES, seasonConfig.SHOW_ADVANCEMENTS.get());
@@ -389,7 +401,7 @@ public abstract class Season {
     public void createTeams() {
         Collection<PlayerTeam> allTeams = TeamUtils.getAllTeams();
         if (allTeams != null) {
-            if (!LifeSeries.isSeason(Seasons.WILD_LIFE) || CreakingPower.allCreatedEntities.isEmpty() || !SuperpowersWildcard.anyoneHasActivatedPower(Superpowers.CREAKING)) {
+            if (CreakingPower.allCreatedEntities.isEmpty() || !SuperpowersWildcard.anyoneHasActivatedPower(Superpowers.CREAKING)) {
                 for (PlayerTeam team : allTeams) {
                     if (team.getName().startsWith("creaking_")) {
                         TeamUtils.deleteTeam(team.getName());
@@ -536,8 +548,8 @@ public abstract class Season {
     }
 
     public boolean sessionStart() {
-        boogeymanManager.resetBoogeymen();
-        secretSociety.resetMembers();
+        boogeymanManager.resetForSession();
+        secretSociety.resetForSession();
         addSessionActions();
         livesManager.assignedLives = false;
         livesManager.assignedLivesFinished = false;
@@ -546,6 +558,7 @@ public abstract class Season {
 
     public void sessionChangeStatus(SessionStatus newStatus) {
         LifeSeries.currentSeason().checkAdvanceTime();
+        LifeSeries.currentSeason().checkAdvanceWeather();
     }
 
     private Time timer = Time.zero();
@@ -620,34 +633,42 @@ public abstract class Season {
         OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, advanceTime);
     }
 
+    public void checkAdvanceWeather() {
+        boolean advanceWeather = currentSession.statusStarted() || !ONLY_ADVANCE_TIME_IN_SESSION.get();
+        OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_WEATHER, advanceWeather);
+    }
+
+    protected static ServerPlayer creditedKiller(ServerPlayer victim, DamageSource source, boolean linkedDeath) {
+        ServerPlayer direct = source != null && source.getEntity() instanceof ServerPlayer player ? player : null;
+        return KillCredit.resolve(victim, direct,
+                () -> victim.getKillCredit() instanceof ServerPlayer player ? player : null, linkedDeath);
+    }
+
     public void onPlayerDeath(ServerPlayer player, DamageSource source) {
         boolean soulmateKill = source.is(DoubleLife.SOULMATE_DAMAGE);
         SessionTranscript.onPlayerDeath(player, source);
-        boolean killedByPlayer = false;
-        if (source.getEntity() instanceof ServerPlayer serverAttacker) {
-            if (player != source.getEntity() && !soulmateKill) {
-                onPlayerKilledByPlayer(player, serverAttacker);
-                killedByPlayer = true;
-            }
-        }
-        if (player.getKillCredit() != null && !killedByPlayer) {
-            if (player.getKillCredit() instanceof ServerPlayer serverAdversary) {
-                if (player != player.getKillCredit() && !soulmateKill) {
-                    onPlayerKilledByPlayer(player, serverAdversary);
-                    killedByPlayer = true;
-                }
-            }
-        }
+        ServerPlayer killer = creditedKiller(player, source, soulmateKill);
+        boolean killedByPlayer = killer != null;
+        boolean boogeymanKill = killedByPlayer && boogeymanManager.isBoogeymanThatCanBeCured(killer, player);
+        if (killedByPlayer) onPlayerKilledByPlayer(player, killer);
         if (!killedByPlayer) {
             onPlayerDiedNaturally(player, source);
         }
         DatapackIntegration.EVENT_PLAYER_DEATH.trigger(new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()));
         if (!DatapackIntegration.EVENT_PLAYER_DEATH.isCanceled() && livesManager.canChangeLives(player) && ((IPlayer) player).ls$hasAssignedLives()) {
             if (killedByPlayer || !livesManager.LIVES_LOSE_KILLS_ONLY.get()) {
-                ((IPlayer) player).ls$removeLife();
+                ((IPlayer) player).ls$addLives(boogeymanKill ? boogeymanDeathLifeDelta() : deathLifeDelta());
             }
         }
     }
+
+    protected int deathLifeDelta() { return -1; }
+
+    protected int killLifeDelta() { return 1; }
+
+    protected int boogeymanDeathLifeDelta() { return deathLifeDelta(); }
+
+    protected int boogeymanKillLifeDelta() { return 0; }
 
     public EventResult onPlayerPreDeath(ServerPlayer player, DamageSource source) {
         return EventResult.PASS;
@@ -711,8 +732,18 @@ public abstract class Season {
         killer.awardKillScore(victim, killer.damageSources().playerAttack(killer));
         //?}
 
-        if (livesManager.LIVES_LOSE_KILLS_ONLY.get() && livesManager.canChangeLives(victim)) {
-            ((IPlayer) victim).ls$removeLife();
+        if (isBoogeyCure && boogeymanKillLifeDelta() != 0 && !DatapackIntegration.EVENT_CLAIM_KILL.isCanceled()
+                && canGainLifeFromKill(killer, victim)) {
+            ((IPlayer) killer).ls$addLives(boogeymanKillLifeDelta());
+        }
+
+        if (livesManager.canChangeLives(victim)) {
+            if (livesManager.LIVES_LOSE_KILLS_ONLY.get()) {
+                ((IPlayer) victim).ls$addLives(isBoogeyCure ? boogeymanDeathLifeDelta() : deathLifeDelta());
+            } else if (isBoogeyCure && boogeymanDeathLifeDelta() != deathLifeDelta()
+                    && !DatapackIntegration.EVENT_PLAYER_DEATH.isCanceled()) {
+                ((IPlayer) victim).ls$addLives(boogeymanDeathLifeDelta() - deathLifeDelta());
+            }
         }
     }
 
@@ -726,9 +757,9 @@ public abstract class Season {
             Integer canGainLife = livesManager.getTeamGainLives(team.getName());
             Integer victimLives = ((IPlayer)victim).ls$getLives();
             if (canGainLife != null && victimLives != null) {
-                if (victimLives + 1 >= canGainLife) { // +1 because the victim already lost a life
+                if ((long) victimLives + killLifeDelta() >= canGainLife) { // The victim score already reflects the death.
                     broadcastLifeGain(killer, victim);
-                    ((IPlayer) killer).ls$addLife();
+                    ((IPlayer) killer).ls$addLives(killLifeDelta());
                 }
             }
         }
@@ -740,7 +771,7 @@ public abstract class Season {
             Integer canGainLife = livesManager.getTeamGainLives(team.getName());
             if (canGainLife != null && ((IPlayer) victim).ls$isOnAtLeastLives(canGainLife, false)) {
                 broadcastLifeGain(killer, victim);
-                ((IPlayer) killer).ls$addLife();
+                ((IPlayer) killer).ls$addLives(killLifeDelta());
             }
         }
     }
@@ -801,8 +832,14 @@ public abstract class Season {
         SessionTranscript.onPlayerKilledByPlayer(victim, killer);
 
         DatapackIntegration.EVENT_PLAYER_PVP_KILLED.trigger(eventMacros);
-        if (!DatapackIntegration.EVENT_PLAYER_PVP_KILLED.isCanceled() && !isBoogeyCure && isAllowedToAttack && canGainLifeFromKill(killer, victim)) {
-            tryKillLifeGain(killer, victim);
+        if (!DatapackIntegration.EVENT_PLAYER_PVP_KILLED.isCanceled()) {
+            if (isBoogeyCure) {
+                if (boogeymanKillLifeDelta() != 0 && canGainLifeFromKill(killer, victim)) {
+                    ((IPlayer) killer).ls$addLives(boogeymanKillLifeDelta());
+                }
+            } else if (isAllowedToAttack && canGainLifeFromKill(killer, victim)) {
+                tryKillLifeGain(killer, victim);
+            }
         }
     }
 
@@ -869,11 +906,15 @@ public abstract class Season {
         OtherUtils.executeCommand("recipe give @a lifeseries:magma_cream_recipe");
     }
 
+    public boolean requiresClient() {
+        return getSeason().requiresClient();
+    }
+
     public void onPlayerJoin(ServerPlayer player) {
         PlayerUtils.resetAttributesOnPlayerJoin(player);
         reloadPlayerTeam(player);
         UUID uuid = player.getUUID();
-        TaskScheduler.scheduleTask(2, () -> PlayerUtils.applyResourcepacks(uuid));
+        TaskScheduler.schedulePriorityTask(2, () -> PlayerUtils.applyResourcepacks(uuid));
         if (!((IPlayer) player).ls$hasAssignedLives()) {
             assignDefaultLives(player);
         }
@@ -882,7 +923,7 @@ public abstract class Season {
         }
 
         PlayerReference ref = PlayerReference.of(player);
-        TaskScheduler.scheduleTask(1, () -> {
+        TaskScheduler.schedulePriorityTask(1, () -> {
             if (SubInManager.isBeingSubstituted(uuid)) {
                 SubInManager.removeSubIn(ref.get());
             }
@@ -993,5 +1034,84 @@ public abstract class Season {
     public boolean shouldHideEquipment(ServerPlayer player, EquipmentSlot slot, ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         return DISABLE_HELMET_RENDERING.get() && slot == EquipmentSlot.HEAD && OtherUtils.isHelmet(stack);
+    }
+
+    /** The twists this preset runs. */
+    protected Set<String> twists() {
+        return Set.of();
+    }
+
+    public boolean hasTwist(String id) {
+        return switch (id) {
+            case TwistIds.BOOGEYMAN -> boogeymanManager.BOOGEYMAN_ENABLED.get();
+            case TwistIds.SECRET_SOCIETY -> secretSociety.SOCIETY_ENABLED.get();
+            default -> twists().contains(id);
+        };
+    }
+
+    public boolean hasWildcards() {
+        return TwistIds.WILDCARDS
+                .stream()
+                .anyMatch(this::hasTwist);
+    }
+
+    public boolean hasScheduledTrivia() { return false; }
+
+    public boolean hasNighttimeTrivia() { return false; }
+
+    /** Whether votes are started by an admin, instead of following nighttime trivia. */
+    public boolean supportsManualVotes() { return false; }
+
+    /** Null while nothing runs the soulmate bond. */
+    public SoulmateControl soulmates() { return null; }
+
+    /** Null while nothing runs the voting. */
+    public VoteListControl voteLists() { return null; }
+
+    public void spawnSnail(ServerPlayer player) { Snails.spawnSnailFor(player); }
+
+    /** Spawns the snail that takes over from a teleporting one, which the caller has not yet despawned. */
+    public void replaceSnail(ServerPlayer player, Snail previous, BlockPos pos) {
+        previous.serverData.despawn();
+        Snails.spawnSnailFor(player, pos);
+    }
+
+    public void despawnSnails(ServerPlayer player) {
+        var snails = Snails.snails.remove(player.getUUID());
+        if (snails == null) return;
+
+        snails
+                .stream()
+                .filter(Objects::nonNull)
+                .forEach(snail -> snail.serverData.despawn());
+    }
+
+    /** False when Hunger is not running. */
+    public boolean randomizeFood() {
+        if (!(WildcardManager.activeWildcards.get(Wildcards.HUNGER) instanceof Hunger hunger)) return false;
+
+        hunger.newFoodRules();
+        return true;
+    }
+
+    /** False when Mob Swap is not running. */
+    public boolean swapMobs() {
+        if (!(WildcardManager.activeWildcards.get(Wildcards.MOB_SWAP) instanceof MobSwap mobSwap)) return false;
+
+        mobSwap.mobSwap();
+        return true;
+    }
+
+    public void spawnTriviaBot(ServerPlayer player) { TriviaWildcard.spawnBotFor(player); }
+
+    public void chooseWildcard(Wildcards wildcard) { WildcardManager.chosenWildcard(wildcard); }
+
+    public void sleepThroughNight() { NiceLife.skipNight(); }
+
+    public void cancelVisitTrivia(ServerPlayer player) {
+        var instance = InBetweenManager.getInstance(player);
+        if (instance == null) throw new IllegalStateException(player.getScoreboardName() + " has no open visit");
+
+        InBetweenTriviaManager.cancel(instance);
     }
 }

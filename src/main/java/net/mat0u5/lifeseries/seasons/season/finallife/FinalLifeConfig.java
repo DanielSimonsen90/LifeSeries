@@ -220,6 +220,11 @@ public class FinalLifeConfig extends SeasonConfig {
 			.description("Controls how many dark red abilities each player should end up with. Any further deaths give random abilities.")
 			.setNew(true)
 			.group("season.abilities");
+	public final ConfigurableValue<Boolean> ABILITY_INDIVIDUAL_CHARGE_COOLDOWNS = ConfigurableValue.register(this, "ability_individual_charge_cooldowns", false)
+			.name("Individual Charge Cooldowns")
+			.description("Controls how abilities with multiple charges recharge. Enabled: every used charge has its own cooldown. Disabled: all charges share one cooldown and refill together.")
+			.setNew(true)
+			.group("season.abilities");
 	public final ConfigurableValue<Boolean> ABILITY_AIR_JUMP_ENABLED = ConfigurableValue.register(this, "ability_air_jump_enabled", true)
 			.name("Air Jump Enabled")
 			.description("Controls whether this ability is enabled.")
@@ -241,6 +246,13 @@ public class FinalLifeConfig extends SeasonConfig {
 			.name("Recharge Ticks")
 			.description("How many ticks the ability takes to recharge.")
 			.setNew(true)
+			.group("season.abilities.airjump");
+	public final ConfigurableValue<Integer> ABILITY_AIR_JUMP_HEIGHT = ConfigurableValue.register(this, "ability_air_jump_height", 1)
+			.bounded(1, 10)
+			.name("Jump Height")
+			.description("How many blocks higher the air jump takes you.")
+			.setNew(true)
+			.serverShared()
 			.group("season.abilities.airjump");
 	public final ConfigurableValue<Boolean> ABILITY_BLAST_RESISTANCE_ENABLED = ConfigurableValue.register(this, "ability_blast_resistance_enabled", true)
 			.name("Blast Resistance Enabled")

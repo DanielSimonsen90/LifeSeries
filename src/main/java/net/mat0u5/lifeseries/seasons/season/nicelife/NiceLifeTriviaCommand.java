@@ -19,12 +19,12 @@ public class NiceLifeTriviaCommand extends CustomCommand {
 
     @Override
     public boolean isAllowed() {
-        return LifeSeries.isSeason(Seasons.NICE_LIFE);
+        return LifeSeries.currentSeason.hasNighttimeTrivia();
     }
 
     @Override
     public Component getBannedText() {
-        return Component.nullToEmpty("This command is only available in Nice Life.");
+        return Component.nullToEmpty("This command requires nighttime trivia.");
     }
 
     public List<String> getAdminCommands() {

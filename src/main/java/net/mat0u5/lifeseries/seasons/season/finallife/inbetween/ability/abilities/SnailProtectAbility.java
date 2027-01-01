@@ -1,7 +1,10 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities;
 
+import com.google.gson.JsonObject;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
+import net.mat0u5.lifeseries.entity.snail.Snail;
 import net.mat0u5.lifeseries.entity.snail.SnailProtectEntity;
+import net.mat0u5.lifeseries.entity.snail.server.SnailDamageSource;
 import net.mat0u5.lifeseries.entity.snail.server.SnailServerData;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
 import net.mat0u5.lifeseries.seasons.season.finallife.FinalLifeConfig;
@@ -10,8 +13,11 @@ import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.Ability;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.AbilityManager;
 import net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities.weapons.ThrownWeaponManager;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
+import net.mat0u5.lifeseries.utils.world.AnimationUtils;
 import net.mat0u5.matlib.config.entry.ConfigRef;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -36,6 +42,16 @@ public class SnailProtectAbility extends Ability {
 	}
 
 	@Override
+	public void saveCooldown(JsonObject json) {
+		if (healTicks > 0) json.addProperty("cooldown_ticks", healTicks);
+	}
+
+	@Override
+	public void loadCooldown(JsonObject json) {
+		if (json.has("cooldown_ticks")) healTicks = json.get("cooldown_ticks").getAsInt();
+	}
+
+	@Override
 	public void tick() {
 		super.tick();
 		ServerPlayer player = getPlayer();
@@ -50,6 +66,7 @@ public class SnailProtectAbility extends Ability {
 		if (snailEntity.isDeadOrDying()) {
 			snailEntity = null;
 			healTicks = HEAL_SECONDS.get() * 20;
+			AbilityManager.saveCooldowns(this);
 		}
 		else if (snailEntity.isTrackingBed()) {
 			if (snailEntity.canBePickedUp(player)) pickUpSnail(player);
@@ -118,12 +135,25 @@ public class SnailProtectAbility extends Ability {
 		ServerPlayer player = getPlayer();
 		if (player == null || healTicks > 0 || amount <= 0) return false;
 		if (snailEntity != null) return false; // Snail already sent out, can't block again now
-		if (!(source.getEntity() instanceof ServerPlayer attacker)) return false;
+		if (source instanceof SnailDamageSource snailSource && snailSource.getSnail().isFromTrivia()) return blockTriviaSnail(player, snailSource.getSnail());
+		if (!(source.getEntity() instanceof LivingEntity attacker) || attacker instanceof Snail) return false;
 		if (attacker == player || source.is(DamageTypes.THORNS)) return false;
 		if (!player.isAlive() || player.getAbilities().invulnerable || ThrownWeaponManager.isBlockedByShield(player, source, amount)) return false;
 
 		snailEntity = new SnailProtectEntity(player, attacker);
 		player.level().addFreshEntity(snailEntity);
+		playSound(player, ModifiableSound.FINALLIFE_SNAIL_PROTECT_BLOCK, 1, 0.8F + player.getRandom().nextFloat() * 0.4F);
+		return true;
+	}
+
+	// The trivia snail leaves, as it would otherwise hit again on the next tick
+	private boolean blockTriviaSnail(ServerPlayer player, Snail triviaSnail) {
+		if (!player.isAlive() || player.getAbilities().invulnerable) return false;
+
+		AnimationUtils.spawnTeleportParticles((ServerLevel) triviaSnail.level(), triviaSnail.position());
+		triviaSnail.serverData.despawn();
+		healTicks = HEAL_SECONDS.get() * 20;
+		AbilityManager.saveCooldowns(this);
 		playSound(player, ModifiableSound.FINALLIFE_SNAIL_PROTECT_BLOCK, 1, 0.8F + player.getRandom().nextFloat() * 0.4F);
 		return true;
 	}

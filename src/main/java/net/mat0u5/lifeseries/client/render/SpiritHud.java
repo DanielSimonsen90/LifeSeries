@@ -2,7 +2,7 @@ package net.mat0u5.lifeseries.client.render;
 
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.LifeSeriesClient;
-import net.mat0u5.lifeseries.seasons.season.Seasons;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -44,7 +44,7 @@ public final class SpiritHud {
     }
 
     public static int render(Minecraft client, GuiGraphicsExtractor context, int y) {
-        if (client.player == null || !LifeSeries.isSeason(Seasons.WILD_LIFE)) return 0;
+        if (client.player == null || !SuperpowerEvents.runsInCurrentSeason()) return 0;
         // The server explicitly clears this state when the power is removed; do not expire it while paused.
         String[] parts = LifeSeriesClient.SPIRIT_HUD_STATE.split("\\|", -1);
         if (parts.length != 3) return 0;

@@ -1,5 +1,7 @@
 package net.mat0u5.lifeseries.entity.triviabot.server.trivia;
 
+import net.mat0u5.lifeseries.seasons.season.nicelife.NiceLifeConfig;
+import net.mat0u5.lifeseries.utils.enums.TriviaGuiType;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableText;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
@@ -80,6 +82,11 @@ public class NiceLifeTriviaHandler extends TriviaHandler {
     public NiceLifeTriviaHandler(TriviaBot bot) {
         super(bot);
     }
+    @Override
+    protected TriviaGuiType guiType() {
+        return NiceLifeConfig.get().TRIVIA_GUI_TYPE.get();
+    }
+
     public Tuple<Integer, TriviaQuestion> generateTrivia(ServerPlayer boundPlayer) {
         return NiceLifeTriviaManager.getTriviaQuestion(boundPlayer);
     }
@@ -413,6 +420,7 @@ public class NiceLifeTriviaHandler extends TriviaHandler {
         });
     }
     public boolean startVoting() {
+        if (!NiceLifeTriviaManager.triviaInProgress) return false;
         ServerPlayer boundPlayer = bot.serverData.getBoundPlayer();
         if (boundPlayer == null) return false;
         NiceLifeVotingManager.VoteType voteType = NiceLifeVotingManager.voteType;

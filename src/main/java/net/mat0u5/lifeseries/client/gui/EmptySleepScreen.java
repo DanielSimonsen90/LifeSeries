@@ -1,7 +1,9 @@
 package net.mat0u5.lifeseries.client.gui;
 
+import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.LifeSeriesClient;
 import net.mat0u5.lifeseries.client.utils.ClientUtils;
+import net.mat0u5.lifeseries.seasons.season.Seasons;
 import net.mat0u5.matlib.client.utils.TextColors;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -111,17 +113,22 @@ public class EmptySleepScreen extends Screen {
                 mouseY <= buttonY + buttonHeight;
     }
 
+    /** The controls run Nice Life commands, which other seasons refuse. */
+    private static boolean showsAdminControls() {
+        return LifeSeriesClient.isAdmin && LifeSeries.isSeason(Seasons.NICE_LIFE);
+    }
+
     private void updateCommandButtons() {
         //? if <= 26.3 {
         /*skipNightButton.visible = adminControlsOpen;
         wakeUpButton.visible = adminControlsOpen;
         wakeUpEveryoneButton.visible = adminControlsOpen;
-        toggleButton.visible = LifeSeriesClient.isAdmin;
+        toggleButton.visible = showsAdminControls();
         *///?} else {
         skipNightButton.setVisible(adminControlsOpen);
         wakeUpButton.setVisible(adminControlsOpen);
         wakeUpEveryoneButton.setVisible(adminControlsOpen);
-        toggleButton.setVisible(LifeSeriesClient.isAdmin);
+        toggleButton.setVisible(showsAdminControls());
         //?}
     }
 
@@ -140,7 +147,7 @@ public class EmptySleepScreen extends Screen {
         int mouseY = context.mouseY();
         float tickDelta = context.partialTicks();
         //?}
-        if (LifeSeriesClient.isAdmin) {
+        if (showsAdminControls()) {
             boolean shouldShow = adminControlsOpen || isMouseNearButton(mouseX, mouseY);
 
             if (shouldShow) {
@@ -155,7 +162,7 @@ public class EmptySleepScreen extends Screen {
         super.extractRenderState(context);
         updateCommandButtons();
 
-        if (LifeSeriesClient.isAdmin && buttonSlideOffset < 0.3f && !adminControlsOpen) {
+        if (showsAdminControls() && buttonSlideOffset < 0.3f && !adminControlsOpen) {
             int sliverX = this.width - SLIVER_WIDTH + 3;
             int sliverY = padding + buttonHeight / 2 - 4;
             context.text(this.font, "<", sliverX, sliverY, TextColors.WHITE);

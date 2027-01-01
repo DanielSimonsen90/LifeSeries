@@ -191,7 +191,7 @@ public class FinalLifeBoogeymanManager {
 			player.setGameMode(GameType.SPECTATOR);
 			PlayerUtils.updatePlayerLists();
 		}
-		TaskScheduler.scheduleTask(1, () -> checkBoogeymanStatus(ref.get(), false));
+		TaskScheduler.schedulePriorityTask(1, () -> checkBoogeymanStatus(ref.get(), false));
 	}
 
 	public void onPlayerDisconnect(ServerPlayer player) {

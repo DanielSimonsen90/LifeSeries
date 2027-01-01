@@ -2,6 +2,7 @@ package net.mat0u5.lifeseries.client.network;
 
 import com.google.auto.service.AutoService;
 import io.netty.buffer.Unpooled;
+import net.mat0u5.lifeseries.client.gui.customlife.CustomLifeScreen;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.client.features.abilities.AbilitiesClient;
 import net.mat0u5.lifeseries.client.features.abilities.AbilityChargesClient;
@@ -108,6 +109,9 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
     public void initializeSimplePacketReceivers() {
         //Long payload
         SimplePackets.CURSE_SLIDING.setClientReceive(payload -> LifeSeriesClient.CURSE_SLIDING = payload.number());
+
+        SimplePackets.CUSTOM_LIFE_EDITOR_STATE.setClientReceive(payload -> CustomLifeScreen.receiveState(payload.value()));
+        SimplePackets.CUSTOM_LIFE_EDITOR_REVIEW.setClientReceive(payload -> CustomLifeScreen.receiveReview(payload.value()));
 
         SimplePackets.DUNGEON_PHASE.setClientReceive(payload -> {
             LifeSeriesClient.dungeonPhase = payload.value();
@@ -342,6 +346,7 @@ public class LifeSeriesNetworkHandlerClient implements RegistrableClient {
         SimplePackets.FIX_SIZECHANGING_BUGS.setClientReceive(payload -> LifeSeriesClient.FIX_SIZECHANGING_BUGS = payload.value());
         SimplePackets.ANIMAL_DISGUISE_ARMOR.setClientReceive(payload -> Morph.showArmor = payload.value());
         SimplePackets.ANIMAL_DISGUISE_HANDS.setClientReceive(payload -> Morph.showHandItems = payload.value());
+        SimplePackets.CUSTOM_LIFE_WINTER.setClientReceive(payload -> LifeSeriesClient.customLifeWinter = payload.value());
         SimplePackets.NICELIFE_DISABLE_SNOW.setClientReceive(payload -> LifeSeriesClient.NICELIFE_DISABLE_SNOW = payload.value());
         SimplePackets.SERVER_MINIMAL_ARMOR.setClientReceive(payload -> {
             boolean newValue = payload.value();

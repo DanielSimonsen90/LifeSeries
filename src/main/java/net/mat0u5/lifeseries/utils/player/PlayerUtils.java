@@ -63,7 +63,7 @@ public class PlayerUtils extends net.mat0u5.matlib.utils.player.PlayerUtils {
             return;
         }
         if (LifeSeries.isSeason(Seasons.SECRET_LIFE)) return;
-        if (LifeSeries.isSeason(Seasons.FINAL_LIFE)) {
+        if (AbilityManager.usesAbilities()) {
             AbilityManager.resetPlayerMaxHealth(player);
             return;
         }
@@ -82,6 +82,15 @@ public class PlayerUtils extends net.mat0u5.matlib.utils.player.PlayerUtils {
         List<ServerPlayer> result = getAllPlayers();
         result.removeIf(WatcherManager::isWatcher);
         return result;
+    }
+
+    /** Whether anyone but this player is around to be targeted: living, not watching and not a fake player. */
+    public static boolean hasOtherLivingPlayer(ServerPlayer player) {
+        return getAllFunctioningPlayers()
+                .stream()
+                .anyMatch(other -> !other.getUUID().equals(player.getUUID())
+                        && !isFakePlayer(other)
+                        && ((IPlayer) other).ls$isAlive());
     }
 
     public static void applyResourcepacks() {

@@ -16,6 +16,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcard;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.Wildcards;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.SizeShifting;
 import net.mat0u5.lifeseries.seasons.session.SessionTranscript;
+import net.mat0u5.lifeseries.seasons.twist.TriviaSchedule;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
 import net.mat0u5.lifeseries.utils.world.DatapackIntegration;
@@ -31,6 +32,9 @@ import net.minecraft.world.entity.Entity;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import org.jetbrains.annotations.Nullable;
+import java.nio.file.Files;
+import net.mat0u5.lifeseries.utils.enums.TriviaQuestionSource;
 import java.util.*;
 
 import static net.mat0u5.lifeseries.LifeSeries.currentSession;
@@ -120,42 +124,24 @@ public class TriviaWildcard extends Wildcard {
         int sessionStart = activatedAt.getTicks();
         int sessionLengthTicks = currentSession.isInfiniteSession() ? infiniteSessionFakeTime.getTicks() : currentSession.getSessionLength().getTicks();
         int sessionEnd = sessionLengthTicks - 6000; // Don't spawn bots 5 minutes before the end
-        int availableTime = sessionEnd - sessionStart;
 
         List<ServerPlayer> players = livesManager.getAlivePlayers();
         if (players.isEmpty()) return;
         if (isBuffed()) Collections.shuffle(players);
 
-        int numPlayers = players.size();
-        int desiredTotalSpawns = numPlayers * getBotsPerPlayer();
-
-        if (desiredTotalSpawns == 0) return;
-
-        int interval = availableTime / desiredTotalSpawns;
-        if (numPlayers * interval < MIN_BOT_DELAY) {
-            interval = MIN_BOT_DELAY / numPlayers;
-        }
-
-        int maxSpawns = Math.min(desiredTotalSpawns, availableTime / interval);
+        if (getBotsPerPlayer() <= 0) return;
 
         for (ServerPlayer player : players) {
-            UUID uuid = player.getUUID();
-            if (!playerSpawnQueue.containsKey(uuid)) {
-                playerSpawnQueue.put(uuid, new LinkedList<>());
-                globalScheduleInitialized = false;
-            }
+            if (!playerSpawnQueue.containsKey(player.getUUID())) globalScheduleInitialized = false;
         }
 
         if (!globalScheduleInitialized) {
+            var window = new TriviaSchedule.Window(sessionStart, sessionEnd, MIN_BOT_DELAY);
+            var ids = players.stream()
+                    .map(ServerPlayer::getUUID)
+                    .toList();
             playerSpawnQueue.values().forEach(Collection::clear);
-            for (int i = 0; i < maxSpawns; i++) {
-                int spawnTime = sessionStart + 100 + i * interval;
-                ServerPlayer assignedPlayer = players.get(i % numPlayers);
-                UUID uuid = assignedPlayer.getUUID();
-                if (spawnTime > currentTick) {
-                    playerSpawnQueue.get(uuid).offer(spawnTime);
-                }
-            }
+            playerSpawnQueue.putAll(TriviaSchedule.plan(ids, getBotsPerPlayer(), window, currentTick));
             globalScheduleInitialized = true;
         }
 
@@ -242,14 +228,22 @@ public class TriviaWildcard extends Wildcard {
     }
     public static TriviaBot spawnBotFor(ServerPlayer player, BlockPos pos) {
         resetPlayerOnBotSpawn(player);
+        TriviaBot bot = createBot(player, pos);
+        if (bot != null) {
+            bots.put(player.getUUID(), bot);
+            ModifiableSound.WILDLIFE_TRIVIA_BOT_SPAWN.play(player, 0.5f, 1);
+            SimplePackets.FAKE_THUNDER.sendToClient(7, player);
+        }
+        return bot;
+    }
+
+    /** Spawns a bot bound to the player. The caller tracks it and announces it. */
+    public static TriviaBot createBot(ServerPlayer player, BlockPos pos) {
         ServerLevel level = ((IPlayer) player).ls$getServerLevel();
         TriviaBot bot = LevelUtils.spawnEntity(MobRegistry.TRIVIA_BOT, level, pos);
         if (bot != null) {
             SessionTranscript.newTriviaBot(player);
             bot.serverData.setBoundPlayer(player);
-            bots.put(player.getUUID(), bot);
-            ModifiableSound.WILDLIFE_TRIVIA_BOT_SPAWN.play(player, 0.5f, 1);
-            SimplePackets.FAKE_THUNDER.sendToClient(7, player);
             DatapackIntegration.EVENT_TRIVIA_BOT_SPAWN.trigger(List.of(
                     new DatapackIntegration.Events.MacroEntry("Player", player.getScoreboardName()),
                     new DatapackIntegration.Events.MacroEntry("TriviaBot", bot.getStringUUID())
@@ -417,19 +411,42 @@ public class TriviaWildcard extends Wildcard {
         getUsedHardQuestions().save(List.of());
     }
 
+    private static TriviaQuestion pickQuestion(TriviaQuestionManager pack, String fileName, StringListConfig usedQuestions, String playerName) throws IOException {
+        TriviaQuestionManager playerQuestions = findPlayerQuestions(playerName, fileName);
+        TriviaQuestionManager source = playerQuestions == null ? pack : playerQuestions;
+        return source.getRandomQuestion(usedQuestions, rnd, playerName);
+    }
+
+    /** Null when the session targets the pack, or the player has no questions of their own for this difficulty. */
+    @Nullable
+    private static TriviaQuestionManager findPlayerQuestions(String playerName, String fileName) {
+        if (WildLifeConfig.get().WILDCARD_TRIVIA_QUESTION_SOURCE.get() != TriviaQuestionSource.PLAYERS) return null;
+        Path folder = TriviaFolders.findPlayerFolder(playerName);
+        if (folder == null || !Files.isRegularFile(folder.resolve(fileName))) return null;
+
+        TriviaQuestionManager questions = new TriviaQuestionManager(folder.toString(), fileName, false);
+        try {
+            List<TriviaQuestion> loaded = questions.getTriviaQuestions();
+            return loaded == null || loaded.isEmpty() ? null : questions;
+        } catch (Exception e) {
+            LifeSeries.LOGGER.error("Failed to read trivia questions from {}", folder.resolve(fileName), e);
+            return null;
+        }
+    }
+
     public static TriviaQuestion getEasyQuestion(String playerName) throws IOException {
         refreshQuestionPack();
-        return easyTrivia.getRandomQuestion(getUsedEasyQuestions(), rnd, playerName);
+        return pickQuestion(easyTrivia, "easy-trivia.json", getUsedEasyQuestions(), playerName);
     }
 
     public static TriviaQuestion getNormalQuestion(String playerName) throws IOException {
         refreshQuestionPack();
-        return normalTrivia.getRandomQuestion(getUsedNormalQuestions(), rnd, playerName);
+        return pickQuestion(normalTrivia, "normal-trivia.json", getUsedNormalQuestions(), playerName);
     }
 
     public static TriviaQuestion getHardQuestion(String playerName) throws IOException {
         refreshQuestionPack();
-        return hardTrivia.getRandomQuestion(getUsedHardQuestions(), rnd, playerName);
+        return pickQuestion(hardTrivia, "hard-trivia.json", getUsedHardQuestions(), playerName);
     }
 
     public static int getBotsPerPlayer() {

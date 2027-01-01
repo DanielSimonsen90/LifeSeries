@@ -1,5 +1,6 @@
 package net.mat0u5.lifeseries.seasons.season.finallife.inbetween.ability.abilities;
 
+import com.google.gson.JsonObject;
 import net.mat0u5.lifeseries.config.modifiable.ModifiableSound;
 import net.mat0u5.lifeseries.mixin.AbstractArrowAccessor;
 import net.mat0u5.lifeseries.mixin.ThrownTridentAccessor;
@@ -83,6 +84,18 @@ public class TridentAbility extends Ability {
 		return false;
 	}
 
+	// A spin that is still running counts as spent
+	@Override
+	public void saveCooldown(JsonObject json) {
+		int remaining = spinTicks > 0 ? COOLDOWN.get() : cooldown;
+		if (remaining > 0) json.addProperty("cooldown_ticks", remaining);
+	}
+
+	@Override
+	public void loadCooldown(JsonObject json) {
+		if (json.has("cooldown_ticks")) cooldown = json.get("cooldown_ticks").getAsInt();
+	}
+
 	@Override
 	public void onStart() {
 		super.onStart();
@@ -101,6 +114,8 @@ public class TridentAbility extends Ability {
 		ServerPlayer player = getPlayer();
 
 		releaseTrident();
+
+		if (spinTicks > 0 && AbilityManager.persistsCooldowns()) cooldown = COOLDOWN.get();
 
 		if (spinTicks > 0 && player != null) {
 			// Was currently spinning
@@ -249,6 +264,7 @@ public class TridentAbility extends Ability {
 			return;
 		}
 		spinTicks = SPIN_TICKS;
+		AbilityManager.saveCooldowns(this);
 		playSound(player, ModifiableSound.FINALLIFE_TRIDENT_SPIN, 1.4f);
 		sendSpinPacket(player);
 		sendCooldownPacket(player);

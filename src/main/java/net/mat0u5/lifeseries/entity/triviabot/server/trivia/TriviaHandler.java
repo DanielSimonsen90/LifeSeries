@@ -3,6 +3,7 @@ package net.mat0u5.lifeseries.entity.triviabot.server.trivia;
 import net.mat0u5.lifeseries.entity.triviabot.TriviaBot;
 import net.mat0u5.lifeseries.network.LifeSeriesNetworkHandlerServer;
 import net.mat0u5.lifeseries.network.packets.simple.SimplePackets;
+import net.mat0u5.lifeseries.seasons.season.customlife.CustomLifeTriviaBots;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.trivia.TriviaQuestion;
 import net.mat0u5.lifeseries.utils.enums.TriviaGuiType;
 import net.mat0u5.lifeseries.utils.world.DatapackIntegration;
@@ -46,8 +47,12 @@ public abstract class TriviaHandler {
             setTimeBasedOnDifficulty(difficulty);
         }
         sendTimeUpdatePacket();
-        LifeSeriesNetworkHandlerServer.sendTriviaPacket(boundPlayer, question.getQuestion(), difficulty, System.currentTimeMillis(), timeToComplete, question.getAnswers(), guiType);
+        LifeSeriesNetworkHandlerServer.sendTriviaPacket(boundPlayer, question.getQuestion(), difficulty, System.currentTimeMillis(), timeToComplete, question.getAnswers(), guiType());
         bot.setInteractedWith(true);
+    }
+
+    protected TriviaGuiType guiType() {
+        return guiType;
     }
 
     public void copyTimers(TriviaHandler previous) {}
@@ -94,6 +99,8 @@ public abstract class TriviaHandler {
             ));
         }
         bot.setAnsweredRight(true);
+        var customBots = CustomLifeTriviaBots.current();
+        if (customBots != null) customBots.onCorrectAnswer(bot);
     }
 
     public void answeredIncorrect() {

@@ -1,5 +1,8 @@
 package net.mat0u5.lifeseries.seasons.season.nicelife;
 
+import net.mat0u5.lifeseries.seasons.season.VoteListControl;
+import net.mat0u5.lifeseries.seasons.twist.TwistIds;
+import net.mat0u5.lifeseries.seasons.twist.SnowfallRules;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.compatibilities.CompatibilityManager;
 import net.mat0u5.lifeseries.compatibilities.voicechat.VoicechatMain;
@@ -62,6 +65,7 @@ import net.minecraft.world.clock.WorldClocks;
 //?}
 
 public class NiceLife extends Season {
+    private final VoteListControl voteLists = new NiceLifeVoteLists();
 
     public static final ConfigRef<Boolean> SNOWY_NETHER = ConfigRef.of(() -> NiceLifeConfig.get().SNOWY_NETHER);
     public static final ConfigRef<Boolean> LIGHT_MELTS_SNOW = ConfigRef.of(() -> NiceLifeConfig.get().LIGHT_MELTS_SNOW);
@@ -114,17 +118,13 @@ public class NiceLife extends Season {
         super.switchOutOfSeason(changedTo);
         if (server == null) return;
         OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, true);
+        OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_WEATHER, true);
         NiceLifeTriviaManager.killAllSnowmen();
         NiceLifeTriviaManager.killAllBots();
         Season.setSkyColor(null, false);
         Season.setFogColor(null, false);
         Season.setCloudColor(null, false);
-        ServerLevel overworld = server.overworld();
-        //? if <= 1.21.11 {
-        /*overworld.setWeatherParameters(96000, 0, false, false);
-        *///?} else {
-        server.setWeatherParameters(96000, 0, false, false);
-         //?}
+        NiceLifeWeather.clear(server);
     }
 
     @Override
@@ -145,17 +145,9 @@ public class NiceLife extends Season {
     }
 
     public void updateSnowTick() {
-        double chance = snowLayerTickChance;
-
-        if (redWinter) {
-            chance *= 5;
-        }
-        if (currentMaxSnowLayers >= 8) {
-            chance *= 3;
-        }
-
-        precipitationTicks = Math.max(1, (int) Math.ceil(chance));
-        chancePerTick = chance / precipitationTicks;
+        SnowfallRules.Sampling sampling = SnowfallRules.sample(snowLayerTickChance, redWinter, currentMaxSnowLayers);
+        precipitationTicks = sampling.attempts();
+        chancePerTick = sampling.chancePerAttempt();
     }
 
     @Override
@@ -168,20 +160,13 @@ public class NiceLife extends Season {
             snowTicks.tick();
             if (snowTicks.isLargerThan(SNOW_LAYER_INCREASE_INTERVAL)) {
                 snowTicks = Time.zero();
-                currentMaxSnowLayers++;
-                if (currentMaxSnowLayers > 8) {
-                    currentMaxSnowLayers = 1;
-                }
+                currentMaxSnowLayers = SnowfallRules.nextLayerLimit(currentMaxSnowLayers);
                 updateSnowTick();
                 seasonConfig.setProperty("current_snow_layers", String.valueOf(currentMaxSnowLayers));
             }
         }
         ServerLevel overworld = server.overworld();
-        //? if <= 1.21.11 {
-        /*overworld.setWeatherParameters(DISABLE_SNOW?1000:0, DISABLE_SNOW?0:1000, !DISABLE_SNOW, false);
-        *///?} else {
-        server.setWeatherParameters(DISABLE_SNOW?1000:0, DISABLE_SNOW?0:1000, !DISABLE_SNOW, false);
-        //?}
+        NiceLifeWeather.apply(server, DISABLE_SNOW);
 
         List<String> nonSleepingPlayers = new ArrayList<>();
 
@@ -199,11 +184,7 @@ public class NiceLife extends Season {
         }
 
         if (triviaCannotStartFor.isSmallerThan(Time.zero())) {
-            //? if <= 1.21.9 {
-            /*int percentage = overworld.getGameRules().getInt(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
-             *///?} else {
-            int percentage = overworld.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
-            //?}
+            int percentage = sleepingPercentage();
             if (isMidnight() && currentSession.statusStarted() && areEnoughSleeping(percentage, nonSleepingPlayers)) {
                 if (!NiceLifeTriviaManager.triviaInProgress) {
                     List<ServerPlayer> triviaPlayers = new ArrayList<>();
@@ -273,11 +254,22 @@ public class NiceLife extends Season {
 
     @Override
     public void checkAdvanceTime() {
-        boolean advanceTime = !isMidnight() && (currentSession.statusStarted() || !ONLY_ADVANCE_TIME_IN_SESSION.get());
+        boolean advanceTime = SnowfallRules.advanceDaylight(isMidnight(), currentSession.statusStarted(),
+                ONLY_ADVANCE_TIME_IN_SESSION.get());
         OtherUtils.setBooleanGameRule(server.overworld(), GameRules.ADVANCE_TIME, advanceTime);
     }
 
     public static int forceSleepTicks = 0;
+    public static int sleepingPercentage() {
+        ServerLevel overworld = server.overworld();
+        //? if <= 1.21.9 {
+        /*int percentage = overworld.getGameRules().getInt(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+         *///?} else {
+        int percentage = overworld.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+        //?}
+        return percentage;
+    }
+
     public static boolean areEnoughSleeping(int percentage, List<String> nonSleepingPlayers) {
         List<ServerPlayer> players = LifeSeries.livesManager.getAlivePlayers();
         int allPlayers = 0;
@@ -346,7 +338,7 @@ public class NiceLife extends Season {
         return !assignedPlayers.isEmpty() && nonRedPlayers.isEmpty();
     }
 
-    public void sleepThroughNight() {
+    public static void skipNight() {
         if (server == null) return;
         ServerLevel overworld = server.overworld();
         //? if <= 1.21.11 {
@@ -357,11 +349,17 @@ public class NiceLife extends Season {
         overworld.clockManager().setTotalTicks(overworld.registryAccess().getOrThrow(WorldClocks.OVERWORLD), newTime - newTime % 24000L);
         //?}
         wakeUpAllPlayers();
+    }
+
+    @Override
+    public void sleepThroughNight() {
+        if (server == null) return;
+        skipNight();
         playedMidnightChimes = false;
         NiceLifeTriviaManager.endTrivia();
     }
 
-    public void wakeUpAllPlayers() {
+    public static void wakeUpAllPlayers() {
         if (server == null) return;
         ServerLevel overworld = server.overworld();
         if (overworld instanceof ServerLevelAccessor accessor) {
@@ -395,7 +393,7 @@ public class NiceLife extends Season {
         wakeUpAllPlayers();
     }
 
-    public boolean isMidnight() {
+    public static boolean isMidnight() {
         return isTimeBetween(18000, 20000);
     }
 
@@ -403,7 +401,7 @@ public class NiceLife extends Season {
         return isTimeBetween(13000, 20000);
     }
 
-    public boolean isTimeBetween(int minTime, int maxTime) {
+    public static boolean isTimeBetween(int minTime, int maxTime) {
         if (server == null) return false;
         //? if <= 1.21.11 {
         /*long dayTime = server.overworld().getDayTime() % 24000L;
@@ -430,14 +428,18 @@ public class NiceLife extends Season {
     }
 
     public void customPrecipitation(ServerLevel level, BlockPos pos) {
+        applyPrecipitation(level, pos, currentMaxSnowLayers, LIGHT_MELTS_SNOW.get());
+    }
+
+    public static void applyPrecipitation(ServerLevel level, BlockPos pos, int currentMaxSnowLayers, boolean lightMeltsSnow) {
         BlockPos topPos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
         BlockPos belowPos = topPos.below();
         Biome biome = level.getBiome(topPos).value();
-        if (shouldFreeze(level, belowPos)) {
+        if (shouldFreeze(level, belowPos, lightMeltsSnow)) {
             level.setBlockAndUpdate(belowPos, Blocks.ICE.defaultBlockState());
         }
 
-        if (shouldSnow(level, topPos)) {
+        if (shouldSnow(level, topPos, lightMeltsSnow)) {
             BlockState state = level.getBlockState(topPos);
             if (currentMaxSnowLayers > 0) {
                 if (state.is(Blocks.SNOW)) {
@@ -483,8 +485,8 @@ public class NiceLife extends Season {
         }
     }
 
-    private boolean shouldFreeze(ServerLevel level, BlockPos blockPos) {
-        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !LIGHT_MELTS_SNOW.get();
+    private static boolean shouldFreeze(ServerLevel level, BlockPos blockPos, boolean lightMeltsSnow) {
+        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !lightMeltsSnow;
         int minY = level.getMinY();
         int maxY = level.getMaxY();
         if (blockPos.getY() >= minY && blockPos.getY() < maxY && darkEnough) {
@@ -550,8 +552,8 @@ public class NiceLife extends Season {
     );
 
     public static final BlockState snowLayer = Blocks.SNOW.defaultBlockState();
-    private boolean shouldSnow(ServerLevel level, BlockPos blockPos) {
-        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !LIGHT_MELTS_SNOW.get();
+    private static boolean shouldSnow(ServerLevel level, BlockPos blockPos, boolean lightMeltsSnow) {
+        boolean darkEnough = level.getBrightness(LightLayer.BLOCK, blockPos) < 10 || !lightMeltsSnow;
         int minY = level.getMinY();
         int maxY = level.getMaxY();
         if (blockPos.getY() >= minY && blockPos.getY() < maxY && darkEnough) {
@@ -664,4 +666,17 @@ public class NiceLife extends Season {
         }
         reloadPlayerTeam(player);
     }
+
+    @Override protected Set<String> twists() {
+        return Set.of(
+                TwistIds.COUNT_BASED_LIVES,
+                TwistIds.TRIVIA_BOT,
+                TwistIds.NICE_NAUGHTY_VOTING,
+                TwistIds.WINTER_PROGRESSION,
+                TwistIds.RED_WINTER);
+    }
+
+    @Override public boolean hasNighttimeTrivia() { return true; }
+
+    @Override public VoteListControl voteLists() { return voteLists; }
 }
