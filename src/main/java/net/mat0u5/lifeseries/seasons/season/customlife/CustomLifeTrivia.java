@@ -46,6 +46,7 @@ final class CustomLifeTrivia implements Twist {
     private static final int CHECK_TICKS = 10;
     /** No scheduled visits this close to the end of the session. */
     private static final int QUIET_END_TICKS = 6000;
+    /** Infinite sessions plan a new set of visits each time this much of the session has passed. */
     private static final Time INFINITE_SESSION_WINDOW = Time.hours(2);
     private static final Gson GSON = new Gson();
 
@@ -59,6 +60,7 @@ final class CustomLifeTrivia implements Twist {
     private boolean nightRunning;
     private long nextCheck;
     private int activatedAt = -1;
+    private int plannedWindow;
 
     CustomLifeTrivia(CustomLife season) {
         this.season = season;
@@ -160,6 +162,11 @@ final class CustomLifeTrivia implements Twist {
     private void queueScheduled() {
         List<ServerPlayer> players = livesManager.getAlivePlayers();
         int now = currentSession.getPassedTime().getTicks();
+        int window = currentSession.isInfiniteSession()
+                ? (now - activatedAt) / INFINITE_SESSION_WINDOW.getTicks()
+                : 0;
+        if (window != plannedWindow) startWindow(window);
+
         boolean unplanned = players.stream().anyMatch(player -> !visits.containsKey(player.getUUID()));
         if (unplanned) plan(players, now);
 
@@ -172,16 +179,29 @@ final class CustomLifeTrivia implements Twist {
         }
     }
 
+    private void startWindow(int window) {
+        plannedWindow = window;
+        visits.clear();
+        visited.clear();
+    }
+
+    private TriviaSchedule.Window currentWindow() {
+        if (!currentSession.isInfiniteSession()) {
+            int end = currentSession.getSessionLength().getTicks() - QUIET_END_TICKS;
+            return new TriviaSchedule.Window(activatedAt, end, TriviaWildcard.MIN_BOT_DELAY);
+        }
+
+        int length = INFINITE_SESSION_WINDOW.getTicks();
+        int start = activatedAt + plannedWindow * length;
+        return new TriviaSchedule.Window(start, start + length, TriviaWildcard.MIN_BOT_DELAY);
+    }
+
     private void plan(List<ServerPlayer> players, int now) {
-        int length = currentSession.isInfiniteSession()
-                ? INFINITE_SESSION_WINDOW.getTicks()
-                : currentSession.getSessionLength().getTicks();
-        var window = new TriviaSchedule.Window(activatedAt, length - QUIET_END_TICKS, TriviaWildcard.MIN_BOT_DELAY);
         var ids = players.stream()
                 .map(ServerPlayer::getUUID)
                 .toList();
         visits.clear();
-        visits.putAll(TriviaSchedule.plan(ids, TriviaWildcard.getBotsPerPlayer(), window, now));
+        visits.putAll(TriviaSchedule.plan(ids, TriviaWildcard.getBotsPerPlayer(), currentWindow(), now));
     }
 
     private void queueNighttime() {
@@ -296,12 +316,13 @@ final class CustomLifeTrivia implements Twist {
             if (season.triviaBots.resolved(player)) entries.remove(0);
         });
         pending.values().removeIf(List::isEmpty);
-        return GSON.toJson(new State(activatedAt, nextCheck, visitedTonight, nightRunning, pending, asLists(visits), visited));
+        return GSON.toJson(new State(activatedAt, plannedWindow, nextCheck, visitedTonight, nightRunning, pending, asLists(visits), visited));
     }
 
     @Override public void restoreState(String data) {
         State saved = GSON.fromJson(data, State.class);
         activatedAt = saved.activatedAt();
+        plannedWindow = saved.plannedWindow();
         nextCheck = saved.nextCheck();
         visitedTonight = saved.visitedTonight();
         nightRunning = saved.nightRunning();
@@ -320,6 +341,7 @@ final class CustomLifeTrivia implements Twist {
 
     private record State(
             int activatedAt,
+            int plannedWindow,
             long nextCheck,
             boolean visitedTonight,
             boolean nightRunning,
