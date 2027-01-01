@@ -22,7 +22,7 @@ final class SponsorRewards {
         List<ItemStack> result = new ArrayList<>();
         int count = tier.minStacks() + random.nextInt(tier.maxStacks() - tier.minStacks() + 1);
         boolean themedSelected = false;
-        boolean premiumSelected = false;
+        int premiumSlots = Math.max(1, request.rewardTier().tier() - 2);
 
         if (!state.hasFood()) {
             List<RewardCandidate> food = pool
@@ -33,19 +33,20 @@ final class SponsorRewards {
                 RewardCandidate selected = pick(food, random);
                 add(selected, request, result, pool);
                 themedSelected = selected.themed();
-                premiumSelected = isPremium(selected, request);
+                if (isPremium(selected, request)) premiumSlots--;
             }
         }
 
         if (request.sponsor().isBuilder()) addPalette(request, count, result, pool);
 
         while (result.size() < count && !pool.isEmpty()) {
-            // Reserve one tier-appropriate premium slot, and one personality slot if possible.
+            // Reserve the tier's premium slots, and one personality slot if possible.
+            List<RewardCandidate> premium = premiumSlots > 0 ? premiumChoices(pool, request) : List.of();
             List<RewardCandidate> choices = pool;
-            // Prioritize a current-tier reward before a themed reward, preferring
+            // Prioritize a premium reward before a themed reward, preferring
             // a candidate satisfying both whenever possible.
-            if (request.phase() < 2 && !premiumSelected && pool.stream().anyMatch(c -> isPremium(c, request))) {
-                choices = pool.stream().filter(c -> isPremium(c, request)).toList();
+            if (!premium.isEmpty()) {
+                choices = premium;
 
                 if (request.guaranteeThemed() && !themedSelected && choices.stream().anyMatch(RewardCandidate::themed))
                     choices = choices.stream().filter(RewardCandidate::themed).toList();
@@ -57,7 +58,7 @@ final class SponsorRewards {
             RewardCandidate selected = pick(choices, random);
             add(selected, request, result, pool);
             themedSelected |= selected.themed();
-            premiumSelected |= isPremium(selected, request);
+            if (!premium.isEmpty() || isPremium(selected, request)) premiumSlots--;
         }
         return result;
     }
@@ -111,6 +112,22 @@ final class SponsorRewards {
 
     private static boolean isPremium(RewardCandidate candidate, SponsorRequest request) {
         return candidate.reward().minimumTier() == request.rewardTier().tier();
+    }
+
+    /** The best rewards left in the pool, reaching at most one tier below the reward tier. */
+    private static List<RewardCandidate> premiumChoices(List<RewardCandidate> pool, SponsorRequest request) {
+        int floor = request.rewardTier().tier() - 1;
+        int best = pool
+                .stream()
+                .mapToInt(c -> c.reward().minimumTier())
+                .filter(tier -> tier >= floor)
+                .max()
+                .orElse(0);
+
+        return pool
+                .stream()
+                .filter(c -> c.reward().minimumTier() == best)
+                .toList();
     }
 
     private static RewardCandidate pick(List<RewardCandidate> choices, Random random) {
