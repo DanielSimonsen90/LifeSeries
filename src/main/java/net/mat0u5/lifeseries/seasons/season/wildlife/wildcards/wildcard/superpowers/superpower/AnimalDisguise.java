@@ -9,6 +9,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpow
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.ToggleableSuperpower;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
 import net.mat0u5.lifeseries.utils.player.PlayerUtils;
+import net.mat0u5.lifeseries.utils.world.BiomeMobs;
 import net.mat0u5.matlib.config.entry.ConfigRef;
 import net.mat0u5.matlib.utils.world.LevelUtils;
 import net.minecraft.core.BlockPos;
@@ -73,7 +74,7 @@ public class AnimalDisguise extends ToggleableSuperpower {
             }
         }
         if (morph == null) {
-            morph = defaultRandom.get(player.getRandom().nextInt(defaultRandom.size()));
+            morph = getRandomBiomeMorph(player);
             if (SuperpowersWildcard.isFinale()) {
                 spawnMobs(player, morph);
             }
@@ -83,6 +84,16 @@ public class AnimalDisguise extends ToggleableSuperpower {
         EntityType<?> finalMorph = morph;
 
         MorphManager.setMorph(player, finalMorph);
+    }
+
+    private EntityType<?> getRandomBiomeMorph(ServerPlayer player) {
+        List<EntityType<?>> biomeMobs = BiomeMobs
+                .getPassiveAndNeutral(((IPlayer) player).ls$getServerLevel(), player.blockPosition())
+                .stream()
+                .filter(type -> !bannedEntities.contains(type))
+                .toList();
+        List<EntityType<?>> pool = biomeMobs.isEmpty() ? defaultRandom : biomeMobs;
+        return pool.get(player.getRandom().nextInt(pool.size()));
     }
 
     @Override
