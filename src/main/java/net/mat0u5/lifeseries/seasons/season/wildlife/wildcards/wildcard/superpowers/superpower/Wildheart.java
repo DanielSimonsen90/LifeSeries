@@ -273,19 +273,22 @@ public final class Wildheart extends Superpower {
                 return true;
             }
             case GUARD -> {
-                if (!addOwned(player, new MobEffectInstance(MobEffects.RESISTANCE, effectTicks(config.SUPERPOWER_WILDHEART_GUARD_DURATION.get()), 0, false, false, true))) {
-                    announce("Resistance already active"); return false;
+                boolean resistance = addOwned(player, new MobEffectInstance(MobEffects.RESISTANCE, effectTicks(config.SUPERPOWER_WILDHEART_GUARD_DURATION.get()), 0, false, false, true));
+                boolean nightVision = addOwned(player, new MobEffectInstance(MobEffects.NIGHT_VISION, effectTicks(config.SUPERPOWER_WILDHEART_NIGHT_VISION_DURATION.get()), 0, false, false, true));
+                if (!resistance && !nightVision) {
+                    announce("Protective effects already active"); return false;
                 }
                 return true;
             }
             case HEAL -> {
                 Entity aimed = PlayerUtils.getEntityLookingAt(player, 6);
-                LivingEntity target = player;
-                if (aimed instanceof ServerPlayer other && other.isAlive() && !other.isSpectator()
+                LivingEntity target;
+                if (aimed instanceof ServerPlayer other && other != player && other.isAlive() && !other.isSpectator()
                         && !other.isCreative() && !PlayerUtils.isFakePlayer(other)
                         && ((IPlayer) other).ls$isAlive() && !((IPlayer) other).ls$isWatcher()
                         && player.hasLineOfSight(other)) target = other;
                 else if (aimed instanceof LivingEntity living && animal(living) && player.hasLineOfSight(living)) target = living;
+                else { announce("Look at an injured animal or another player"); return false; }
                 if (target.getHealth() >= target.getMaxHealth()) { announce("Target is already healthy"); return false; }
                 target.heal((float) Math.max(1, Math.min(20, config.SUPERPOWER_WILDHEART_HEAL_AMOUNT.get())));
                 return true;

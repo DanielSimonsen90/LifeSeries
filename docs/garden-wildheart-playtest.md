@@ -13,8 +13,8 @@ Assign Wildheart to a living player using the existing superpower assignment com
 - [ ] Sneak + superpower cycles the four abilities without spending energy or starting cooldown.
 - [ ] Mahonia's Freedom: 20%, Speed II and Jump Boost II for 12 seconds.
 - [ ] Ninus' Escape: 25%, directional leap from the ground, Slow Falling for 4 seconds. No aerial or mounted reuse.
-- [ ] Ruddie & Bailey's Instinct: 30%, Resistance I for 8 seconds.
-- [ ] Veterinarian's Touch: 30%, heal 3 hearts to a valid player or animal in sight within 6 blocks; look away to heal yourself. No charge for a full-health target.
+- [ ] Ruddie & Bailey's Instinct: 30%, Resistance I for 8 seconds and Night Vision for 30 seconds; existing effects are not overwritten. If both effects are already present, no charge.
+- [ ] Veterinarian's Touch: 30%, heal 3 hearts to another valid player or animal in sight within 6 blocks. Looking away or targeting an invalid/full-health target must not heal the holder, spend Bond, or start a cooldown.
 - [ ] All successful abilities share a 12-second cooldown. Insufficient energy, unavailable effects and invalid casts do not spend energy.
 - [ ] Existing potion effects are not overwritten or removed by Wildheart.
 - [ ] Pause, eliminate, disconnect, reassign and disable the twist: clear temporary owned effects; no energy accrues while ineligible. Resume without a burst of missed finale or mounted-travel rewards.

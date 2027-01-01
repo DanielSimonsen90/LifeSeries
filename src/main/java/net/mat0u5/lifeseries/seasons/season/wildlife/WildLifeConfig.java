@@ -550,6 +550,8 @@ public class WildLifeConfig extends SeasonConfig {
             .bounded(1, 60).name("Ninus' Slow Falling Duration").group("season.superpowers.wildheart");
     public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_GUARD_DURATION = ConfigurableValue.register(this, "superpower_wildheart_guard_duration", 8, ConfigTypes.SECONDS)
             .bounded(1, 60).name("Ruddie & Bailey's Instinct Duration").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_NIGHT_VISION_DURATION = ConfigurableValue.register(this, "superpower_wildheart_night_vision_duration", 30, ConfigTypes.SECONDS)
+            .bounded(1, 60).name("Ruddie & Bailey's Night Vision Duration").group("season.superpowers.wildheart");
     public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_HEAL_AMOUNT = ConfigurableValue.register(this, "superpower_wildheart_heal_amount", 6)
             .bounded(1, 20).name("Veterinarian's Touch Healing (Health Points)").group("season.superpowers.wildheart");
 
