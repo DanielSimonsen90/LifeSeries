@@ -13,12 +13,12 @@ Assign Wildheart to a living player using the existing superpower assignment com
 - [ ] Sneak + superpower cycles the four abilities without spending energy or starting cooldown.
 - [ ] Mahonia's Freedom: 20%, Speed II and Jump Boost II for 12 seconds.
 - [ ] Ninus' Escape: 25%, directional leap from the ground, Slow Falling for 4 seconds. No aerial or mounted reuse.
-- [ ] Ruddie & Bailey's Instinct: 30%, Resistance I for 8 seconds and Night Vision for 30 seconds; existing effects are not overwritten. If both effects are already present, no charge.
-- [ ] Veterinarian's Touch: 30%, heal every eligible injured animal in a 6-block radius by up to 3 hearts. The holder recovers 25% of the largest actual heal, up to 0.75 hearts once per cast, never scaling with the number healed. A small animal heal produces a proportionally smaller holder heal. No successful animal heal means no holder heal, Bond cost or cooldown, even if the holder is injured. Other players, summons, and animals outside the radius are unaffected.
+- [ ] Ruddie & Bailey's Instinct: 30%, Resistance I for 12 seconds and Night Vision for 30 seconds; existing effects are not overwritten. If both effects are already present, no charge.
+- [ ] Veterinarian's Touch: 20%, heal every eligible injured animal in a 6-block radius by up to 3 hearts. The holder recovers 25% of the largest actual heal, up to 0.75 hearts once per cast, never scaling with the number healed. A small animal heal produces a proportionally smaller holder heal. No successful animal heal means no holder heal, Bond cost or cooldown, even if the holder is injured. Other players, summons, and animals outside the radius are unaffected.
 - [ ] All successful abilities share a 12-second cooldown. Insufficient energy, unavailable effects and invalid casts do not spend energy.
 - [ ] Existing potion effects are not overwritten or removed by Wildheart.
 - [ ] Pause, eliminate, disconnect, reassign and disable the twist: clear temporary owned effects; no energy accrues while ineligible. Resume without a burst of missed finale or mounted-travel rewards.
-- [ ] Activate Garden finale: +1% every 5 seconds even without nearby animals; no finale regeneration outside the finale.
+- [ ] Activate Garden finale: +2% every 5 seconds even without nearby animals; no finale regeneration outside the finale.
 - [ ] In Custom Life, save/restart/resume an active superpower assignment and verify energy, discovered species and selection are restored; verify the same for an earned Wildheart ability across unequip/re-equip, including the repeatable gain cap and per-animal cooldown.
 - [ ] Verify delayed guide, manual assignment, Garden random-roll opt-in and Wildcard/Mimicry behavior. Existing superpower and earned ability ordinals must remain unchanged.
 
