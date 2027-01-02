@@ -8,6 +8,7 @@ import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpow
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerCooldownService;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.Superpowers;
 import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowersWildcard;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.superpower.Wildheart;
 import net.mat0u5.lifeseries.seasons.twist.Twist;
 import net.mat0u5.lifeseries.seasons.twist.TwistActivationContext;
 import net.mat0u5.lifeseries.utils.interfaces.IPlayer;
@@ -76,12 +77,14 @@ final class CustomLifeSuperpowers implements Twist {
     private static void restore(ServerPlayer player, Assignment assignment) {
         Superpower power = SuperpowersWildcard.assignSuperpower(player, assignment.power());
         if (power != null) power.cooldown = SuperpowerCooldownService.deadline(assignment.cooldown());
+        if (power instanceof Wildheart wildheart) wildheart.restore(assignment.wildheart());
     }
 
     @Override public String saveState() {
         var assignments = new HashMap<>(remembered);
         SuperpowersWildcard.assignments().forEach((player, power) -> assignments.put(player,
-                new Assignment(power.getSuperpower(), SuperpowerCooldownService.remaining(power.cooldown))));
+                new Assignment(power.getSuperpower(), SuperpowerCooldownService.remaining(power.cooldown),
+                        power instanceof Wildheart wildheart ? wildheart.snapshot() : null)));
         return GSON.toJson(assignments);
     }
 
@@ -91,5 +94,5 @@ final class CustomLifeSuperpowers implements Twist {
         remembered.putAll(saved);
     }
 
-    private record Assignment(Superpowers power, long cooldown) {}
+    private record Assignment(Superpowers power, long cooldown, Wildheart.Snapshot wildheart) {}
 }

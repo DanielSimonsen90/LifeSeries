@@ -305,6 +305,7 @@ public class Events {
             if (player instanceof ServerPlayer serverPlayer) {
                 if (net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.isPackage(entity)) return net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.sponsors.SponsorGames.interact(serverPlayer,entity);
                 currentSeason.onRightClickEntity(serverPlayer, level, hand, entity, hitResult);
+                net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.superpowers.SuperpowerEvents.onAnimalInteraction(serverPlayer, hand, entity);
             }
         } catch(Exception e) {
             e.printStackTrace();

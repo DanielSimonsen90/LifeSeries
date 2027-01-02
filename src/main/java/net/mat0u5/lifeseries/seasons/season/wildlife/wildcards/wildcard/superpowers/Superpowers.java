@@ -36,10 +36,12 @@ public enum Superpowers {
     BLOODLUST,
     LIFE_LINK,
     EGGUH,
-    WILDCARD;
+    WILDCARD,
+    WILDHEART;
 
     @Nullable
     public Superpower getInstance(ServerPlayer player) {
+        if (this == WILDHEART) return new Wildheart(player);
         if (this == WILDCARD) return new WildcardPower(player);
         if (this == LIFE_LINK) return new LifeLink(player);
         if (this == EGGUH) return new Egguh(player);
@@ -77,7 +79,7 @@ public enum Superpowers {
 
     public boolean isGardenPower() {
         return switch (this) {
-            case FALLEN_ANGEL, SPIRIT_BLOSSOM, CHECKPOINT, DUNGEON_MASTER, BLOODLUST, LIFE_LINK, EGGUH, WILDCARD -> true;
+            case FALLEN_ANGEL, SPIRIT_BLOSSOM, CHECKPOINT, DUNGEON_MASTER, BLOODLUST, LIFE_LINK, EGGUH, WILDCARD, WILDHEART -> true;
             default -> false;
         };
     }
@@ -92,7 +94,7 @@ public enum Superpowers {
 
     // Enable each entry only in the same change that adds its factory.
     public boolean isGardenImplemented() {
-        return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK || this == WILDCARD;
+        return this == CHECKPOINT || this == FALLEN_ANGEL || this == BLOODLUST || this == SPIRIT_BLOSSOM || this == DUNGEON_MASTER || this == EGGUH || this == LIFE_LINK || this == WILDCARD || this == WILDHEART;
     }
 
     public String getString() {
@@ -127,6 +129,7 @@ public enum Superpowers {
             case DUNGEON_MASTER -> "Open the summon menu; defeat supported mobs to unlock companions.";
             case BLOODLUST -> "Kill mobs and justified players to fill your passive blood meter.";
             case LIFE_LINK -> "Look at a player and bond to protect, heal and travel toward them.";
+            case WILDHEART -> "Care for animals to earn Bond Energy; sneak + power to select a survival ability, press power to use it.";
             case EGGUH -> "Summon a recovery sanctuary, or sneak and activate for a portable blessing.";
             default -> "Use your superpower key to activate your current power.";
         };

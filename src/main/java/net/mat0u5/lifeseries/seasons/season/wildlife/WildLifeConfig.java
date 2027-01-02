@@ -518,6 +518,47 @@ public class WildLifeConfig extends SeasonConfig {
             .name("Listening Power Cooldown")
             .group("season.superpowers.listening");
 
+    // Wildheart
+    public final ConfigHeader SUPERPOWER_WILDHEART = ConfigHeader.register(this, "superpower_wildheart", "Wildheart")
+            .group("season.superpowers.wildheart").groupHeader(true);
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_INITIAL = ConfigurableValue.register(this, "superpower_wildheart_initial", 40)
+            .bounded(0, 100).name("Starting Bond Energy").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_DISCOVERY = ConfigurableValue.register(this, "superpower_wildheart_discovery", 12)
+            .bounded(0, 100).name("New Species Bond Gain").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_CARE = ConfigurableValue.register(this, "superpower_wildheart_care", 4)
+            .bounded(0, 100).name("Animal Care Bond Gain").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_TRAVEL = ConfigurableValue.register(this, "superpower_wildheart_travel", 3)
+            .bounded(0, 100).name("Horseback Travel Bond Gain").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_REPEAT_CAP = ConfigurableValue.register(this, "superpower_wildheart_repeat_cap", 20)
+            .bounded(0, 100).name("Repeatable Bond Gain Per Minute").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_FINALE_GAIN = ConfigurableValue.register(this, "superpower_wildheart_finale_gain", 2)
+            .bounded(0, 100).name("Finale Bond Gain Every 5 Seconds").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_COOLDOWN = ConfigurableValue.register(this, "superpower_wildheart_cooldown", 12, ConfigTypes.SECONDS)
+            .bounded(0, 3600).name("Shared Ability Cooldown").group("season.superpowers.wildheart");
+
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_FREEDOM_COST = ConfigurableValue.register(this, "superpower_wildheart_freedom_cost", 20)
+            .bounded(1, 100).name("Mahonia's Freedom Cost").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_ESCAPE_COST = ConfigurableValue.register(this, "superpower_wildheart_escape_cost", 25)
+            .bounded(1, 100).name("Ninus' Escape Cost").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_GUARD_COST = ConfigurableValue.register(this, "superpower_wildheart_guard_cost", 30)
+            .bounded(1, 100).name("Ruddie & Bailey's Instinct Cost").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_HEAL_COST = ConfigurableValue.register(this, "superpower_wildheart_heal_cost", 20)
+            .bounded(1, 100).name("Veterinarian's Touch Cost").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_FREEDOM_DURATION = ConfigurableValue.register(this, "superpower_wildheart_freedom_duration", 12, ConfigTypes.SECONDS)
+            .bounded(1, 60).name("Mahonia's Freedom Duration").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_ESCAPE_DURATION = ConfigurableValue.register(this, "superpower_wildheart_escape_duration", 4, ConfigTypes.SECONDS)
+            .bounded(1, 60).name("Ninus' Slow Falling Duration").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_GUARD_DURATION = ConfigurableValue.register(this, "superpower_wildheart_guard_duration", 12, ConfigTypes.SECONDS)
+            .bounded(1, 60).name("Ruddie & Bailey's Instinct Duration").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_NIGHT_VISION_DURATION = ConfigurableValue.register(this, "superpower_wildheart_night_vision_duration", 30, ConfigTypes.SECONDS)
+            .bounded(1, 60).name("Ruddie & Bailey's Night Vision Duration").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_HEAL_AMOUNT = ConfigurableValue.register(this, "superpower_wildheart_heal_amount", 6)
+            .bounded(1, 20).name("Veterinarian's Touch Animal Healing (Health Points)").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Integer> SUPERPOWER_WILDHEART_HEAL_RADIUS = ConfigurableValue.register(this, "superpower_wildheart_heal_radius", 6)
+            .bounded(1, 16).name("Veterinarian's Touch Radius (Blocks)").group("season.superpowers.wildheart");
+    public final ConfigurableValue<Double> SUPERPOWER_WILDHEART_HEAL_SELF_RATIO = ConfigurableValue.register(this, "superpower_wildheart_heal_self_ratio", 0.25, ConfigTypes.PERCENTAGE)
+            .name("Veterinarian's Touch Self-Heal Fraction").group("season.superpowers.wildheart");
+
     // Wildcard
     public final ConfigHeader SUPERPOWER_WILDCARD = ConfigHeader.register(this, "superpower_wildcard", "Wildcard")
             .group("season.superpowers.wildcard").groupHeader(true);
