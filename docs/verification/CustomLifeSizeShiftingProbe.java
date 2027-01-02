@@ -3,15 +3,19 @@ package net.mat0u5.lifeseries.seasons.season.customlife;
 import com.mojang.authlib.GameProfile;
 import net.mat0u5.lifeseries.LifeSeries;
 import net.mat0u5.lifeseries.config.CustomLifeProfileConfig;
+import net.mat0u5.lifeseries.seasons.season.wildlife.wildcards.wildcard.SizeShifting;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfile;
 import net.mat0u5.lifeseries.seasons.twist.CustomLifeProfileStore;
 import net.mat0u5.lifeseries.seasons.twist.TwistOwnership;
 import net.mat0u5.lifeseries.seasons.twist.TwistSelection;
 import net.mat0u5.lifeseries.utils.other.TaskScheduler;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.Map;
 import java.util.Set;
@@ -63,8 +67,28 @@ public final class CustomLifeSizeShiftingProbe {
         season.sizeShifting.reattach(player);
         close(attribute.getValue(), 0.25, "reload reattaches the recorded scale");
         CustomLifeSizeShifting.clear(player);
+        verifyStepClearance(server, player);
         session.sessionEnd();
         check(season.sizeShifting == null, "session end releases the binding");
+    }
+
+    private static void verifyStepClearance(MinecraftServer server, ServerPlayer player) {
+        var level = server.overworld();
+        var step = new BlockPos(1, 200, 0);
+        player.setPos(0.5, 200, 0.5);
+        check(SizeShifting.canGrow(player, 1, 1.01), "open space allows growth");
+
+        level.setBlockAndUpdate(step, Blocks.STONE.defaultBlockState());
+        check(SizeShifting.canGrow(player, 1, 1.01), "standing next to a step allows growth");
+
+        player.setLastClientInput(new Input(true, false, false, false, true, false, false));
+        check(!SizeShifting.canGrow(player, 1, 1.01), "walking into a step blocks growth");
+
+        level.setBlockAndUpdate(step, Blocks.STONE_SLAB.defaultBlockState());
+        check(SizeShifting.canGrow(player, 1, 1.01), "walking into a slab allows growth");
+
+        level.setBlockAndUpdate(step, Blocks.AIR.defaultBlockState());
+        player.setLastClientInput(Input.EMPTY);
     }
 
     private static void close(double actual, double expected, String label) {

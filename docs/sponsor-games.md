@@ -30,8 +30,10 @@ Malformed files disable drops rather than overwrite custom configuration.
 * belief-tiers.json: ascending numeric tier IDs, name, min/max stack count,
   quantity multiplier, hex color. At least one valid tier is required.
 
-The largest matching tag weight applies. A themed slot is guaranteed when possible;
-another slot favors the current tier. Quantity scales to the configured cap and
+The largest matching tag weight applies. A themed slot is guaranteed when possible.
+Premium slots are reserved for the best rewards of the reward tier (or one tier below
+once those run out): one up to tier III, two at IV (Favourite) and three at V
+(Champion). This applies in every game phase. Quantity scales to the configured cap and
 vanilla item stack size. Equipment/enchanted books remain unstackable.
 
 The Sponsor Games config group controls timing, recipient cooldown, loyalty, protection, lifetime,

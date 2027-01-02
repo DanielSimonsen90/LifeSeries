@@ -24,6 +24,7 @@ public class SizeShifting extends Wildcard {
 
     public static final ConfigRef<Double> SIZE_CHANGE_MULTIPLIER = ConfigRef.of(() -> WildLifeConfig.get().WILDCARD_SIZESHIFTING_SIZE_CHANGE_MULTIPLIER);
     public static double SIZE_CHANGE_STEP = 0.0015;
+    private static final double TRAVEL_CLEARANCE = 0.5;
 
     public static final ConfigRef<Boolean> FIX_SIZECHANGING_BUGS = ConfigRef.of(() -> WildLifeConfig.get().WILDCARD_SIZESHIFTING_FIX_BUGS);
     
@@ -83,8 +84,23 @@ public class SizeShifting extends Wildcard {
                 player.getX() - halfX, box.minY, player.getZ() - halfZ,
                 player.getX() + halfX, box.minY + box.getYsize() * ratio, player.getZ() + halfZ);
         var level = ((IPlayer) player).ls$getServerLevel();
-        return level.getWorldBorder().isWithinBounds(grown)
-                && level.noCollision(player, grown);
+        if (!level.getWorldBorder().isWithinBounds(grown) || !level.noCollision(player, grown)) return false;
+        if (!isTravelling(player)) return true;
+
+        // The client is ahead of the server position, so a tight fit here can already overlap the next step there
+        double aboveSteps = grown.minY + Math.min(player.maxUpStep(), grown.getYsize() / 2);
+        return level.noCollision(player, new net.minecraft.world.phys.AABB(
+                grown.minX - TRAVEL_CLEARANCE, aboveSteps, grown.minZ - TRAVEL_CLEARANCE,
+                grown.maxX + TRAVEL_CLEARANCE, grown.maxY, grown.maxZ + TRAVEL_CLEARANCE));
+    }
+
+    private static boolean isTravelling(ServerPlayer player) {
+        //? if >= 1.21.2 {
+        var input = player.getLastClientInput();
+        return input.forward() || input.backward() || input.left() || input.right();
+        //?} else {
+        /*return true;
+        *///?}
     }
 
     public static void addPlayerSize(ServerPlayer player, double amount) {
